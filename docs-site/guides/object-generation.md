@@ -467,8 +467,8 @@ Supported in the current fixture layer:
 - `afterGenerate(...)` / `postProcess(...)`
 - `populate(existing)` for mutable classes
 - `ObjectFaker.strict()` to check the rules before every generation, as described below
-- `ruleForKeepingRecipe(...)`, a root rule that keeps the recipe and the other seeded values (3.2+)
-- `followConstructorArguments()`, which makes the check follow constructor arguments and record components (3.2+)
+- `ruleForKeepingRecipe(...)`, a root rule that keeps the recipe and the other seeded values
+- `followConstructorArguments()`, which makes the check follow constructor arguments and record components
 
 Use `ObjectModel<T>` when a fixture definition must be immutable, reusable, and composable:
 
@@ -493,7 +493,7 @@ Nested `include(...)` paths keep the parent object alive and clear sibling field
 
 `ObjectFaker<T>` reuses the same root `GeneratorConfig`, semantic resolver, locale, seed, and override rules as `ObjectGenerator<T>`.
 
-### Root rules that keep the recipe (3.2+)
+### Root rules that keep the recipe
 
 A root `ruleFor(path, generator)`, a root `ruleForContext(...)`, a root `ignore(...)` and `include(...)` are
 installed in the configuration that generation runs with, as overrides and exclusions that no recipe can
@@ -574,7 +574,7 @@ object of each class it follows with the class's no-argument constructor, as gen
 The check takes a constructor to be free to replace the arguments that generation passes it, so it does not
 follow a parent behind a constructor argument or a record component: where generation passes `null` for
 such a member, past `objectMaxDepth`, at a `null` draw or as an excluded argument, a nested rule builds the
-parent as a root of its own, and a root rule that reaches its members goes unreported. From 3.2,
+parent as a root of its own, and a root rule that reaches its members goes unreported.
 `followConstructorArguments()` makes the check take every constructor to store its arguments as given, as a
 record's canonical constructor does, in the fields of their names, which generation fills again where one
 holds its default, and report those routes too:

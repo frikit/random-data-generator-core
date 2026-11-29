@@ -59,7 +59,7 @@ val userArb = rdgReplayObjectArb<UserDto>(
 )
 ```
 
-The configuration's seed parents every sample seed (2.6+): for the same Kotest seed, `seed(42L)`
+The configuration's seed parents every sample seed: for the same Kotest seed, `seed(42L)`
 and `seed(43L)` produce different, individually reproducible streams, and an unseeded
 configuration behaves like `seed(0L)`. Kotest's seed still selects the samples, so replay needs
 both the Kotest seed and the configuration (or its recipe, which records the seed).
@@ -107,9 +107,9 @@ replay halves; `rdgKotestRecipe(config)` returns the same value-free recipe dire
 recipe reads the configuration's clock when the failure is reported, and the appended header says
 so; use the overload below for time-sensitive properties.
 
-## Temporal replay with one snapshot (2.3+)
+## Temporal replay with one snapshot
 
-Let `checkAllWithRecipe` take the snapshot (2.6+): pass an Arb factory instead of an Arb. The
+Let `checkAllWithRecipe` take the snapshot: pass an Arb factory instead of an Arb. The
 clock of `config` is captured once with `snapshotClock()`, the factory builds the Arb from that
 snapshot, and the failure recipe records the same instant:
 

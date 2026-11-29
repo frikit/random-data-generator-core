@@ -206,38 +206,45 @@ PYTHON
 )"
 [[ -z "${STALE_COORDINATES}" ]] || fail "documentation names coordinates other than ${DOCUMENTED_VERSION}: ${STALE_COORDINATES}"
 
-# The site documents random-data-generator, whose first release is 1.0.0. A version note ("from 3.1.0", "new in
-# 3.1.0", "on 3.0.x", "2.0.0 removed ...", "random-data-generator 2.10.0 is the last ...") may only name a released
-# version, at most latestGaVersion: kRandom's history, whose versions run from 1.x to 4.1.0, would otherwise read as
-# releases of this library. A line that names kRandom is history that says whose it is.
-VERSION_NOTES="$(python3 -I - "${LATEST_GA_VERSION}" "${REPO_ROOT}/docs-site" <<'PYTHON'
+# The site documents random-data-generator, whose first release is 1.0.0; kRandom's history, whose versions run from
+# 1.x to 4.1.0, would read as releases of this library. So every version on a site page fails unless it is allowed:
+# a version-like token (N.N.N, N.N.x, N.x, N.N+), and N.N after a word that dates a change ("From 3.2", "in 3.x"),
+# anywhere and across line ends, unless it is the documented version or a released one (at most latestGaVersion),
+# part of a coordinate, URL, timestamp or tag (after ':', '/', '>', '=' or '-'), or follows a third-party name or
+# "kRandom". The page that tells kRandom users what changed, from-krandom.md, names kRandom's versions.
+VERSION_NOTES="$(python3 -I - "${DOCUMENTED_VERSION}" "${LATEST_GA_VERSION}" "${REPO_ROOT}/docs-site" <<'PYTHON'
 import pathlib, re, sys
-latest, root = sys.argv[1], pathlib.Path(sys.argv[2])
-version = r"\x60?(\d+)\.(\d+)\.(\d+|x)\b"
-notes = [
-    re.compile(r"\b(?:[Ff]rom|[Ss]ince|[Ii]n|[Rr]emoved from|[Uu]p to|[Bb]efore|[Oo]n) " + version),
-    re.compile(version + r",? (?:removed|deprecated|added|is the last)"),
-    re.compile(r"random-data-generator " + version),
-    re.compile(r"\b(\d+)\.(\d+)\.(x)\b"),
-]
+documented, latest, root = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
+token = re.compile(r"(?<![\w.:/<>=-])(\d+\.\d+\.(?:\d+|x)\+?|\d+\.x\b|\d+\.\d+\+)(?![\w.]*\d)")
+dated = re.compile(r"(?i)\b(?:from|since|before|until|up to|in|as|where)\s+\x60?([1-9]\.\d+)(?![\w.]*\d)")
+third_party = re.compile(
+    r"(?i)(?:\bKotlin(?: Gradle plugin)?|kotlin-stdlib\x60?|Android Gradle plugin|\bJDK|\bJava|\bJMH|Spring Boot|Jackson|"
+    r"Jupiter|JUnit|JavaFaker|OpenAPI|\bXML|Mockito|Gradle|\bScala|\bsbt|Kotest|kRandom)\s+\x60?$")
 def released(found):
-    if not latest or found[2] == "x":
+    plain = found.rstrip("+")
+    if plain == documented:
+        return True
+    if not latest or plain.endswith("x"):
         return False
-    return tuple(int(part) for part in found) <= tuple(int(part) for part in latest.split("."))
+    return tuple(map(int, plain.split("."))) <= tuple(map(int, latest.split(".")))
 hits = []
 for file in sorted(root.rglob("*.md")):
-    for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
-        if "kRandom" in line:
-            continue
-        for pattern in notes:
-            for found in pattern.findall(line):
-                hit = f"{file.relative_to(root)}:{number}: {'.'.join(found)}"
-                if not released(found) and hit not in hits:
-                    hits.append(hit)
+    if file.name == "from-krandom.md":
+        continue
+    text = file.read_text(encoding="utf-8")
+    for pattern in (token, dated):
+        for match in pattern.finditer(text):
+            found = match.group(1)
+            before = re.sub(r"\s+", " ", text[max(0, match.start(1) - 60):match.start(1)])
+            if released(found) or third_party.search(before):
+                continue
+            hit = f"{file.relative_to(root)}:{text.count(chr(10), 0, match.start(1)) + 1}: {found}"
+            if hit not in hits:
+                hits.append(hit)
 print(", ".join(hits))
 PYTHON
 )"
-[[ -z "${VERSION_NOTES}" ]] || fail "docs-site has version notes for versions that random-data-generator has not released: ${VERSION_NOTES}"
+[[ -z "${VERSION_NOTES}" ]] || fail "docs-site names versions that random-data-generator has not released: ${VERSION_NOTES}"
 
 EXAMPLE_VERSION_FILES=(
     "examples/java-gradle/build.gradle.kts"

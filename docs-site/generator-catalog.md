@@ -86,7 +86,7 @@ postal code from one place where the locale's country has postal places; see
 - Other fail-closed generators (explicit policy required): `ofIsin`, `ofCusip`,
   `ofEin`, `ofCnpj`, `ofCpf`, `ofCryptoAddress`, `ofNationalId`, `ofPassport`,
   `ofDrivingLicense`
-- General identifiers: `ofUuid` (the canonical UUID factory; no redundant `ofUUID` alias),
+- General identifiers: `ofUuid` (the canonical UUID factory),
   `ofHash`, `ofIdentifierMask`, `ofEan`, `ofUpc`,
   `ofIsbn`
 

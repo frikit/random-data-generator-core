@@ -59,7 +59,7 @@ val account = rdg<Account> {
 }
 ```
 
-Field rules and exclusions are scoped to the generated (root) type (2.6+): `exclude(Customer::name)`
+Field rules and exclusions are scoped to the generated (root) type: `exclude(Customer::name)`
 leaves `Customer.name` at its initial value while a nested `Company.name` is still generated. A field
 inherited from a superclass is matched through that superclass field, so it also applies to other
 subclasses of it in the same object graph. Use `ruleForType` for type-wide rules and the Java

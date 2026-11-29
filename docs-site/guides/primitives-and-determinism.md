@@ -60,7 +60,7 @@ List<String> two = Generators.pickSet(colors, 2).generate();
 List<String> shuffled = Generators.shuffle(colors).generate();
 ```
 
-## Explicit replay snapshots (2.3+)
+## Explicit replay snapshots
 
 A seed does not freeze time. For temporal fixtures, capture the clock before generation and use
 that same configuration for the recipe printed on failure:
@@ -98,7 +98,7 @@ An `ObjectFaker` root rule is such a customization: `ruleFor(path, generator)` o
 field override, so the faker generates without a recipe, but the other seeded members keep their values.
 `ObjectFaker.ruleForKeepingRecipe(path, generator)` installs the same rule and also keeps the
 configuration's recipe. See
-[Root rules that keep the recipe]({{ '/guides/object-generation/' | relative_url }}#root-rules-that-keep-the-recipe-32).
+[Root rules that keep the recipe]({{ '/guides/object-generation/' | relative_url }}#root-rules-that-keep-the-recipe).
 
 A seeded object costs more to generate than an unseeded one, because each member receives its own
 resolver stream. Benchmark your own fixture before bulk-generation adoption.

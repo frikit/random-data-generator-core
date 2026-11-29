@@ -8,7 +8,7 @@ permalink: /guides/migration-from-datafaker/
 
 Use this mapping to move DataFaker (or JavaFaker) code to random-data-generator. This is
 feature-parity guidance, not source-compatible import replacement. JavaFaker users can use the
-same mappings: its original repository still documents the legacy `1.0.2` coordinate, while
+same mappings: its original repository still documents the legacy JavaFaker `1.0.2` coordinate, while
 DataFaker is the actively developed successor.
 
 ## Install

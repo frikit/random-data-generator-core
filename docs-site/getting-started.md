@@ -26,8 +26,11 @@ Module coordinates (Maven Central group `io.github.frikit`):
 - `io.github.frikit:random-data-generator-scala_3`, `-scalatest_3` and `-munit_3`, from
   [random-data-generator-scala](https://github.com/frikit/random-data-generator-scala)
 
-The first version will be `1.0.0`. Released versions are shown on
-[GitHub Releases](https://github.com/frikit/random-data-generator-core/releases).
+The first version will be `1.0.0`. Each repository lists its releases on GitHub:
+[core](https://github.com/frikit/random-data-generator-core/releases),
+[java](https://github.com/frikit/random-data-generator-java/releases),
+[kotlin](https://github.com/frikit/random-data-generator-kotlin/releases) and
+[scala](https://github.com/frikit/random-data-generator-scala/releases).
 
 Gradle:
 
