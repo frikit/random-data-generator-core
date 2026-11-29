@@ -18,7 +18,7 @@ line that newer Scala 3 compilers read, for Java 17, and runs on Java 17 or late
 
 | Artifact | What it adds |
 |:---|:---|
-| `random-data-generator-scala_3` | `rdg[A]`, `rdgList[A](n)` and `rdgGenerator[A]` over a seeded `Rdg` session, syntax on core's `Generator`, and the construction adapter that builds case classes and case objects |
+| `random-data-generator-scala_3` | `rdg[A]`, `rdgList[A](n)` and `rdgGenerator[A]` over an `Rdg` session, seeded or not, syntax on core's `Generator`, and the construction adapter that builds case classes and case objects |
 | `random-data-generator-scalatest_3` | `RdgSuite`, a session per test of a synchronous ScalaTest suite, with the seed and replay commands printed on failure |
 | `random-data-generator-munit_3` | `RdgSuite` for MUnit's `FunSuite`, with the same contract |
 
@@ -101,9 +101,10 @@ A helper outside the suite sees the test's session only if it takes one:
 `rdg[A]` knows only the class of `A`, so `rdg[List[User]]` fails: use `rdgList[User](n)`. Primitive type arguments
 such as `Option[Int]` are erased to `Object` in the class file and fail; declare `Option[java.lang.Integer]` or give
 the field an override. Recursive case classes, generic case classes, tuples and `Either` as parameters, and Scala 3
-enums other than those that extend `java.lang.Enum` are not supported. Each limit fails with a message that names it
-and the way out; the [README](https://github.com/frikit/random-data-generator-scala#limits-of-this-version) lists them
-all.
+enums other than those that extend `java.lang.Enum` are not supported, and fail with a message that names the limit
+and the way out. The [README](https://github.com/frikit/random-data-generator-scala#limits-of-this-version) lists
+every limit, including those that do not fail, such as an `Option`'s content, which is generated without name
+semantics.
 
 ## Examples
 

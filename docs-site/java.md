@@ -20,8 +20,8 @@ dependencies {
 }
 ```
 
-The entry points are `Generators` (one generator per kind of value), `RandomDataGenerator` (a seeded session with
-fluent methods), `GeneratorConfig` (seed, locale, clock and object settings), `ObjectGenerator` (object graphs) and
+The entry points are `Generators` (one generator per kind of value), `RandomDataGenerator` (a session with fluent
+methods, seeded or not), `GeneratorConfig` (seed, locale, clock and object settings), `ObjectGenerator` (object graphs) and
 `Schema` (records and exports). Start with [Getting Started]({{ '/getting-started/' | relative_url }}), then the
 [Generator Catalog]({{ '/generator-catalog/' | relative_url }}) and [Choosing an API]({{ '/guides/choosing-an-api/' | relative_url }}).
 
@@ -72,4 +72,5 @@ Releases: [random-data-generator-java releases](https://github.com/frikit/random
 - Core: [`examples/`](https://github.com/frikit/random-data-generator-core/tree/main/examples) of the core
   repository, with Gradle, Maven and Java named-module consumers.
 - Integrations: [`examples/`](https://github.com/frikit/random-data-generator-java/tree/main/examples) of
-  random-data-generator-java, with Gradle, Maven and Java named-module consumers of the three modules.
+  random-data-generator-java: Gradle and Maven consumers of the three modules, and a Java named-module consumer of
+the JUnit and Jackson modules.

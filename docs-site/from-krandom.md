@@ -12,7 +12,8 @@ Maven Central and on [GitHub](https://github.com/frikit/krandom). This page is f
 
 The code starts from kRandom 4.1.0, under new coordinates, a new package and new names. Until each repository's
 `1.0.0`, its API and seeded output may change; from `1.0.0` the same seed and configuration give the same values
-within a major line, and the public API stays compatible within it, as kRandom promised.
+within a major line, but for a fix of output that breaks a documented contract, which the changelog lists, and the
+public API stays compatible within it, as kRandom promised.
 
 ## Artifacts
 

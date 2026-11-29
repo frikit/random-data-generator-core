@@ -212,7 +212,7 @@ PYTHON
 # a version-like token (N.N.N, N.N.x, N.x, N.N+), and N.N after a word that dates a change ("From 3.2", "in 3.x"),
 # anywhere and across line ends, unless it is the documented version or a released one (at most latestGaVersion),
 # part of a coordinate, URL, timestamp or tag (after ':', '/' or '>'), or follows a third-party name or "kRandom"
-# that starts a word (not the end of an artifact name). The page that tells kRandom users what changed, from-krandom.md, names kRandom's versions.
+# that starts a word (not the end of an artifact name), as on from-krandom.md, which names kRandom's versions.
 VERSION_NOTES="$(python3 -I - "${DOCUMENTED_VERSION}" "${LATEST_GA_VERSION}" "${REPO_ROOT}/docs-site" <<'PYTHON'
 import pathlib, re, sys
 documented, latest, root = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
@@ -232,8 +232,6 @@ def released(found):
     return tuple(map(int, plain.split("."))) <= tuple(map(int, latest.split(".")))
 hits = []
 for file in sorted(root.rglob("*.md")):
-    if file.name == "from-krandom.md":
-        continue
     text = file.read_text(encoding="utf-8")
     for pattern in (token, dated):
         for match in pattern.finditer(text):
@@ -250,26 +248,29 @@ PYTHON
 [[ -z "${VERSION_NOTES}" ]] || fail "docs-site names versions that random-data-generator has not released: ${VERSION_NOTES}"
 
 # The modules of the java, kotlin and scala repositories version on their own, and this repository cannot check
-# their versions. So a version of one is written on its language page only (java.md, kotlin.md, scala.md); the
-# guides name it through a variable such as rdgJavaVersion and link to that page. Core and the BOM are checked above.
-INTEGRATION_VERSIONS="$(python3 -I - "${REPO_ROOT}/docs-site" <<'PYTHON'
+# their versions. So a version of one is written on its language page only (java.md, kotlin.md, scala.md): the
+# guides, the README and the migration guides name it through a variable such as rdgJavaVersion, which only those
+# pages give a value. Core and the BOM are checked above.
+INTEGRATION_VERSIONS="$(python3 -I - "${REPO_ROOT}" <<'PYTHON'
 import pathlib, re, sys
-root = pathlib.Path(sys.argv[1])
+repo = pathlib.Path(sys.argv[1])
 module = r"random-data-generator-(?!core\b|bom\b)[\w-]+"
 patterns = [
     re.compile(r"io\.github\.frikit::?" + module + r"(?:_3)?:[0-9]"),
-    re.compile(r"<artifactId>" + module + r"</artifactId>\s*<version>[0-9]"),
+    re.compile(r"<artifactId>" + module + r"</artifactId>(?:(?!</dependency>).)*?<version>[0-9]", re.DOTALL),
+    re.compile(r"\brdg(?:Java|Kotlin|Scala)Version\s*=\s*\"[0-9]"),
     re.compile(r"\"io\.github\.frikit\"\s*%%?\s*\"" + module + r"\"\s*%\s*\"[0-9]"),
 ]
-language_pages = {"java.md", "kotlin.md", "scala.md"}
+language_pages = {"docs-site/java.md", "docs-site/kotlin.md", "docs-site/scala.md"}
+files = [repo / "README.md", *sorted((repo / "docs-site").rglob("*.md")), *sorted((repo / "docs/migration").rglob("*.md"))]
 hits = []
-for file in sorted(root.rglob("*.md")):
-    if file.relative_to(root).as_posix() in language_pages:
+for file in files:
+    if file.relative_to(repo).as_posix() in language_pages:
         continue
     text = file.read_text(encoding="utf-8")
     for pattern in patterns:
         for match in pattern.finditer(text):
-            hits.append(f"{file.relative_to(root)}:{text.count(chr(10), 0, match.start()) + 1}")
+            hits.append(f"{file.relative_to(repo)}:{text.count(chr(10), 0, match.start()) + 1}")
 print(", ".join(hits))
 PYTHON
 )"
