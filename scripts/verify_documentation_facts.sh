@@ -257,8 +257,12 @@ repo = pathlib.Path(sys.argv[1])
 module = r"random-data-generator-(?!core\b|bom\b)[\w-]+"
 patterns = [
     re.compile(r"io\.github\.frikit::?" + module + r"(?:_3)?:[0-9]"),
-    re.compile(r"<artifactId>" + module + r"</artifactId>(?:(?!</dependency>).)*?<version>[0-9]", re.DOTALL),
-    re.compile(r"\brdg(?:Java|Kotlin|Scala)Version\s*=\s*\"[0-9]"),
+    # Up to the end of the dependency, an exclusion, the next artifactId or the end of a code block.
+    re.compile(r"<artifactId>" + module + r"</artifactId>(?:(?!</dependency>|</exclusion>|<artifactId>|\x60\x60\x60).)*?<version>[0-9]", re.DOTALL),
+    # A value for the variable: Kotlin, Groovy, a typed val, by extra(...), extra["..."], properties or Maven.
+    re.compile(r"\brdg(?:Java|Kotlin|Scala)Version(?:\"\])?(?:\s*:\s*\w+)?(?:\s+by\s+extra)?\s*[=>(]\s*[\"']?[0-9]"),
+    # A version after the artifact name, in prose or without the group.
+    re.compile(r"(?<![\w/-])" + module + r"\x60?[\s:]\s*\x60?v?[0-9]+\.[0-9]"),
     re.compile(r"\"io\.github\.frikit\"\s*%%?\s*\"" + module + r"\"\s*%\s*\"[0-9]"),
 ]
 language_pages = {"docs-site/java.md", "docs-site/kotlin.md", "docs-site/scala.md"}
@@ -270,11 +274,13 @@ for file in files:
     text = file.read_text(encoding="utf-8")
     for pattern in patterns:
         for match in pattern.finditer(text):
-            hits.append(f"{file.relative_to(repo)}:{text.count(chr(10), 0, match.start()) + 1}")
+            hit = f"{file.relative_to(repo)}:{text.count(chr(10), 0, match.start()) + 1}"
+            if hit not in hits:
+                hits.append(hit)
 print(", ".join(hits))
 PYTHON
 )"
-[[ -z "${INTEGRATION_VERSIONS}" ]] || fail "docs-site writes an integration module's version outside its language page: ${INTEGRATION_VERSIONS}"
+[[ -z "${INTEGRATION_VERSIONS}" ]] || fail "an integration module's version is written outside its language page (docs-site/java.md, kotlin.md or scala.md): ${INTEGRATION_VERSIONS}"
 
 EXAMPLE_VERSION_FILES=(
     "examples/java-gradle/build.gradle.kts"
