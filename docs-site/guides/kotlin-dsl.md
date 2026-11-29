@@ -269,7 +269,7 @@ val customer = rdg<Customer>()
 ```kotlin
 val config = rdgConfig {
     seed("checkout-fixtures")   // textual seeds use the shared derivation contract
-    constructionPolicy(ObjectConstructionPolicy.SAFE)
+    constructionPolicy(ObjectConstructionPolicy.SAFE_CONSTRUCTORS)
 }
 val recipe = config.generationRecipe.orElseThrow().serialize()  // portable replay recipe
 ```
