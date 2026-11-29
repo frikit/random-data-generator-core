@@ -10,13 +10,16 @@ Use `random-data-generator-kotlin-dsl` when Kotlin tests need compact object-gen
 
 ## Dependency
 
+`random-data-generator-kotlin-dsl` comes from [random-data-generator-kotlin](https://github.com/frikit/random-data-generator-kotlin); the [Kotlin page]({{ '/kotlin/' | relative_url }}) names its version, which
+the snippets below call `rdgKotlinVersion`.
+
 ```kotlin
 repositories {
     mavenCentral()
 }
 
 dependencies {
-    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:1.0.0")
+    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:$rdgKotlinVersion")
 }
 ```
 

@@ -15,6 +15,9 @@ import sys
 root = Path(sys.argv[1]).resolve()
 excluded_parts = {".git", ".gradle", ".idea", "build", "node_modules"}
 link_pattern = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+# Code is not prose: Scala's rdgList[A](n) in a code span or a fenced block is no link.
+fence_pattern = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.MULTILINE | re.DOTALL)
+code_span_pattern = re.compile(r"`[^`\n]*`")
 errors = []
 checked = 0
 
@@ -41,6 +44,7 @@ for markdown in markdown_files():
         continue
 
     text = markdown.read_text(encoding="utf-8")
+    text = code_span_pattern.sub("", fence_pattern.sub("", text))
     for match in link_pattern.finditer(text):
         raw_target = match.group(1).strip()
         if not raw_target or raw_target.startswith(("#", "http://", "https://", "mailto:", "tel:")):

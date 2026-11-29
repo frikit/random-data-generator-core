@@ -1,0 +1,75 @@
+---
+layout: page
+title: Java
+permalink: /java/
+---
+
+# random-data-generator for Java
+
+Java code uses `random-data-generator-core` directly: its Java API is the library. The
+[random-data-generator-java](https://github.com/frikit/random-data-generator-java) repository adds the JUnit, Jackson
+and Spring Boot integrations.
+
+No version is released yet; the first of each module will be `1.0.0`. Every module runs on Java 17 or later.
+
+## Core
+
+```kotlin
+dependencies {
+    implementation("io.github.frikit:random-data-generator-core:1.0.0")
+}
+```
+
+The entry points are `Generators` (one generator per kind of value), `RandomDataGenerator` (a seeded session with
+fluent methods), `GeneratorConfig` (seed, locale, clock and object settings), `ObjectGenerator` (object graphs) and
+`Schema` (records and exports). Start with [Getting Started]({{ '/getting-started/' | relative_url }}), then the
+[Generator Catalog]({{ '/generator-catalog/' | relative_url }}) and [Choosing an API]({{ '/guides/choosing-an-api/' | relative_url }}).
+
+## Integrations
+
+| Artifact | What it adds | Needs |
+|:---|:---|:---|
+| `random-data-generator-junit` | `RdgExtension`: a seed per test, reported when the test fails, and replay with `@RdgSeed` or the printed command | JUnit 6 (Jupiter 6.1) |
+| `random-data-generator-jackson` | `RdgJacksonModule`, which writes a `Schema` as JSON Schema | Jackson 3 (`tools.jackson`) |
+| `random-data-generator-spring-boot-starter` | Auto-configuration of `GeneratorConfig`, `ProviderHub` and `RdgObjectFakerFactory` from `rdg.*` properties, and the `@RdgTest` slice | Spring Boot 4 |
+
+These modules version on their own; this page names their version, and the guides refer to it as
+`rdgJavaVersion`. Each brings `random-data-generator-core`; the 1.x line depends on core 1.x. The
+`random-data-generator-bom` lists core only until every repository of the family has released, so declare each
+module's version.
+
+```kotlin
+val rdgJavaVersion = "1.0.0"
+
+dependencies {
+    testImplementation("io.github.frikit:random-data-generator-junit:$rdgJavaVersion")
+    implementation("io.github.frikit:random-data-generator-jackson:$rdgJavaVersion")
+    implementation("io.github.frikit:random-data-generator-spring-boot-starter:$rdgJavaVersion")
+}
+```
+
+```xml
+<dependency>
+  <groupId>io.github.frikit</groupId>
+  <artifactId>random-data-generator-junit</artifactId>
+  <version>1.0.0</version>
+  <scope>test</scope>
+</dependency>
+```
+
+Releases: [random-data-generator-java releases](https://github.com/frikit/random-data-generator-java/releases).
+
+## Guides
+
+- [JUnit Extension]({{ '/guides/junit-extension/' | relative_url }})
+- [Jackson Integration]({{ '/guides/jackson-integration/' | relative_url }})
+- [Spring Boot Starter]({{ '/guides/spring-boot-starter/' | relative_url }})
+- [Testing Integrations]({{ '/guides/testing-integrations/' | relative_url }})
+- [Bean Validation Support]({{ '/guides/bean-validation/' | relative_url }})
+
+## Examples
+
+- Core: [`examples/`](https://github.com/frikit/random-data-generator-core/tree/main/examples) of the core
+  repository, with Gradle, Maven and Java named-module consumers.
+- Integrations: [`examples/`](https://github.com/frikit/random-data-generator-java/tree/main/examples) of
+  random-data-generator-java, with Gradle, Maven and Java named-module consumers of the three modules.

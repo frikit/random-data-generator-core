@@ -9,8 +9,11 @@ permalink: /guides/junit-extension/
 `random-data-generator-junit` ships a JUnit Jupiter extension that fixes the random-data-generator seed per test and reports it
 when a test fails, so a failure caused by random data is always reproducible.
 
+`random-data-generator-junit` comes from [random-data-generator-java](https://github.com/frikit/random-data-generator-java); the [Java page]({{ '/java/' | relative_url }}) names its version, which
+the snippets below call `rdgJavaVersion`.
+
 ```kotlin
-testImplementation("io.github.frikit:random-data-generator-junit:1.0.0")
+testImplementation("io.github.frikit:random-data-generator-junit:$rdgJavaVersion")
 ```
 
 `random-data-generator-junit` is built and tested against JUnit 6 (Jupiter 6.1) and exposes `junit-jupiter-api`

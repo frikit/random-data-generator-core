@@ -27,7 +27,8 @@ Android modules usually are, can call its inline functions, such as `rdg<T>()`. 
 compiled for Java 17 too, so the example's Kotlin code, compiled for JVM target 17, calls it, and its unit tests
 can run it on Java 17.
 
-The build file of the example's `contacts` module, whose tests use JUnit 4, the Android default:
+The build file of the example's `contacts` module, whose tests use JUnit 4, the Android default. `rdgKotlinVersion`
+and `rdgJavaVersion` are the versions that the [Kotlin page]({{ '/kotlin/' | relative_url }}) and the [Java page]({{ '/java/' | relative_url }}) name:
 
 ```kotlin
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -58,7 +59,7 @@ kotlin {
 
 dependencies {
     testImplementation("io.github.frikit:random-data-generator-core:1.0.0")
-    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:1.0.0")
+    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:$rdgKotlinVersion")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:5.24.0")
 }
@@ -117,8 +118,8 @@ android {
 }
 
 dependencies {
-    testImplementation("io.github.frikit:random-data-generator-junit:1.0.0")
-    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:1.0.0")
+    testImplementation("io.github.frikit:random-data-generator-junit:$rdgJavaVersion")
+    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:$rdgKotlinVersion")
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")
 }

@@ -206,7 +206,7 @@ its own.
 
 ## Locale quality tiers
 
-`SupportedLocale` now exposes built-in dataset quality metadata so callers can tell whether a locale is backed by native data or a fallback.
+`SupportedLocale` exposes built-in dataset quality metadata so callers can tell whether a locale is backed by native data or a fallback.
 
 - `NATIVE_DATASET`: resource-backed identity/address data and profession data are native for that locale.
 - `CURATED_FALLBACK_DATASET`: a provider uses a deliberate fallback dataset chosen to stay usable until native data exists.

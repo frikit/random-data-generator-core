@@ -10,7 +10,8 @@ Use the property-testing module when random-data-generator generators should fee
 
 ## Kotest
 
-Dependency:
+`random-data-generator-kotest-extensions` comes from [random-data-generator-kotlin](https://github.com/frikit/random-data-generator-kotlin); the [Kotlin page]({{ '/kotlin/' | relative_url }}) names its version, which
+the snippets below call `rdgKotlinVersion`.
 
 ```kotlin
 repositories {
@@ -18,7 +19,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("io.github.frikit:random-data-generator-kotest-extensions:1.0.0")
+    testImplementation("io.github.frikit:random-data-generator-kotest-extensions:$rdgKotlinVersion")
 }
 ```
 

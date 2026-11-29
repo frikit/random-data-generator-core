@@ -157,6 +157,7 @@ else
     grep -Fq "No version is released yet; the first release will be \`${DOCUMENTED_VERSION}\`" "${REPO_ROOT}/README.md" || fail "README does not say that ${DOCUMENTED_VERSION} is the first release"
     grep -Fq "No stable release exists yet; the first will be \`${DOCUMENTED_VERSION}\`" "${REPO_ROOT}/VERSIONING.md" || fail "version policy does not say that ${DOCUMENTED_VERSION} is the first release"
     grep -Fq "The first version will be \`${DOCUMENTED_VERSION}\`" "${REPO_ROOT}/docs-site/getting-started.md" || fail "getting-started does not say that ${DOCUMENTED_VERSION} is the first release"
+    grep -Fq "No version is released yet; the first will be \`${DOCUMENTED_VERSION}\`" "${REPO_ROOT}/docs-site/index.md" || fail "the site's home page does not say that ${DOCUMENTED_VERSION} is the first release"
 fi
 grep -Fq "current repository development line: \`${DEVELOPMENT_VERSION}\`" "${REPO_ROOT}/README.md" || fail "README development version is stale"
 grep -Fq "The repository development line is \`${DEVELOPMENT_VERSION}\`" "${REPO_ROOT}/VERSIONING.md" || fail "version policy development line is stale"
@@ -210,19 +211,21 @@ PYTHON
 # 1.x to 4.1.0, would read as releases of this library. So every version on a site page fails unless it is allowed:
 # a version-like token (N.N.N, N.N.x, N.x, N.N+), and N.N after a word that dates a change ("From 3.2", "in 3.x"),
 # anywhere and across line ends, unless it is the documented version or a released one (at most latestGaVersion),
-# part of a coordinate, URL, timestamp or tag (after ':', '/', '>', '=' or '-'), or follows a third-party name or
-# "kRandom". The page that tells kRandom users what changed, from-krandom.md, names kRandom's versions.
+# part of a coordinate, URL, timestamp or tag (after ':', '/' or '>'), or follows a third-party name or "kRandom"
+# that starts a word (not the end of an artifact name). The page that tells kRandom users what changed, from-krandom.md, names kRandom's versions.
 VERSION_NOTES="$(python3 -I - "${DOCUMENTED_VERSION}" "${LATEST_GA_VERSION}" "${REPO_ROOT}/docs-site" <<'PYTHON'
 import pathlib, re, sys
 documented, latest, root = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
-token = re.compile(r"(?<![\w.:/<>=-])(\d+\.\d+\.(?:\d+|x)\+?|\d+\.x\b|\d+\.\d+\+)(?![\w.]*\d)")
+token = re.compile(r"(?<![\w.:/<>])(\d+\.\d+\.(?:\d+|x)\+?|\d+\.x\b|\d+\.\d+\+)(?![\w.]*\d)")
 dated = re.compile(r"(?i)\b(?:from|since|before|until|up to|in|as|where)\s+\x60?([1-9]\.\d+)(?![\w.]*\d)")
 third_party = re.compile(
-    r"(?i)(?:\bKotlin(?: Gradle plugin)?|kotlin-stdlib\x60?|Android Gradle plugin|\bJDK|\bJava|\bJMH|Spring Boot|Jackson|"
-    r"Jupiter|JUnit|JavaFaker|OpenAPI|\bXML|Mockito|Gradle|\bScala|\bsbt|Kotest|kRandom)\s+\x60?$")
+    r"(?i)(?<![\w-])(?:Kotlin(?: Gradle plugin)?|kotlin-stdlib\x60?|Android Gradle plugin|JDK|Java|JMH|Spring Boot|"
+    r"Jackson|Jupiter|JUnit|JavaFaker|OpenAPI|XML|Mockito|Gradle|Scala|sbt|Mill|MUnit|ScalaTest|GraalVM|Kotest|kRandom)"
+    r"\s+\x60?$")
 def released(found):
     plain = found.rstrip("+")
-    if plain == documented:
+    # The documented version, and its major line ("the 1.x line depends on core 1.x").
+    if plain in (documented, documented.split(".")[0] + ".x"):
         return True
     if not latest or plain.endswith("x"):
         return False
@@ -245,6 +248,32 @@ print(", ".join(hits))
 PYTHON
 )"
 [[ -z "${VERSION_NOTES}" ]] || fail "docs-site names versions that random-data-generator has not released: ${VERSION_NOTES}"
+
+# The modules of the java, kotlin and scala repositories version on their own, and this repository cannot check
+# their versions. So a version of one is written on its language page only (java.md, kotlin.md, scala.md); the
+# guides name it through a variable such as rdgJavaVersion and link to that page. Core and the BOM are checked above.
+INTEGRATION_VERSIONS="$(python3 -I - "${REPO_ROOT}/docs-site" <<'PYTHON'
+import pathlib, re, sys
+root = pathlib.Path(sys.argv[1])
+module = r"random-data-generator-(?!core\b|bom\b)[\w-]+"
+patterns = [
+    re.compile(r"io\.github\.frikit::?" + module + r"(?:_3)?:[0-9]"),
+    re.compile(r"<artifactId>" + module + r"</artifactId>\s*<version>[0-9]"),
+    re.compile(r"\"io\.github\.frikit\"\s*%%?\s*\"" + module + r"\"\s*%\s*\"[0-9]"),
+]
+language_pages = {"java.md", "kotlin.md", "scala.md"}
+hits = []
+for file in sorted(root.rglob("*.md")):
+    if file.relative_to(root).as_posix() in language_pages:
+        continue
+    text = file.read_text(encoding="utf-8")
+    for pattern in patterns:
+        for match in pattern.finditer(text):
+            hits.append(f"{file.relative_to(root)}:{text.count(chr(10), 0, match.start()) + 1}")
+print(", ".join(hits))
+PYTHON
+)"
+[[ -z "${INTEGRATION_VERSIONS}" ]] || fail "docs-site writes an integration module's version outside its language page: ${INTEGRATION_VERSIONS}"
 
 EXAMPLE_VERSION_FILES=(
     "examples/java-gradle/build.gradle.kts"

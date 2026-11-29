@@ -6,7 +6,7 @@ permalink: /guides/choosing-an-api/
 
 # Choosing an API
 
-random-data-generator now has four main ways to generate data. Use the simplest one that matches the job.
+random-data-generator has four main ways to generate data. Use the simplest one that matches the job.
 
 ## 1. Scalar generators
 
