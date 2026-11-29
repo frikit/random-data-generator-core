@@ -34,23 +34,18 @@ String toml = schema.toToml(10);
 
 A record maps each column, in the order of the fields, to its value, and a value is `null` where its
 provider returns `null`: a property of type `null` always does, and one with OpenAPI's `nullable` does
-half of the time. So `nextRecord()` and `nextRecords(count)`, new in 3.1.0, type a record as
-`Map<String, @Nullable Object>` (JSpecify's `@Nullable`), which NullAway and Kotlin read. `generate()`,
-`generateBatch(count)`, and `loop(count)` return the same records as `Map<String, Object>`, which claims
-values that are never `null`; they are deprecated in 3.1.0, and on 3.0.x they are the ones to call. From
-4.0.0, `generateBatch(count)` and `loop(count)` are removed: call `nextRecords(count)`. In 3.x, a
-`Schema` is a `Generator<Map<String, Object>>`, so the methods it inherits, such as `stream()`, keep that
-type; where you need a `Generator` of correctly typed records, use `schema::nextRecord`. From 4.0.0, a
-`Schema` is a `Generator<Map<String, @Nullable Object>>`, which Kotlin reads as
-`Generator<Map<String, Any?>>`: `generate()`, the `Generator` method, is no longer deprecated and returns
-the record that `nextRecord()` returns, and `stream()` and the other inherited methods give the same
-type. Every one of these methods draws the schema's next records from one sequence.
+half of the time. So `nextRecord()` and `nextRecords(count)` type a record as
+`Map<String, @Nullable Object>` (JSpecify's `@Nullable`), which NullAway and Kotlin read. A `Schema` is a
+`Generator<Map<String, @Nullable Object>>`, which Kotlin reads as `Generator<Map<String, Any?>>`:
+`generate()`, the `Generator` method, returns the record that `nextRecord()` returns, and `stream()` and
+the other inherited methods give the same type. Every one of these methods draws the schema's next
+records from one sequence.
 
 With a portable seeded configuration, one that has a `GenerationRecipe`, every value draws from its own
 stream, named by its record index and column, so adding a column leaves the values of the others as they
 were, and a recipe replays each column. A `Field` reference, a reference that `registerProvider(...)`
 adds, and the `#` and `?` of a template then take each value from a generator seeded from that stream.
-Since 3.2.0, the common built-in references, such as names, email addresses, street addresses, cities,
+The common built-in references, such as names, email addresses, street addresses, cities,
 dates, money and sentences, reuse one generator for each column and thread and reseed it for each value,
 with the same values as a new generator, so they cost little more than one shared generator. Other
 references make a generator for each value, which takes longer, as does every reference of a `Field` whose
@@ -293,10 +288,8 @@ projection.writeTo(writer, OutputFormat.SQL, orders, "public.orders");
 
 Projection supports the same JSONL, JSON, CSV, XML, SQL, YAML, and TOML formats as generated
 schemas. `Schema` is still the right API when values must be generated from `Field` providers;
-use `SchemaProjection` when the values already exist. `projection.projectRow(order)`, new in 3.1.0,
-returns one object's row as a `Map<String, @Nullable Object>`, whose value is `null` where its extractor
-returns `null`; the deprecated `project(order)` returns the same row as a `Map<String, Object>`, and on
-3.0.x it is the one to call. From 4.0.0, `project(order)` is removed: call `projectRow(order)`.
+use `SchemaProjection` when the values already exist. `projection.projectRow(order)` returns one object's
+row as a `Map<String, @Nullable Object>`, whose value is `null` where its extractor returns `null`.
 
 `FieldLookup` is now an extensible token registry rather than a fixed table, and `Field` exposes the same registration flow:
 

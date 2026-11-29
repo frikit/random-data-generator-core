@@ -18,8 +18,7 @@ Jackson 3.3. Leave that version to Jackson. The artifact's `3.0-rc` versions are
 Jackson 3 does not use, although Maven Central lists `3.0-rc5` as its latest release.
 
 `RdgJacksonModule` is a Jackson 3 module. It cannot be registered with a Jackson 2
-(`com.fasterxml.jackson.databind`) `ObjectMapper`: random-data-generator 2.10.0 is the last release built for
-Jackson 2. On Jackson 2, either stay on that release or register a serializer of your own that writes
+(`com.fasterxml.jackson.databind`) `ObjectMapper`. On Jackson 2, register a serializer of your own that writes
 `schema.toJsonSchema()`.
 
 When Spring Boot 4 auto-configures Jackson, it builds a Jackson 3 `JsonMapper` and registers every
@@ -117,8 +116,6 @@ String orderNumber = rowJson.path("order").path("orderNumber").asString();
 String companyName = rowJson.path("company").path("name").asString();
 String orderedOn = rowJson.path("order").path("orderedOn").asString(); // ISO-8601 date text
 ```
-
-`nextRecord()` is new in 3.1.0; on 3.0.x, call `generate()`, which returns the same record.
 
 By default, Jackson 3 serializes `java.time` values, such as an order's `orderedOn` date, as ISO-8601
 text without an extra module, and writes a `java.util.Date` as ISO-8601 text rather than epoch

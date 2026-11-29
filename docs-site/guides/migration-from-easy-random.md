@@ -7,7 +7,7 @@ permalink: /guides/migration-from-easy-random/
 # Migration from easy-random
 
 Use this mapping to move Easy Random (`org.jeasy.random`) code to random-data-generator. Easy Random describes
-itself as maintenance-only; random-data-generator requires Java 17 or later from 3.1.0, and Java 21 before it. random-data-generator covers the common structural
+itself as maintenance-only; random-data-generator requires Java 17 or later. random-data-generator covers the common structural
 object-generation surface and adds native Bean Validation and semantic fixture generation, but it
 does not promise the same seeded object values.
 

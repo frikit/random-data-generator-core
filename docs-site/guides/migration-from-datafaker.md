@@ -50,7 +50,7 @@ Domain namespaces (`Generators.person()`, `location()`, `finance()`,
 DataFaker's provider-object style if you prefer fluent discovery over flat
 statics. Each accepts an optional `GeneratorConfig`.
 
-In 2.0.0, banking identifiers are fail-closed. Define `bankingConfig` only for an isolated
+Banking identifiers are fail-closed. Define `bankingConfig` only for an isolated
 compatibility fixture; it does not make an IBAN safe to submit anywhere:
 
 ```java

@@ -221,6 +221,6 @@ class RdgJacksonConfiguration {
 }
 ```
 
-Outside Spring, `RdgJackson.newJsonMapper()` builds such a mapper. random-data-generator 2.10.0 is the last
-release whose `random-data-generator-jackson` targets Jackson 2. See
+Outside Spring, `RdgJackson.newJsonMapper()` builds such a mapper; `random-data-generator-jackson` supports
+Jackson 3 only. See
 [Jackson Integration]({{ '/guides/jackson-integration/' | relative_url }}).

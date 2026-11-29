@@ -206,6 +206,39 @@ PYTHON
 )"
 [[ -z "${STALE_COORDINATES}" ]] || fail "documentation names coordinates other than ${DOCUMENTED_VERSION}: ${STALE_COORDINATES}"
 
+# The site documents random-data-generator, whose first release is 1.0.0. A version note ("from 3.1.0", "new in
+# 3.1.0", "on 3.0.x", "2.0.0 removed ...", "random-data-generator 2.10.0 is the last ...") may only name a released
+# version, at most latestGaVersion: kRandom's history, whose versions run from 1.x to 4.1.0, would otherwise read as
+# releases of this library. A line that names kRandom is history that says whose it is.
+VERSION_NOTES="$(python3 -I - "${LATEST_GA_VERSION}" "${REPO_ROOT}/docs-site" <<'PYTHON'
+import pathlib, re, sys
+latest, root = sys.argv[1], pathlib.Path(sys.argv[2])
+version = r"\x60?(\d+)\.(\d+)\.(\d+|x)\b"
+notes = [
+    re.compile(r"\b(?:[Ff]rom|[Ss]ince|[Ii]n|[Rr]emoved from|[Uu]p to|[Bb]efore|[Oo]n) " + version),
+    re.compile(version + r",? (?:removed|deprecated|added|is the last)"),
+    re.compile(r"random-data-generator " + version),
+    re.compile(r"\b(\d+)\.(\d+)\.(x)\b"),
+]
+def released(found):
+    if not latest or found[2] == "x":
+        return False
+    return tuple(int(part) for part in found) <= tuple(int(part) for part in latest.split("."))
+hits = []
+for file in sorted(root.rglob("*.md")):
+    for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
+        if "kRandom" in line:
+            continue
+        for pattern in notes:
+            for found in pattern.findall(line):
+                hit = f"{file.relative_to(root)}:{number}: {'.'.join(found)}"
+                if not released(found) and hit not in hits:
+                    hits.append(hit)
+print(", ".join(hits))
+PYTHON
+)"
+[[ -z "${VERSION_NOTES}" ]] || fail "docs-site has version notes for versions that random-data-generator has not released: ${VERSION_NOTES}"
+
 EXAMPLE_VERSION_FILES=(
     "examples/java-gradle/build.gradle.kts"
     "examples/java-jpms/open-consumer/build.gradle.kts"

@@ -44,9 +44,9 @@ checkAll(emailArb) { email ->
 
 `rdgArb(config) { ... }` creates a fresh generator for every Kotest random-source draw. A
 failing Kotest seed therefore reproduces the same fixture sequence without sharing mutable
-random-data-generator generator state between cases. The legacy `Generator.toArb()`, no-argument
-`rdgArb { ... }`, and `rdgObjectArb` bridges are removed in 2.0.0: they reused one mutable
-generator and could not support host-controlled replay or parallel property tests.
+random-data-generator generator state between cases. There is no `Generator.toArb()` bridge, no
+`rdgArb { ... }` without a configuration and no `rdgObjectArb`: one shared mutable generator could
+not support host-controlled replay or parallel property tests.
 
 For object generation:
 

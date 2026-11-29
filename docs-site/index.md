@@ -7,8 +7,8 @@ permalink: /
 # random-data-generator Java Documentation
 
 random-data-generator is a Java random-data generation library built for test fixtures, seedable fake data, and
-object graph population. The latest stable release is 4.1.0, which is used by the public
-installation examples. Repository-local snapshots are intended for development verification.
+object graph population. No version is released yet; the first will be `1.0.0`, which the installation
+examples use.
 
 This site is focused on the Java side only.
 
@@ -27,7 +27,8 @@ This site is focused on the Java side only.
 - [Examples]({{ '/examples/' | relative_url }})
 - [Guides]({{ '/guides/' | relative_url }})
 - [FAQ]({{ '/faq/' | relative_url }})
-- [API Reference (Javadoc)](https://javadoc.io/doc/io.github.frikit/random-data-generator-core)
+- API reference (Javadoc): published on [javadoc.io](https://javadoc.io/doc/io.github.frikit/random-data-generator-core)
+  with the first release
 
 ## Design direction (current)
 
