@@ -37,7 +37,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Jackson, JUnit and Spring Boot modules move to `random-data-generator-java`, and the Kotlin DSL and Kotest
   modules to `random-data-generator-kotlin`. The guides of the Java modules use that repository's names: `RdgExtension`,
   `@RdgSeed`, `RdgJackson`, `RdgJacksonModule`, `RdgObjectFakerFactory`, `RdgProviderCustomizer`, `@RdgTest`, the
-  `rdg.*` Spring Boot properties and the `rdg.junit.*` settings.
+  `rdg.*` Spring Boot properties and the `rdg.junit.*` settings. The Kotlin DSL and Android guides use
+  random-data-generator-kotlin's `rdg<T>()`.
 - **Breaking, before 1.0.0, changes generated objects:** with a caller-owned `Random`
   (`GeneratorConfig.Builder.random`) or a `randomFactory` and no seed, object generation reseeds a `@Randomizer`
   generator that a seed would reseed (a `Seedable` one, or a built-in such as `UuidGenerator`, `FirstNameGenerator`
