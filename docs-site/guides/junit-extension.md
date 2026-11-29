@@ -343,12 +343,12 @@ Give each thread a session of its own instead, for example `RandomDataGenerator.
 
 ## Composing with the Spring Boot starter
 
-JUnit extensions stack, so the extension combines with the starter's `@RandomDataGeneratorTest` slice: keep
+JUnit extensions stack, so the extension combines with the starter's `@RdgTest` slice: keep
 the auto-configured beans for application wiring and use the injected `GeneratorConfig`
 parameter for per-test deterministic fixtures.
 
 ```java
-@RandomDataGeneratorTest
+@RdgTest
 @ExtendWith(RdgExtension.class)
 class UserFixtureTest {
 

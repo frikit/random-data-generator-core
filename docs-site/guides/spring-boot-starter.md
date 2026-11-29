@@ -55,7 +55,7 @@ rdg.clock-zone=Europe/Berlin
 rdg.banking-safety-policy=realistic-unclassified
 rdg.national-id-safety-policy=realistic-unclassified
 rdg.network-safety-policy=test-safe-reserved
-rdg.object-construction-policy=safe
+rdg.object-construction-policy=safe-constructors
 ```
 
 `rdg.recipe` is exclusive (2.6+): the recipe already records the seed, locale, clock, string
@@ -151,19 +151,19 @@ later tests and a second registration fails with `Provider already registered`. 
 replace a provider at runtime, register it with `ConflictPolicy.REPLACE`. Customizers apply only to
 the auto-configured hub; an application-defined `ProviderHub` bean is used as is.
 
-## The `@RandomDataGeneratorTest` Slice
+## The `@RdgTest` Slice
 
-`@RandomDataGeneratorTest` is a self-contained test slice: it bootstraps the Spring TestContext framework by
+`@RdgTest` is a self-contained test slice: it bootstraps the Spring TestContext framework by
 itself (no extra `@ExtendWith` or `@SpringBootTest`), disables full application
 auto-configuration, and starts a context containing only the three random-data-generator beans above.
 
 ```java
-import io.github.frikit.rdg.spring.RandomDataGeneratorTest;
+import io.github.frikit.rdg.spring.RdgTest;
 import io.github.frikit.rdg.spring.RdgObjectFakerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
-@RandomDataGeneratorTest
+@RdgTest
 @TestPropertySource(properties = "rdg.seed=42")
 class UserFixtureTest {
 
@@ -178,19 +178,19 @@ class UserFixtureTest {
 }
 ```
 
-Like Spring Boot's own slices, `@RandomDataGeneratorTest` needs a `@SpringBootConfiguration` class — your
+Like Spring Boot's own slices, `@RdgTest` needs a `@SpringBootConfiguration` class — your
 application class in a parent package, or a nested `@SpringBootConfiguration` in the test — and
 the Spring Boot test libraries on the test classpath (`spring-boot-starter-test` provides them).
 `rdg.*` properties bind the same way as in the full application context.
 
-Also like those slices, `@RandomDataGeneratorTest` registers a type-exclude filter (2.6+): the `@Service`,
+Also like those slices, `@RdgTest` registers a type-exclude filter (2.6+): the `@Service`,
 `@Repository`, `@Component`, and `@Configuration` classes found by your
 `@SpringBootApplication`'s component scan are not loaded, because with auto-configuration disabled
 they would fail on missing infrastructure such as data sources or task executors. Add the
 application beans a test needs explicitly:
 
 ```java
-@RandomDataGeneratorTest
+@RdgTest
 @Import(PricingService.class)
 class PricingFixtureTest {
 
