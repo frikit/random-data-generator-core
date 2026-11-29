@@ -27,7 +27,8 @@ When Spring Boot 4 auto-configures Jackson, it builds a Jackson 3 `JsonMapper` a
 
 ## Dependency
 
-Use Maven Central:
+`random-data-generator-jackson` comes from [random-data-generator-java](https://github.com/frikit/random-data-generator-java); the [Java page]({{ '/java/' | relative_url }}) names its version, which
+the snippets below call `rdgJavaVersion`.
 
 ```kotlin
 repositories {
@@ -36,7 +37,7 @@ repositories {
 
 dependencies {
     implementation("io.github.frikit:random-data-generator-core:1.0.0")
-    implementation("io.github.frikit:random-data-generator-jackson:1.0.0")
+    implementation("io.github.frikit:random-data-generator-jackson:$rdgJavaVersion")
 }
 ```
 

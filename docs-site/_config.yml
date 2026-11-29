@@ -6,13 +6,18 @@ theme: minima
 markdown: kramdown
 plugins:
   - jekyll-seo-tag
-
-minima:
-  skin: auto
+# README.md describes this folder; it is not a page of the site.
+exclude:
+  - README.md
+# The Pages build has minima 2.5, which links assets/main.css only: assets/main.scss imports minima and adds the
+# site's rules.
 
 header_pages:
   - index.md
   - getting-started.md
+  - java.md
+  - kotlin.md
+  - scala.md
   - generator-catalog.md
   - examples.md
   - guides.md

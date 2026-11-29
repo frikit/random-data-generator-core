@@ -42,14 +42,11 @@ repositories {
 dependencies {
     implementation(platform("io.github.frikit:random-data-generator-bom:1.0.0"))
     implementation("io.github.frikit:random-data-generator-core")
-    // Optional integrations, which version on their own:
-    implementation("io.github.frikit:random-data-generator-jackson:1.0.0")
-    implementation("io.github.frikit:random-data-generator-spring-boot-starter:1.0.0")
-    testImplementation("io.github.frikit:random-data-generator-junit:1.0.0") // JUnit Jupiter seed extension
-    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:1.0.0")
-    testImplementation("io.github.frikit:random-data-generator-kotest-extensions:1.0.0")
 }
 ```
+
+The integration modules version on their own: the [Java]({{ '/java/' | relative_url }}),
+[Kotlin]({{ '/kotlin/' | relative_url }}) and [Scala]({{ '/scala/' | relative_url }}) pages give their coordinates.
 
 Maven:
 
@@ -113,7 +110,7 @@ import io.github.frikit.rdg.generator.Generators;
 OrderDto order = Generators.ofObject(OrderDto.class, cfg).generate();
 ```
 
-The object path now uses semantic field-name defaults, object-level config from `GeneratorConfig`, and coherence rules for common business fields.
+The object path uses semantic field-name defaults, object-level config from `GeneratorConfig`, and coherence rules for common business fields.
 
 ## Fluent fixture overrides
 

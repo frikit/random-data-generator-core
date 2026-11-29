@@ -12,17 +12,18 @@ The starter is built against Spring Boot 4.x and exposes `spring-boot-autoconfig
 
 ## Dependency
 
+`random-data-generator-spring-boot-starter` comes from [random-data-generator-java](https://github.com/frikit/random-data-generator-java); the [Java page]({{ '/java/' | relative_url }}) names its version, which
+the snippets below call `rdgJavaVersion`.
+
 ```kotlin
 repositories {
     mavenCentral()
 }
 
 dependencies {
-    implementation("io.github.frikit:random-data-generator-spring-boot-starter:1.0.0")
+    implementation("io.github.frikit:random-data-generator-spring-boot-starter:$rdgJavaVersion")
 }
 ```
-
-Latest version: see the [random-data-generator-java releases](https://github.com/frikit/random-data-generator-java/releases).
 
 ## Application Properties
 

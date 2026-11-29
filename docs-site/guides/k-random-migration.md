@@ -6,7 +6,9 @@ permalink: /guides/k-random-migration/
 
 # Migration from k-random
 
-Use this mapping to move from `io.github.k-random:k-random-*` artifacts to native random-data-generator APIs. This is feature-parity guidance, not source-compatible import replacement.
+Use this mapping to move from `io.github.k-random:k-random-*` artifacts to native random-data-generator APIs.
+For kRandom (`io.github.frikit:krandom-*`), which random-data-generator continues, see
+[Coming from kRandom]({{ '/from-krandom/' | relative_url }}). This is feature-parity guidance, not source-compatible import replacement.
 
 ## Install
 

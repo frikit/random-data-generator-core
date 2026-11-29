@@ -291,7 +291,7 @@ schemas. `Schema` is still the right API when values must be generated from `Fie
 use `SchemaProjection` when the values already exist. `projection.projectRow(order)` returns one object's
 row as a `Map<String, @Nullable Object>`, whose value is `null` where its extractor returns `null`.
 
-`FieldLookup` is now an extensible token registry rather than a fixed table, and `Field` exposes the same registration flow:
+`FieldLookup` is an extensible token registry rather than a fixed table, and `Field` exposes the same registration flow:
 
 ```java
 Field field = Generators.ofField(GeneratorConfig.builder().locale(Locale.US).seed(42L).build())
@@ -306,7 +306,7 @@ SchemaValueProvider orderId = field.bind("custom.order");
 SchemaValueProvider extraWord = field.bind("text.word.provider");
 ```
 
-The same token registry now powers declarative templates:
+The same token registry powers declarative templates:
 
 ```java
 Field field = Generators.ofField(Locale.US)
