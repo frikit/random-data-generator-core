@@ -1,5 +1,5 @@
-title: random-data-generator Java Docs
-description: Java-first documentation for random-data-generator generators, examples, and API usage.
+title: random-data-generator
+description: Seeded, locale-aware random test data for Java, Kotlin and Scala on the JVM.
 url: "https://frikit.github.io"
 baseurl: "/random-data-generator-core"
 theme: minima

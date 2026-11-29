@@ -58,7 +58,7 @@ rdg.network-safety-policy=test-safe-reserved
 rdg.object-construction-policy=safe-constructors
 ```
 
-`rdg.recipe` is exclusive (2.6+): the recipe already records the seed, locale, clock, string
+`rdg.recipe` is exclusive: the recipe already records the seed, locale, clock, string
 and collection bounds, object settings, and safety and construction policies, so every other
 `rdg.*` generation property above is rejected next to it instead of silently overriding part of
 the recorded configuration. The error names each conflicting property; blank values count as unset.
@@ -119,7 +119,7 @@ Override any bean when an application needs a custom `GeneratorConfig`, `Provide
 Every `fakers.generator(type)` and `fakers.faker(type)` call starts a new instance on the
 configuration's root seed. With `rdg.seed` set, each call therefore restarts the same sequence,
 and a request handler that creates a generator per request returns the same object every time.
-Reuse one generator for a sequence of distinct objects, or name a child stream (2.6+):
+Reuse one generator for a sequence of distinct objects, or name a child stream:
 
 ```java
 UserDto user = fakers.generator(UserDto.class, "request-" + requestId).generate();
@@ -135,7 +135,7 @@ Composite generators give each child generator its own stream, as described in
 ### Registering providers
 
 Register custom providers once, when the hub bean is created, with a `RdgProviderCustomizer`
-bean (2.6+). Customizers run in `@Order` order before the hub is injected anywhere:
+bean. Customizers run in `@Order` order before the hub is injected anywhere:
 
 ```java
 @Bean
@@ -183,7 +183,7 @@ application class in a parent package, or a nested `@SpringBootConfiguration` in
 the Spring Boot test libraries on the test classpath (`spring-boot-starter-test` provides them).
 `rdg.*` properties bind the same way as in the full application context.
 
-Also like those slices, `@RdgTest` registers a type-exclude filter (2.6+): the `@Service`,
+Also like those slices, `@RdgTest` registers a type-exclude filter: the `@Service`,
 `@Repository`, `@Component`, and `@Configuration` classes found by your
 `@SpringBootApplication`'s component scan are not loaded, because with auto-configuration disabled
 they would fail on missing infrastructure such as data sources or task executors. Add the
@@ -221,6 +221,6 @@ class RdgJacksonConfiguration {
 }
 ```
 
-Outside Spring, `RdgJackson.newJsonMapper()` builds such a mapper. random-data-generator 2.10.0 is the last
-release whose `random-data-generator-jackson` targets Jackson 2. See
+Outside Spring, `RdgJackson.newJsonMapper()` builds such a mapper; `random-data-generator-jackson` supports
+Jackson 3 only. See
 [Jackson Integration]({{ '/guides/jackson-integration/' | relative_url }}).

@@ -8,7 +8,7 @@ permalink: /guides/migration-from-datafaker/
 
 Use this mapping to move DataFaker (or JavaFaker) code to random-data-generator. This is
 feature-parity guidance, not source-compatible import replacement. JavaFaker users can use the
-same mappings: its original repository still documents the legacy `1.0.2` coordinate, while
+same mappings: its original repository still documents the legacy JavaFaker `1.0.2` coordinate, while
 DataFaker is the actively developed successor.
 
 ## Install
@@ -50,7 +50,7 @@ Domain namespaces (`Generators.person()`, `location()`, `finance()`,
 DataFaker's provider-object style if you prefer fluent discovery over flat
 statics. Each accepts an optional `GeneratorConfig`.
 
-In 2.0.0, banking identifiers are fail-closed. Define `bankingConfig` only for an isolated
+Banking identifiers are fail-closed. Define `bankingConfig` only for an isolated
 compatibility fixture; it does not make an IBAN safe to submit anywhere:
 
 ```java

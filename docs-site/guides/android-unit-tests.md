@@ -9,25 +9,23 @@ permalink: /guides/android-unit-tests/
 An Android module can use random-data-generator in its local unit tests, the tests under `src/test` that Gradle runs on
 a JVM on the build machine. The
 [`examples/kotlin-android`](https://github.com/frikit/random-data-generator-kotlin/tree/main/examples/kotlin-android) example,
-which CI runs, has two Android library modules built with the Android Gradle plugin 9.5.2 and its built-in
+which CI runs, has two Android library modules built with the Android Gradle plugin 9.5.3 and its built-in
 Kotlin, the Kotlin Gradle plugin 2.2.10 that it brings. They compile Java and Kotlin for JVM target 17 against
 `compileSdk` 36, and their unit tests use `random-data-generator-core`, `random-data-generator-kotlin-dsl` and `random-data-generator-junit`.
 
 ## Run the tests on Java 17 or later
 
-From 3.1.0 every random-data-generator module runs on Java 17, so the unit tests need Java 17 or later; up to 3.0.x,
-`random-data-generator-core` needs Java 21. The example sets no Java toolchain, so Gradle runs its unit tests on the Java
+Every random-data-generator module runs on Java 17, so the unit tests need Java 17 or later. The example sets no
+Java toolchain, so Gradle runs its unit tests on the Java
 that runs Gradle, the Gradle JDK, which must therefore be Java 17 or later. CI runs the example with Gradle on
 Java 21 and on Java 17.
 
 ## Compile for JVM target 17
 
-From 3.1.0, `random-data-generator-kotlin-dsl` is compiled for JVM target 17, so Kotlin code compiled for JVM target 17,
-as Android modules usually are, can call its inline functions, such as `rdg<T>()`. Up to 3.0.x it is
-compiled for JVM target 21, and the Kotlin compiler stops with "Cannot inline bytecode built with JVM target
-21 into bytecode that is being built with JVM target 17".
-From 3.1.0 `random-data-generator-core` is compiled for Java 17 too, so the example's Kotlin code, compiled for JVM target
-17, calls it, and its unit tests can run it on Java 17.
+`random-data-generator-kotlin-dsl` is compiled for JVM target 17, so Kotlin code compiled for JVM target 17, as
+Android modules usually are, can call its inline functions, such as `rdg<T>()`. `random-data-generator-core` is
+compiled for Java 17 too, so the example's Kotlin code, compiled for JVM target 17, calls it, and its unit tests
+can run it on Java 17.
 
 The build file of the example's `contacts` module, whose tests use JUnit 4, the Android default:
 
@@ -59,24 +57,19 @@ kotlin {
 }
 
 dependencies {
-    // 3.1.0 or later: earlier versions compile random-data-generator-kotlin-dsl for JVM target 21 and Kotlin 2.4.
-    testImplementation(platform("io.github.frikit:random-data-generator-bom:1.0.0"))
-    testImplementation("io.github.frikit:random-data-generator-core")
-    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl")
+    testImplementation("io.github.frikit:random-data-generator-core:1.0.0")
+    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:1.0.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:5.24.0")
 }
 ```
 
-## Kotlin 2.1.0 or later
+## Kotlin 2.1 or later
 
-From 3.1.0, `random-data-generator-kotlin-dsl` is compiled for Kotlin 2.2, with Kotlin language and API version 2.2, and
-depends on `kotlin-stdlib` 2.2.21, so a Kotlin 2.1.0 or later compiler can read it. That includes the Kotlin
-2.2.10 that the Android Gradle plugin 9.5.2 brings: the example builds with it and names no Kotlin version of
-its own. Kotlin 2.0 cannot read it. A build on a newer Kotlin keeps its own newer `kotlin-stdlib`. Up to 3.0.x
-`random-data-generator-kotlin-dsl` is compiled for Kotlin 2.4 and depends on `kotlin-stdlib` 2.4.21, and Kotlin 2.2 stops
-with "Module was compiled with an incompatible version of Kotlin. The binary version of its metadata is 2.4.0,
-expected version is 2.2.0".
+`random-data-generator-kotlin-dsl` is compiled for Kotlin 2.2, with Kotlin language and API version 2.2, and depends
+on `kotlin-stdlib` 2.2.21, so a Kotlin 2.1 or later compiler can read it. That includes the Kotlin 2.2.10 that
+the Android Gradle plugin 9.5.3 brings: the example builds with it and names no Kotlin version of its own.
+Kotlin 2.0 cannot read it. A build on a newer Kotlin keeps its own newer `kotlin-stdlib`.
 
 ## Give Android types a rule
 
@@ -124,8 +117,8 @@ android {
 }
 
 dependencies {
-    testImplementation(platform("io.github.frikit:random-data-generator-bom:1.0.0"))
-    testImplementation("io.github.frikit:random-data-generator-junit")
+    testImplementation("io.github.frikit:random-data-generator-junit:1.0.0")
+    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:1.0.0")
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")
 }

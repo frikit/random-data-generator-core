@@ -86,7 +86,7 @@ postal code from one place where the locale's country has postal places; see
 - Other fail-closed generators (explicit policy required): `ofIsin`, `ofCusip`,
   `ofEin`, `ofCnpj`, `ofCpf`, `ofCryptoAddress`, `ofNationalId`, `ofPassport`,
   `ofDrivingLicense`
-- General identifiers: `ofUuid` (the canonical UUID factory; no redundant `ofUUID` alias),
+- General identifiers: `ofUuid` (the canonical UUID factory),
   `ofHash`, `ofIdentifierMask`, `ofEan`, `ofUpc`,
   `ofIsbn`
 
@@ -119,7 +119,7 @@ fixtures; see [Finance and Identity]({{ '/guides/finance-and-identity/' | relati
   source gives, so their type argument may be nullable: `Generators.repeat(Generators.ofNullableBoolean(), 3)`
   is a `RepeatGenerator<@Nullable Boolean>`, which NullAway and Kotlin, as `RepeatGenerator<Boolean?>`,
   accept.
-- From 4.0.0, `pick` and `RandomDataGenerator.pick(List)` take a list that holds `null` and may return the `null`:
+- `pick` and `RandomDataGenerator.pick(List)` take a list that holds `null` and may return the `null`:
   `Generators.pick(Arrays.asList("a", null))` is a `PickGenerator<@Nullable String>`. In Kotlin,
   `RandomDataGenerator.seeded("fixtures").pick(listOf("a", null))` then returns an element rather than the list
   itself.

@@ -61,7 +61,7 @@ String city = new CityGenerator(mx).generate();
 String street = new StreetAddressGenerator(mx).generate();
 ```
 
-Register bundles through `DataRegistryContext.builder().registerLocaleData(...)` on the `GeneratorConfig` that consumes them. 2.0.0 removed process-wide registration (`registerGlobal()` and the per-registry `register(...)` methods): custom vocabulary is always scoped to a configuration and cannot leak between tests.
+Register bundles through `DataRegistryContext.builder().registerLocaleData(...)` on the `GeneratorConfig` that consumes them. There is no process-wide registration: custom vocabulary is always scoped to a configuration and cannot leak between tests.
 
 ## Registering a single vocabulary
 
@@ -133,7 +133,7 @@ every locale. `RandomDataGenerator.city()` and `RandomDataGenerator.postalCode()
 or the `address.address_info` provider for an address whose parts belong together.
 
 For a city and a postal code that belong together without the rest of an address, `RandomDataGenerator.postalLocality()`
-and `Generators.ofPostalLocality(...)` (since 3.2.0) give a `PostalLocality`: a city, its region and region
+and `Generators.ofPostalLocality(...)` give a `PostalLocality`: a city, its region and region
 code, and one of its postal codes, all from one place.
 
 ```java

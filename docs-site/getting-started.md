@@ -8,7 +8,7 @@ permalink: /getting-started/
 
 ## Requirements
 
-- Java 17+ for every module from `3.1.0` (Java 21+ for `3.0.x`)
+- Java 17+ for every module
 - Gradle or Maven
 - JUnit 6 for the optional `random-data-generator-junit` extension
 
@@ -17,15 +17,20 @@ permalink: /getting-started/
 Module coordinates (Maven Central group `io.github.frikit`):
 
 - `io.github.frikit:random-data-generator-core`
-- `io.github.frikit:random-data-generator-bom` (aligns all module versions)
-- `io.github.frikit:random-data-generator-jackson`
-- `io.github.frikit:random-data-generator-junit` (from `1.2.0`)
-- `io.github.frikit:random-data-generator-spring-boot-starter`
-- `io.github.frikit:random-data-generator-kotest-extensions`
-- `io.github.frikit:random-data-generator-kotlin-dsl`
+- `io.github.frikit:random-data-generator-bom`, which lists core until every repository of the family has
+  released
+- `io.github.frikit:random-data-generator-jackson`, `-junit` and `-spring-boot-starter`, from
+  [random-data-generator-java](https://github.com/frikit/random-data-generator-java)
+- `io.github.frikit:random-data-generator-kotlin-dsl` and `-kotest-extensions`, from
+  [random-data-generator-kotlin](https://github.com/frikit/random-data-generator-kotlin)
+- `io.github.frikit:random-data-generator-scala_3`, `-scalatest_3` and `-munit_3`, from
+  [random-data-generator-scala](https://github.com/frikit/random-data-generator-scala)
 
-The first version will be `1.0.0`. Released versions are shown on
-[GitHub Releases](https://github.com/frikit/random-data-generator-core/releases).
+The first version will be `1.0.0`. Each repository lists its releases on GitHub:
+[core](https://github.com/frikit/random-data-generator-core/releases),
+[java](https://github.com/frikit/random-data-generator-java/releases),
+[kotlin](https://github.com/frikit/random-data-generator-kotlin/releases) and
+[scala](https://github.com/frikit/random-data-generator-scala/releases).
 
 Gradle:
 
@@ -37,12 +42,12 @@ repositories {
 dependencies {
     implementation(platform("io.github.frikit:random-data-generator-bom:1.0.0"))
     implementation("io.github.frikit:random-data-generator-core")
-    // Optional integrations:
-    implementation("io.github.frikit:random-data-generator-jackson")
-    implementation("io.github.frikit:random-data-generator-spring-boot-starter")
-    testImplementation("io.github.frikit:random-data-generator-kotest-extensions")
-    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl")
-    testImplementation("io.github.frikit:random-data-generator-junit") // JUnit Jupiter seed extension, from 1.2.0
+    // Optional integrations, which version on their own:
+    implementation("io.github.frikit:random-data-generator-jackson:1.0.0")
+    implementation("io.github.frikit:random-data-generator-spring-boot-starter:1.0.0")
+    testImplementation("io.github.frikit:random-data-generator-junit:1.0.0") // JUnit Jupiter seed extension
+    testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:1.0.0")
+    testImplementation("io.github.frikit:random-data-generator-kotest-extensions:1.0.0")
 }
 ```
 
@@ -69,7 +74,9 @@ Maven:
 </dependencies>
 ```
 
-Import `io.github.frikit:random-data-generator-bom` in Gradle or Maven and omit versions from individual random-data-generator modules. Use explicit `1.0.0` versions instead when consuming only one artifact without the BOM.
+Import `io.github.frikit:random-data-generator-bom` in Gradle or Maven to omit the version of
+`random-data-generator-core`, or give core its `1.0.0` without the BOM. The BOM lists core only until every
+repository of the family has released, so give each integration module its own version.
 
 ## First usage
 
@@ -186,22 +193,19 @@ String title = fake.pick("MR", "MRS", "MS", "DR");
 Create one session and reuse it; a new session starts every stream again. `RandomDataGenerator.seeded(seed,
 locale)` is the short form when dates may follow the system clock, and
 `NationalIdSafetyPolicy.REALISTIC_UNCLASSIFIED` on the configuration allows `nationalId()`.
-`postalCode()` and `city()` draw separately; since 3.2.0, `postalLocality()` gives a city with one of its own postal
+`postalCode()` and `city()` draw separately; `postalLocality()` gives a city with one of its own postal
 codes, in a locale with [postal places]({{ '/guides/locale-aware-data/' | relative_url }}#coherent-addresses). For any
 other generator, build it from `fake.streamConfig("name")` so it gets a stream of its own.
 
-## Run checks locally
-
-```bash
-./scripts/pre_commit_check.sh
-```
-
-This runs formatting, compile, tests, and coverage checks.
-
-See also:
+## See also
 
 - [Jackson Integration]({{ '/guides/jackson-integration/' | relative_url }})
 - [Spring Boot Starter]({{ '/guides/spring-boot-starter/' | relative_url }})
 - [JUnit Extension]({{ '/guides/junit-extension/' | relative_url }})
 - [Property Testing Integrations]({{ '/guides/property-testing-integrations/' | relative_url }})
 - [Kotlin DSL]({{ '/guides/kotlin-dsl/' | relative_url }})
+
+## Contributing
+
+To change random-data-generator itself, see
+[CONTRIBUTING.md](https://github.com/frikit/random-data-generator-core/blob/main/CONTRIBUTING.md).

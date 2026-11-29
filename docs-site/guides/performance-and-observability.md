@@ -130,7 +130,7 @@ and ignored. In the Kotlin DSL, set it with `config { generationReportListener {
 
 By default each entry is delivered as its value is decided, so a nested object, a collection and an element
 come after the entries of their members: `Order.customer.name` comes before `Order.customer`, and
-`Order.lines[].sku` before `Order.lines[]` and `Order.lines`. From 3.2,
+`Order.lines[].sku` before `Order.lines[]` and `Order.lines`.
 `GeneratorConfig.Builder.generationReportParentsFirst(true)`, or `generationReportParentsFirst(true)` in the
 Kotlin DSL's `config { }`, lists each of them before its members instead, so the report reads from the root
 down:

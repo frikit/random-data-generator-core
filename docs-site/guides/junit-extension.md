@@ -81,7 +81,7 @@ format=rdg-recipe
 ...
 ```
 
-### How the failure line names an invocation (3.2+)
+### How the failure line names an invocation
 
 The failure line quotes the test's JUnit display name, except for an invocation of a test template:
 a `@ParameterizedTest` invocation, a `@RepeatedTest` repetition, or an invocation of another
@@ -94,15 +94,15 @@ index:
 random-data-generator: test 'rejects(String) [2]' failed with pinned seed 8155926046530546882.
 ```
 
-where 3.1 printed:
+rather than JUnit's display name:
 
 ```text
 random-data-generator: test '[2] "alice@example.com"' failed with pinned seed 8155926046530546882.
 ```
 
 A repetition is named the same way, `'retries(RandomDataGenerator) [2]'` rather than `'repetition 2 of 5'`. Other
-tests keep their display name. The report entries and the replay commands contain no display name,
-so they do not change, and no generated value changes. To print the display name as 3.1 did, set
+tests keep their display name. The report entries and the replay commands contain no display name, and
+no generated value depends on it. To print JUnit's display name instead, set
 `rdg.junit.redact-invocation-names=false` (`RDG_JUNIT_REDACT_INVOCATION_NAMES=false`); `true` is
 the default, and other values are rejected.
 
@@ -202,7 +202,7 @@ Rules:
   random-data-generator: test 'appliesTheWelcomeDiscount(String) [1]' failed with seed 8155926046530546882. Annotate it with @RdgSeed(8155926046530546882L) and its class with @RdgSeed(-4291135988941929283L) to reproduce this run.
   ```
 
-  Before 3.2 the hint named only the test's seed. While a method-level annotation pins a parameterized test whose factory takes an unpinned
+  While a method-level annotation pins a parameterized test whose factory takes an unpinned
   class-scoped configuration, the extension prints this warning once for that test:
 
   ```text
@@ -365,7 +365,7 @@ class UserFixtureTest {
 See also: [Testing Integrations]({{ '/guides/testing-integrations/' | relative_url }}) and
 [Migration from Instancio]({{ '/guides/migration-from-instancio/' | relative_url }}).
 
-## Captured test clocks (2.3+)
+## Captured test clocks
 
 By default injected configurations keep a **live** clock, and the failure recipe records the clock
 instant at which the failure was reported, not the instant at which the test generated its data.
