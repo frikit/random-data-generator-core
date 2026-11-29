@@ -35,7 +35,7 @@ dependencies {
 | `.withMaxDepth(3)` | `.objectMaxDepth(3)` |
 | `Instancio.of(Model<T>)` | `ObjectModel<T>.faker()` / `.generate()`; compose models with `.and(...)` |
 | `generate(field(...), gen -> gen.ints().range(1, 10))` | `.ruleFor(User::getCount, Generators.ofInt(1, 10))` |
-| `@ExtendWith(InstancioExtension.class)` + `@Seed(42)` | `@ExtendWith(KrandomExtension.class)` + `@KrandomSeed(42L)` from `random-data-generator-junit` — same failure-seed reporting; see the [JUnit Extension]({{ '/guides/junit-extension/' | relative_url }}) guide |
+| `@ExtendWith(InstancioExtension.class)` + `@Seed(42)` | `@ExtendWith(RdgExtension.class)` + `@RdgSeed(42L)` from `random-data-generator-junit` — same failure-seed reporting; see the [JUnit Extension]({{ '/guides/junit-extension/' | relative_url }}) guide |
 
 ## Before and after
 

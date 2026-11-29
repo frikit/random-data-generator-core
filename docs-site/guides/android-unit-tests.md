@@ -133,7 +133,7 @@ dependencies {
 
 `unitTests.all { }` configures every unit-test task of the module, so the example keeps its JUnit 4 tests in
 the `contacts` module. The [JUnit extension guide]({{ '/guides/junit-extension/' | relative_url }})
-describes the injected parameters and `@KrandomSeed`.
+describes the injected parameters and `@RdgSeed`.
 
 ## Not supported: device tests and app code
 

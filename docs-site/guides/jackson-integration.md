@@ -17,13 +17,13 @@ of its own: it uses the 2.x `com.fasterxml.jackson.core:jackson-annotations` (pa
 Jackson 3.3. Leave that version to Jackson. The artifact's `3.0-rc` versions are pre-releases that
 Jackson 3 does not use, although Maven Central lists `3.0-rc5` as its latest release.
 
-`KrandomJacksonModule` is a Jackson 3 module. It cannot be registered with a Jackson 2
+`RdgJacksonModule` is a Jackson 3 module. It cannot be registered with a Jackson 2
 (`com.fasterxml.jackson.databind`) `ObjectMapper`: random-data-generator 2.10.0 is the last release built for
 Jackson 2. On Jackson 2, either stay on that release or register a serializer of your own that writes
 `schema.toJsonSchema()`.
 
 When Spring Boot 4 auto-configures Jackson, it builds a Jackson 3 `JsonMapper` and registers every
-`JacksonModule` bean with it, so a `KrandomJacksonModule` bean is enough there; see
+`JacksonModule` bean with it, so a `RdgJacksonModule` bean is enough there; see
 [Spring Boot Starter]({{ '/guides/spring-boot-starter/' | relative_url }}#jackson-version).
 
 ## Dependency
@@ -46,22 +46,22 @@ dependencies {
 Jackson 3 mappers are immutable, so add the module while the mapper is built:
 
 ```java
-import io.github.frikit.rdg.jackson.KrandomJacksonModule;
+import io.github.frikit.rdg.jackson.RdgJacksonModule;
 import tools.jackson.databind.json.JsonMapper;
 
 JsonMapper mapper = JsonMapper.builder()
-        .addModule(new KrandomJacksonModule())
+        .addModule(new RdgJacksonModule())
         .build();
 ```
 
-`KrandomJackson.configure(builder)` adds the module to any Jackson 3 mapper builder and returns the
-same builder, and `KrandomJackson.newJsonMapper()` is the shortest setup path:
+`RdgJackson.configure(builder)` adds the module to any Jackson 3 mapper builder and returns the
+same builder, and `RdgJackson.newJsonMapper()` is the shortest setup path:
 
 ```java
-import io.github.frikit.rdg.jackson.KrandomJackson;
+import io.github.frikit.rdg.jackson.RdgJackson;
 
-JsonMapper configured = KrandomJackson.configure(JsonMapper.builder()).build();
-JsonMapper mapper = KrandomJackson.newJsonMapper();
+JsonMapper configured = RdgJackson.configure(JsonMapper.builder()).build();
+JsonMapper mapper = RdgJackson.newJsonMapper();
 ```
 
 Jackson 3 methods throw the unchecked `tools.jackson.core.JacksonException`, so serializing needs no
@@ -74,7 +74,7 @@ import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.schema.Field;
 import io.github.frikit.rdg.generator.schema.Schema;
 import io.github.frikit.rdg.generator.schema.SchemaValueProvider;
-import io.github.frikit.rdg.jackson.KrandomJackson;
+import io.github.frikit.rdg.jackson.RdgJackson;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -94,7 +94,7 @@ fields.put("company", field.bind("company.info"));
 fields.put("payment", field.bind("finance.payment_info"));
 
 Schema schema = new Schema(cfg, fields);
-JsonMapper mapper = KrandomJackson.newJsonMapper();
+JsonMapper mapper = RdgJackson.newJsonMapper();
 
 JsonNode jsonSchema = mapper.valueToTree(schema);
 String type = jsonSchema.path("properties").path("order").path("type").asString(); // "object"

@@ -25,9 +25,9 @@ fixture values, into any test:
 
 ```java
 import io.github.frikit.rdg.generator.RandomDataGenerator;
-import io.github.frikit.rdg.junit.KrandomExtension;
+import io.github.frikit.rdg.junit.RdgExtension;
 
-@ExtendWith(KrandomExtension.class)
+@ExtendWith(RdgExtension.class)
 class CheckoutTest {
 
     private Customer customer;
@@ -51,9 +51,9 @@ To generate objects, or to use a generator the session does not cover, inject th
 ```java
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.Generators;
-import io.github.frikit.rdg.junit.KrandomExtension;
+import io.github.frikit.rdg.junit.RdgExtension;
 
-@ExtendWith(KrandomExtension.class)
+@ExtendWith(RdgExtension.class)
 class OrderServiceTest {
 
     @Test
@@ -66,16 +66,16 @@ class OrderServiceTest {
 
 Every test runs with a concrete per-test seed. When a test fails, the extension:
 
-- publishes the seed as a JUnit report entry under the `krandom.seed` key, and
-- publishes a redacted portable recipe under the `krandom.recipe` key, and
+- publishes the seed as a JUnit report entry under the `rdg.seed` key, and
+- publishes a redacted portable recipe under the `rdg.recipe` key, and
 - prints a reproduction hint, the source of the recorded clock instant, and copyable Gradle and
   Maven replay commands to `System.err`:
 
 ```text
-krandom: test 'totalsAreNonNegative(GeneratorConfig)' failed with seed 8155926046530546882. Annotate it with @KrandomSeed(8155926046530546882L) to reproduce this run.
-krandom: recipe clock 2026-09-27T08:25:06.360709Z (Europe/London) was read when the failure was reported; the test ran with a live clock, so time-relative data may not replay exactly. Set krandom.junit.snapshot-clock=true for time-sensitive tests.
+random-data-generator: test 'totalsAreNonNegative(GeneratorConfig)' failed with seed 8155926046530546882. Annotate it with @RdgSeed(8155926046530546882L) to reproduce this run.
+random-data-generator: recipe clock 2026-09-27T08:25:06.360709Z (Europe/London) was read when the failure was reported; the test ran with a live clock, so time-relative data may not replay exactly. Set rdg.junit.snapshot-clock=true for time-sensitive tests.
 Replay with Gradle: RDG_JUNIT_RECIPE=base64:... ./gradlew test --tests 'com.example.OrderServiceTest' --rerun
-Replay with Maven: mvn test -Dtest='com.example.OrderServiceTest' -Dkrandom.junit.recipe=base64:...
+Replay with Maven: mvn test -Dtest='com.example.OrderServiceTest' -Drdg.junit.recipe=base64:...
 Replay recipe:
 format=rdg-recipe
 ...
@@ -91,19 +91,19 @@ The failure line therefore names each invocation by its template's display name 
 index:
 
 ```text
-krandom: test 'rejects(String) [2]' failed with pinned seed 8155926046530546882.
+random-data-generator: test 'rejects(String) [2]' failed with pinned seed 8155926046530546882.
 ```
 
 where 3.1 printed:
 
 ```text
-krandom: test '[2] "alice@example.com"' failed with pinned seed 8155926046530546882.
+random-data-generator: test '[2] "alice@example.com"' failed with pinned seed 8155926046530546882.
 ```
 
 A repetition is named the same way, `'retries(RandomDataGenerator) [2]'` rather than `'repetition 2 of 5'`. Other
 tests keep their display name. The report entries and the replay commands contain no display name,
 so they do not change, and no generated value changes. To print the display name as 3.1 did, set
-`krandom.junit.redact-invocation-names=false` (`RDG_JUNIT_REDACT_INVOCATION_NAMES=false`); `true` is
+`rdg.junit.redact-invocation-names=false` (`RDG_JUNIT_REDACT_INVOCATION_NAMES=false`); `true` is
 the default, and other values are rejected.
 
 ## Replay without editing the test source
@@ -117,10 +117,10 @@ recipe as a shell-safe URL-safe Base64 value and select the failing test's top-l
 RDG_JUNIT_RECIPE=base64:PASTE_THE_REPORTED_VALUE ./gradlew test --tests 'com.example.OrderServiceTest' --rerun
 
 # Maven: Surefire forwards -D user properties to the forked test JVM.
-mvn test -Dtest='com.example.OrderServiceTest' -Dkrandom.junit.recipe=base64:PASTE_THE_REPORTED_VALUE
+mvn test -Dtest='com.example.OrderServiceTest' -Drdg.junit.recipe=base64:PASTE_THE_REPORTED_VALUE
 ```
 
-Do not use `./gradlew test -Dkrandom.junit.recipe=...`: Gradle's `-D` sets a property on the Gradle
+Do not use `./gradlew test -Drdg.junit.recipe=...`: Gradle's `-D` sets a property on the Gradle
 JVM, not on the forked test JVM, so the value never reaches the extension. In a multi-project
 Gradle build, run the owning project's task (`./gradlew :orders:test --tests ...`) so projects
 without a matching test do not fail the filter; in a multi-module Maven build, add
@@ -133,7 +133,7 @@ For a seed-only replay, use a decimal signed 64-bit value:
 
 ```bash
 RDG_JUNIT_SEED=8155926046530546882 ./gradlew test --tests 'com.example.OrderServiceTest' --rerun
-mvn test -Dtest='com.example.OrderServiceTest' -Dkrandom.junit.seed=8155926046530546882
+mvn test -Dtest='com.example.OrderServiceTest' -Drdg.junit.seed=8155926046530546882
 ```
 
 A recipe or seed override also seeds the class-scoped configurations described
@@ -145,19 +145,19 @@ override that reaches a class-scoped configuration without a class recipe for th
 warning once for each class:
 
 ```text
-krandom: krandom.junit.recipe replays the class-scoped configuration of 'DiscountTest' (@BeforeAll/@AfterAll, PER_CLASS constructor and @MethodSource factory parameters) as well, so @MethodSource arguments and other data created there come from that recipe and may differ from the failing run. To replay them, also set RDG_JUNIT_CLASS_RECIPE (Maven: -Dkrandom.junit.class-recipe) to the value that the failure output printed.
+random-data-generator: rdg.junit.recipe replays the class-scoped configuration of 'DiscountTest' (@BeforeAll/@AfterAll, PER_CLASS constructor and @MethodSource factory parameters) as well, so @MethodSource arguments and other data created there come from that recipe and may differ from the failing run. To replay them, also set RDG_JUNIT_CLASS_RECIPE (Maven: -Drdg.junit.class-recipe) to the value that the failure output printed.
 ```
 
 A seed override prints no warning, because a build may keep one set for every run.
 
 ### Where settings are read
 
-`krandom.junit.recipe`, `krandom.junit.seed`, `krandom.junit.class-recipe`,
-`krandom.junit.snapshot-clock`, and `krandom.junit.redact-invocation-names` are read as JUnit
+`rdg.junit.recipe`, `rdg.junit.seed`, `rdg.junit.class-recipe`,
+`rdg.junit.snapshot-clock`, and `rdg.junit.redact-invocation-names` are read as JUnit
 Platform configuration parameters, so any of these sources works:
 
 - a JVM system property of the **test** JVM (Maven `-D`, Surefire `systemPropertyVariables`, or
-  Gradle `tasks.test { systemProperty("krandom.junit.seed", "42") }`),
+  Gradle `tasks.test { systemProperty("rdg.junit.seed", "42") }`),
 - a launcher configuration parameter, or
 - an entry in `src/test/resources/junit-platform.properties`.
 
@@ -165,7 +165,7 @@ When none of them is set, the matching environment variable is used: `RDG_JUNIT_
 `RDG_JUNIT_SEED`, `RDG_JUNIT_CLASS_RECIPE`, `RDG_JUNIT_SNAPSHOT_CLOCK`, or
 `RDG_JUNIT_REDACT_INVOCATION_NAMES`. Configure
 only one effective replay value: a recipe and a seed together, from any sources, are a configuration
-error; a class recipe combines with either. Replay values override `@KrandomSeed`, so a CI runner
+error; a class recipe combines with either. Replay values override `@RdgSeed`, so a CI runner
 can reproduce a failure without changing the test source.
 
 Recipes retain a textual seed internally when one was used, so injected `GeneratorConfig` values
@@ -173,15 +173,15 @@ preserve that metadata. Failure output and report entries deliberately omit the 
 contain only the derived numeric seed. Literal recipe text is also accepted for local tooling when
 its line breaks are represented as `\n`.
 
-## Pinning a seed with `@KrandomSeed`
+## Pinning a seed with `@RdgSeed`
 
-`@KrandomSeed` pins the seed for a test method or a whole test class. It also registers the
+`@RdgSeed` pins the seed for a test method or a whole test class. It also registers the
 extension by itself, so no separate `@ExtendWith` is needed:
 
 ```java
-import io.github.frikit.rdg.junit.KrandomSeed;
+import io.github.frikit.rdg.junit.RdgSeed;
 
-@KrandomSeed(8155926046530546882L)
+@RdgSeed(8155926046530546882L)
 @Test
 void totalsAreNonNegative(GeneratorConfig config) {
     // exact replay of the failing run
@@ -199,16 +199,16 @@ Rules:
   both seeds, and following it reproduces the arguments as well as the invocation's own data:
 
   ```text
-  krandom: test 'appliesTheWelcomeDiscount(String) [1]' failed with seed 8155926046530546882. Annotate it with @KrandomSeed(8155926046530546882L) and its class with @KrandomSeed(-4291135988941929283L) to reproduce this run.
+  random-data-generator: test 'appliesTheWelcomeDiscount(String) [1]' failed with seed 8155926046530546882. Annotate it with @RdgSeed(8155926046530546882L) and its class with @RdgSeed(-4291135988941929283L) to reproduce this run.
   ```
 
   Before 3.2 the hint named only the test's seed. While a method-level annotation pins a parameterized test whose factory takes an unpinned
   class-scoped configuration, the extension prints this warning once for that test:
 
   ```text
-  krandom: @KrandomSeed on 'appliesTheWelcomeDiscount(String)' pins its invocations, not the arguments of its @MethodSource factory, which takes the unpinned class-scoped configuration of 'DiscountTest'. To reproduce the arguments of a failing run, also annotate 'DiscountTest' with the class-scoped seed that the failure output printed, or replay with the printed commands.
+  random-data-generator: @RdgSeed on 'appliesTheWelcomeDiscount(String)' pins its invocations, not the arguments of its @MethodSource factory, which takes the unpinned class-scoped configuration of 'DiscountTest'. To reproduce the arguments of a failing run, also annotate 'DiscountTest' with the class-scoped seed that the failure output printed, or replay with the printed commands.
   ```
-- String seeds are supported via `@KrandomSeed(text = "checkout-flow")` and derive the numeric
+- String seeds are supported via `@RdgSeed(text = "checkout-flow")` and derive the numeric
   seed with the same `fnv1a64-v1` algorithm as `GeneratorConfig.builder().seed(String)`.
 - Setting both `value` and `text` (or neither) is a configuration error and fails the test.
 
@@ -221,7 +221,7 @@ Rules:
 | `GeneratorConfig.Builder` | A builder copied from the test's recipe/config, for adding locale or other options before `build()` |
 
 All injections within one test share the same seed, so two injected configs generate identical
-sequences. `@KrandomSeed`, replay overrides and recipes therefore reach the session too, and the seed
+sequences. `@RdgSeed`, replay overrides and recipes therefore reach the session too, and the seed
 in a failure report reproduces the session's values.
 
 Every `RandomDataGenerator` parameter of one test is the same instance, so its streams continue from one method
@@ -259,15 +259,15 @@ Where a parameter is declared decides which configuration it receives:
 | the test-class constructor (default `PER_METHOD` lifecycle) | the test method's configuration, so fields initialised in the constructor match the test's seed |
 | `@BeforeAll`/`@AfterAll` methods, the constructor under `@TestInstance(PER_CLASS)`, `@MethodSource` factory methods, or `@BeforeParameterizedClassInvocation`/`@AfterParameterizedClassInvocation` methods | one class-scoped configuration per test class |
 
-The class-scoped configuration uses the class-level `@KrandomSeed` (searching enclosing classes for
+The class-scoped configuration uses the class-level `@RdgSeed` (searching enclosing classes for
 `@Nested` tests), a replay override, or a random seed. It is shared by that class's class-level
 methods and never leaks into a test method: every test resolves its own seed, so a method-level
-`@KrandomSeed` always applies to the test. JUnit calls a `@MethodSource` factory for its
+`@RdgSeed` always applies to the test. JUnit calls a `@MethodSource` factory for its
 parameterized test as a whole, not for one invocation, so the factory takes the class-scoped
 configuration, as `@BeforeAll` does, and not the seed of an invocation. When a test fails, the
 failure output also lists the seed of every class-scoped configuration of its enclosing classes,
 and the replay commands restore them through `RDG_JUNIT_CLASS_RECIPE` (Maven:
-`-Dkrandom.junit.class-recipe`), so data created in `@BeforeAll` or a factory replays together
+`-Drdg.junit.class-recipe`), so data created in `@BeforeAll` or a factory replays together
 with the test's own data:
 
 ```bash
@@ -277,9 +277,9 @@ RDG_JUNIT_CLASS_RECIPE='com.example.OrderServiceTest=base64:...' RDG_JUNIT_RECIP
 The value lists `<test class>=base64:<recipe>` entries separated by commas, one for each enclosing
 class with a class-scoped configuration, keyed by canonical class name (`com.example.OuterTest.Inner`
 for a `@Nested` class). A listed class's class-scoped configuration uses its entry instead of the
-other replay overrides or `@KrandomSeed`; test methods and unlisted classes are unaffected. To pin
+other replay overrides or `@RdgSeed`; test methods and unlisted classes are unaffected. To pin
 the data in source instead, annotate each class with its reported class-scoped seed and keep the
-test's own `@KrandomSeed`.
+test's own `@RdgSeed`.
 
 ## Sessions in each scope
 
@@ -306,11 +306,11 @@ and of a test's session relate depends on their seeds:
 
 - Without a pin, the class-level session and each test's session have separate random seeds. A failure
   reports these seeds, and the printed replay commands restore them.
-- A class-level `@KrandomSeed` applies to both, as does a seed or recipe override, so they have one
+- A class-level `@RdgSeed` applies to both, as does a seed or recipe override, so they have one
   seed and start the same streams. The first `fake.email()` of a test is then the first `fake.email()`
   of `@BeforeAll` again. For the same reason every test under the pin draws the same values, as does
   every repetition and invocation, and a `@Nested` class that inherits the pin repeats the class-level
-  values of its enclosing class. A method-level `@KrandomSeed` gives one test a seed of its own.
+  values of its enclosing class. A method-level `@RdgSeed` gives one test a seed of its own.
 
 When tests or factories must not repeat the values created in `@BeforeAll`, for example under a
 unique constraint, derive a session with streams of its own there, or in the factory:
@@ -349,11 +349,11 @@ parameter for per-test deterministic fixtures.
 
 ```java
 @RandomDataGeneratorTest
-@ExtendWith(KrandomExtension.class)
+@ExtendWith(RdgExtension.class)
 class UserFixtureTest {
 
     @Autowired
-    KrandomObjectFakerFactory factory;
+    RdgObjectFakerFactory factory;
 
     @Test
     void generateUser(GeneratorConfig config) {
@@ -373,17 +373,17 @@ The failure output says so (`was read when the failure was reported`). Time-rela
 `future(7)` dates or ages can therefore differ on replay when the test ran for a while or crossed a
 day boundary. An injected session's `today()` and `birthday(...)` follow the same clock.
 
-For time-sensitive tests, set `krandom.junit.snapshot-clock=true` to capture one clock per
+For time-sensitive tests, set `rdg.junit.snapshot-clock=true` to capture one clock per
 configuration before parameter injection. The injected configuration and the failure recipe then
 use the same instant and zone, and the failure output states `was captured before parameter
 injection`. The default `false` retains live clocks; other values are rejected. Set it once in
 `src/test/resources/junit-platform.properties`:
 
 ```properties
-krandom.junit.snapshot-clock=true
+rdg.junit.snapshot-clock=true
 ```
 
-or per build: Gradle `tasks.test { systemProperty("krandom.junit.snapshot-clock", "true") }`, Maven
+or per build: Gradle `tasks.test { systemProperty("rdg.junit.snapshot-clock", "true") }`, Maven
 Surefire `systemPropertyVariables`, or the `RDG_JUNIT_SNAPSHOT_CLOCK=true` environment variable.
 
 The extension cannot track later edits to an injected builder. If you change its clock, rules,
