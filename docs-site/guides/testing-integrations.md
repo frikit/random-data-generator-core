@@ -67,7 +67,7 @@ share one mutable generator instance across parallel tests.
 For file-style fixtures, generate rows through `Schema` and serialize with Jackson 3:
 
 ```java
-JsonMapper mapper = KrandomJackson.newJsonMapper();
+JsonMapper mapper = RdgJackson.newJsonMapper();
 
 Field field = Generators.ofField(Locale.US);
 Schema schema = Generators.ofSchema(Locale.US, Map.of(
@@ -80,5 +80,5 @@ String json = mapper.writeValueAsString(schema.nextRecord());
 
 As above, on 3.0.x call `generate()`, which returns the same record as `nextRecord()`.
 
-`KrandomJackson.newJsonMapper()` also serializes `Schema` itself as JSON Schema, which is useful
+`RdgJackson.newJsonMapper()` also serializes `Schema` itself as JSON Schema, which is useful
 when tests need both data rows and a contract document.

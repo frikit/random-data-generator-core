@@ -35,7 +35,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   with the kRandom release its `library-version` line names; it is not converted. An `rdg-recipe` of any version
   but `v3`, `v2` included, is rejected as unsupported.
 - The Jackson, JUnit and Spring Boot modules move to `random-data-generator-java`, and the Kotlin DSL and Kotest
-  modules to `random-data-generator-kotlin`.
+  modules to `random-data-generator-kotlin`. The guides of the Java modules use that repository's names: `RdgExtension`,
+  `@RdgSeed`, `RdgJackson`, `RdgJacksonModule`, `RdgObjectFakerFactory`, `RdgProviderCustomizer`, `@RdgTest`, the
+  `rdg.*` Spring Boot properties and the `rdg.junit.*` settings.
 - **Breaking, before 1.0.0, changes generated objects:** with a caller-owned `Random`
   (`GeneratorConfig.Builder.random`) or a `randomFactory` and no seed, object generation reseeds a `@Randomizer`
   generator that a seed would reseed (a `Seedable` one, or a built-in such as `UuidGenerator`, `FirstNameGenerator`

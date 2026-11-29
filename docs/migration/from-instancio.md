@@ -41,7 +41,7 @@ dependencies {
 | `onComplete(all(P.class), p -> ...)` | `.afterGenerate(p -> ...)` / `.postProcess(op)` |
 | `toModel()` + reuse | `ObjectModel.of(X.class).configure(...)`; compose with `.and(...)` |
 | nested target `field(Address::getCity)` | `.ruleFor(PropertyPath.of(X::getAddress).then(Address::getCity), ...)` |
-| `InstancioExtension` + `@Seed(123)` | `KrandomExtension` + `@KrandomSeed(123)` (`random-data-generator-junit`) |
+| `InstancioExtension` + `@Seed(123)` | `RdgExtension` + `@RdgSeed(123)` (`random-data-generator-junit`) |
 
 ## Example
 
@@ -76,7 +76,7 @@ random-data-generator this is native to object generation — no extra module.
 
 A seed is scoped to its own library; Instancio's exact objects are not
 reproduced. The same random-data-generator version + `GeneratorConfig` + call order is
-repeatable, and `@KrandomSeed` reports/pins the seed for failed tests just like
+repeatable, and `@RdgSeed` reports/pins the seed for failed tests just like
 Instancio's `@Seed`.
 
 Honest gaps and priorities are summarized in the

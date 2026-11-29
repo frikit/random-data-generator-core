@@ -22,57 +22,57 @@ dependencies {
 }
 ```
 
-Latest version: see [GitHub Releases](https://github.com/frikit/random-data-generator-core/releases).
+Latest version: see the [random-data-generator-java releases](https://github.com/frikit/random-data-generator-java/releases).
 
 ## Application Properties
 
 All properties are optional. If omitted, random-data-generator uses US locale defaults and a non-deterministic random source.
 
 ```properties
-krandom.seed=42
-krandom.locale=en-US
-krandom.object-max-depth=3
-krandom.object-null-probability=0.1
-krandom.min-string-length=2
-krandom.max-string-length=24
-krandom.min-collection-size=1
-krandom.max-collection-size=4
+rdg.seed=42
+rdg.locale=en-US
+rdg.object-max-depth=3
+rdg.object-null-probability=0.1
+rdg.min-string-length=2
+rdg.max-string-length=24
+rdg.min-collection-size=1
+rdg.max-collection-size=4
 ```
 
-`krandom.locale` accepts BCP 47 tags such as `en-US` and underscore tags such as `en_US`.
+`rdg.locale` accepts BCP 47 tags such as `en-US` and underscore tags such as `en_US`.
 
 ### Replay, clock, and safety properties
 
 ```properties
-# replay a recorded recipe (mutually exclusive with krandom.seed / krandom.locale)
-krandom.recipe=base64:Zm9ybWF0PWtyYW5kb20t...
+# replay a recorded recipe (mutually exclusive with rdg.seed / rdg.locale)
+rdg.recipe=base64:Zm9ybWF0PXJkZy1yZWNp...
 
 # pin generation time
-krandom.clock=2026-01-01T00:00:00Z
-krandom.clock-zone=Europe/Berlin
+rdg.clock=2026-01-01T00:00:00Z
+rdg.clock-zone=Europe/Berlin
 
 # explicit safety and construction policies (relaxed enum names)
-krandom.banking-safety-policy=realistic-unclassified
-krandom.national-id-safety-policy=realistic-unclassified
-krandom.network-safety-policy=test-safe-reserved
-krandom.object-construction-policy=safe
+rdg.banking-safety-policy=realistic-unclassified
+rdg.national-id-safety-policy=realistic-unclassified
+rdg.network-safety-policy=test-safe-reserved
+rdg.object-construction-policy=safe-constructors
 ```
 
-`krandom.recipe` is exclusive (2.6+): the recipe already records the seed, locale, clock, string
+`rdg.recipe` is exclusive (2.6+): the recipe already records the seed, locale, clock, string
 and collection bounds, object settings, and safety and construction policies, so every other
-`krandom.*` generation property above is rejected next to it instead of silently overriding part of
+`rdg.*` generation property above is rejected next to it instead of silently overriding part of
 the recorded configuration. The error names each conflicting property; blank values count as unset.
 
-`krandom.recipe` must be a `rdg-recipe/v3` recipe. A `krandom-recipe` recipe, which kRandom wrote, fails at
+`rdg.recipe` must be a `rdg-recipe/v3` recipe. A `krandom-recipe` recipe, which kRandom wrote, fails at
 context startup: it replays only with the kRandom release that its `library-version` line names.
 
 Invalid combinations fail at context startup with an actionable message: a recipe combined with any
-property it defines, a `krandom.clock-zone` without `krandom.clock`, or malformed recipe/clock
+property it defines, a `rdg.clock-zone` without `rdg.clock`, or malformed recipe/clock
 values.
 
 When the resulting configuration is seed-owned, the starter logs its effective recipe at `INFO` on
-startup, including a ready-to-paste `krandom.recipe=base64:...` value. Without `krandom.clock` the
-recorded clock instant is the startup time; pin `krandom.clock` when replay must reproduce
+startup, including a ready-to-paste `rdg.recipe=base64:...` value. Without `rdg.clock` the
+recorded clock instant is the startup time; pin `rdg.clock` when replay must reproduce
 time-relative values.
 
 ## Injected Beans
@@ -81,7 +81,7 @@ The starter registers these beans only when the application has not already prov
 
 - `GeneratorConfig`
 - `ProviderHub`
-- `KrandomObjectFakerFactory`
+- `RdgObjectFakerFactory`
 
 ## Usage
 
@@ -89,15 +89,15 @@ The starter registers these beans only when the application has not already prov
 import io.github.frikit.rdg.generator.Generator;
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.provider.ProviderHub;
-import io.github.frikit.rdg.spring.KrandomObjectFakerFactory;
+import io.github.frikit.rdg.spring.RdgObjectFakerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 class DemoDataService {
     private final ProviderHub providers;
-    private final KrandomObjectFakerFactory fakers;
+    private final RdgObjectFakerFactory fakers;
 
-    DemoDataService(ProviderHub providers, KrandomObjectFakerFactory fakers) {
+    DemoDataService(ProviderHub providers, RdgObjectFakerFactory fakers) {
         this.providers = providers;
         this.fakers = fakers;
     }
@@ -117,7 +117,7 @@ Override any bean when an application needs a custom `GeneratorConfig`, `Provide
 ### Seeded factories and named streams
 
 Every `fakers.generator(type)` and `fakers.faker(type)` call starts a new instance on the
-configuration's root seed. With `krandom.seed` set, each call therefore restarts the same sequence,
+configuration's root seed. With `rdg.seed` set, each call therefore restarts the same sequence,
 and a request handler that creates a generator per request returns the same object every time.
 Reuse one generator for a sequence of distinct objects, or name a child stream (2.6+):
 
@@ -134,12 +134,12 @@ Composite generators give each child generator its own stream, as described in
 
 ### Registering providers
 
-Register custom providers once, when the hub bean is created, with a `KrandomProviderCustomizer`
+Register custom providers once, when the hub bean is created, with a `RdgProviderCustomizer`
 bean (2.6+). Customizers run in `@Order` order before the hub is injected anywhere:
 
 ```java
 @Bean
-KrandomProviderCustomizer orderNumbers() {
+RdgProviderCustomizer orderNumbers() {
     return hub -> hub.register("order.number",
                                config -> Generators.ofProviderTemplate("ORD-#####", config));
 }
@@ -151,24 +151,24 @@ later tests and a second registration fails with `Provider already registered`. 
 replace a provider at runtime, register it with `ConflictPolicy.REPLACE`. Customizers apply only to
 the auto-configured hub; an application-defined `ProviderHub` bean is used as is.
 
-## The `@RandomDataGeneratorTest` Slice
+## The `@RdgTest` Slice
 
-`@RandomDataGeneratorTest` is a self-contained test slice: it bootstraps the Spring TestContext framework by
+`@RdgTest` is a self-contained test slice: it bootstraps the Spring TestContext framework by
 itself (no extra `@ExtendWith` or `@SpringBootTest`), disables full application
 auto-configuration, and starts a context containing only the three random-data-generator beans above.
 
 ```java
-import io.github.frikit.rdg.spring.RandomDataGeneratorTest;
-import io.github.frikit.rdg.spring.KrandomObjectFakerFactory;
+import io.github.frikit.rdg.spring.RdgTest;
+import io.github.frikit.rdg.spring.RdgObjectFakerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
-@RandomDataGeneratorTest
-@TestPropertySource(properties = "krandom.seed=42")
+@RdgTest
+@TestPropertySource(properties = "rdg.seed=42")
 class UserFixtureTest {
 
     @Autowired
-    KrandomObjectFakerFactory factory;
+    RdgObjectFakerFactory factory;
 
     @Test
     void generatesSeededUsers() {
@@ -178,19 +178,19 @@ class UserFixtureTest {
 }
 ```
 
-Like Spring Boot's own slices, `@RandomDataGeneratorTest` needs a `@SpringBootConfiguration` class — your
+Like Spring Boot's own slices, `@RdgTest` needs a `@SpringBootConfiguration` class — your
 application class in a parent package, or a nested `@SpringBootConfiguration` in the test — and
 the Spring Boot test libraries on the test classpath (`spring-boot-starter-test` provides them).
-`krandom.*` properties bind the same way as in the full application context.
+`rdg.*` properties bind the same way as in the full application context.
 
-Also like those slices, `@RandomDataGeneratorTest` registers a type-exclude filter (2.6+): the `@Service`,
+Also like those slices, `@RdgTest` registers a type-exclude filter (2.6+): the `@Service`,
 `@Repository`, `@Component`, and `@Configuration` classes found by your
 `@SpringBootApplication`'s component scan are not loaded, because with auto-configuration disabled
 they would fail on missing infrastructure such as data sources or task executors. Add the
 application beans a test needs explicitly:
 
 ```java
-@RandomDataGeneratorTest
+@RdgTest
 @Import(PricingService.class)
 class PricingFixtureTest {
 
@@ -199,7 +199,7 @@ class PricingFixtureTest {
 }
 ```
 
-A nested `@TestConfiguration` works as well and is the natural place for `KrandomProviderCustomizer`
+A nested `@TestConfiguration` works as well and is the natural place for `RdgProviderCustomizer`
 beans.
 
 ## Jackson version
@@ -207,20 +207,20 @@ beans.
 The starter itself does not depend on Jackson. Spring Boot 4 defaults to **Jackson 3**
 (`tools.jackson`), and the separate `random-data-generator-jackson` module is a Jackson 3 module too. When Spring
 Boot auto-configures Jackson (`spring-boot-jackson`), it builds a `JsonMapper` and registers every
-`JacksonModule` bean with it, so a `KrandomJacksonModule` bean makes Boot's mapper serialize random-data-generator
+`JacksonModule` bean with it, so a `RdgJacksonModule` bean makes Boot's mapper serialize random-data-generator
 schemas as JSON Schema:
 
 ```java
 @Configuration(proxyBeanMethods = false)
-class KrandomJacksonConfiguration {
+class RdgJacksonConfiguration {
 
     @Bean
-    KrandomJacksonModule rdgJacksonModule() {
-        return new KrandomJacksonModule();
+    RdgJacksonModule rdgJacksonModule() {
+        return new RdgJacksonModule();
     }
 }
 ```
 
-Outside Spring, `KrandomJackson.newJsonMapper()` builds such a mapper. random-data-generator 2.10.0 is the last
+Outside Spring, `RdgJackson.newJsonMapper()` builds such a mapper. random-data-generator 2.10.0 is the last
 release whose `random-data-generator-jackson` targets Jackson 2. See
 [Jackson Integration]({{ '/guides/jackson-integration/' | relative_url }}).
