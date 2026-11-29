@@ -22,15 +22,15 @@ dependencies {
 
 From 3.1.0 the module is compiled for JVM target 17 and for Kotlin 2.2, so a Kotlin 2.1.0 or later compiler
 can read it, and Kotlin code compiled for JVM target 17, such as the unit tests of an Android module, can call
-`krandom<T>()` and its other inline functions. It runs on Java 17 or later, as `random-data-generator-core` does from 3.1.0:
+`rdg<T>()` and its other inline functions. It runs on Java 17 or later, as `random-data-generator-core` does from 3.1.0:
 see [Android Unit Tests]({{ '/guides/android-unit-tests/' | relative_url }}).
 
 ## Generate One Object
 
 ```kotlin
-import io.github.frikit.rdg.dsl.krandom
+import io.github.frikit.rdg.dsl.rdg
 
-val user = krandom<UserDto> {
+val user = rdg<UserDto> {
     config { seed(42L) }
     rule(UserDto::firstName) { "Ada" }
     rule(UserDto::email) { "ada@example.test" }
@@ -53,7 +53,7 @@ Rules are validated before generation:
   parameters, so nothing could apply to them.
 
 ```kotlin
-val account = krandom<Account> {
+val account = rdg<Account> {
     rule(Account::owner) { "grace" }   // type-safe; survives refactoring
     exclude(Account::internalNotes)    // type-safe exclusion
 }
@@ -133,7 +133,7 @@ data class UserFixture(
 
 data class Role(val code: String)
 
-val user = krandom<UserFixture> {
+val user = rdg<UserFixture> {
     rule("name") { "Ada Lovelace" }
     rule("email") { "ada@example.test" }
 }
@@ -183,7 +183,7 @@ data object Cash : Payment
 
 data class Order(val payment: Payment)
 
-val order = krandom<Order> { config { seed(42L) } }
+val order = rdg<Order> { config { seed(42L) } }
 // order.payment is a Card, a Transfer, or Cash, and the same one for the same seed
 ```
 
@@ -221,7 +221,7 @@ data class Member(
     val referrer: EmailAddress?,
 )
 
-val member = krandom<Member> { config { seed(42L) } }
+val member = rdg<Member> { config { seed(42L) } }
 ```
 
 Value classes that wrap strings, numbers, nullable values, other value classes, or their type parameter,
@@ -249,19 +249,19 @@ A generic value class is stored as an `Object` there, which fails as an unsuppor
 ```kotlin
 // Immutable data classes construct through the primary constructor
 data class Account(val owner: String, val balance: Long)
-val account = krandom<Account> { rule(Account::owner) { "grace" } }
+val account = rdg<Account> { rule(Account::owner) { "grace" } }
 
 // Nested generics keep their declared element types
 data class Ledger(val entries: List<Map<String, Long>>)
-val ledger = krandom<Ledger>()
+val ledger = rdg<Ledger>()
 
 // Kotlin default parameter values are honored unless a rule overrides them
 data class Invoice(val currency: String = "EUR", val amount: Long)
-val invoice = krandom<Invoice>()          // currency == "EUR"
+val invoice = rdg<Invoice>()          // currency == "EUR"
 
 // Jakarta Validation constraints on constructor parameters are satisfied
 data class Customer(@field:jakarta.validation.constraints.Email val contact: String)
-val customer = krandom<Customer>()
+val customer = rdg<Customer>()
 ```
 
 ## Standalone Configuration and Replay Recipes

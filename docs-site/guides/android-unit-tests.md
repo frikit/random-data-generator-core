@@ -8,7 +8,7 @@ permalink: /guides/android-unit-tests/
 
 An Android module can use random-data-generator in its local unit tests, the tests under `src/test` that Gradle runs on
 a JVM on the build machine. The
-[`examples/kotlin-android`](https://github.com/frikit/krandom/tree/main/examples/kotlin-android) example,
+[`examples/kotlin-android`](https://github.com/frikit/random-data-generator-kotlin/tree/main/examples/kotlin-android) example,
 which CI runs, has two Android library modules built with the Android Gradle plugin 9.5.2 and its built-in
 Kotlin, the Kotlin Gradle plugin 2.2.10 that it brings. They compile Java and Kotlin for JVM target 17 against
 `compileSdk` 36, and their unit tests use `random-data-generator-core`, `random-data-generator-kotlin-dsl` and `random-data-generator-junit`.
@@ -23,7 +23,7 @@ Java 21 and on Java 17.
 ## Compile for JVM target 17
 
 From 3.1.0, `random-data-generator-kotlin-dsl` is compiled for JVM target 17, so Kotlin code compiled for JVM target 17,
-as Android modules usually are, can call its inline functions, such as `krandom<T>()`. Up to 3.0.x it is
+as Android modules usually are, can call its inline functions, such as `rdg<T>()`. Up to 3.0.x it is
 compiled for JVM target 21, and the Kotlin compiler stops with "Cannot inline bytecode built with JVM target
 21 into bytecode that is being built with JVM target 17".
 From 3.1.0 `random-data-generator-core` is compiled for Java 17 too, so the example's Kotlin code, compiled for JVM target
@@ -81,7 +81,7 @@ expected version is 2.2.0".
 ## Give Android types a rule
 
 In a local unit test, the Android framework classes come from the SDK's `android.jar`, not from a device.
-random-data-generator cannot build `android.net.Uri`, an abstract class, so `krandom<Contact>()` for a `Contact` with a
+random-data-generator cannot build `android.net.Uri`, an abstract class, so `rdg<Contact>()` for a `Contact` with a
 `Uri` property fails with an `ObjectGenerationException` whose message names
 `declared type android.net.Uri`. Give such a type a rule that returns the value the test needs. The example
 returns a Mockito mock:
@@ -99,7 +99,7 @@ fun `the Kotlin DSL builds a data class whose Uri comes from a rule`() {
     val photo = mock(Uri::class.java)
 
     val contact =
-        krandom<Contact> {
+        rdg<Contact> {
             config { seed(42L) }
             ruleForType<Uri> { photo }
         }
