@@ -101,6 +101,9 @@ Checked-in benchmark reports are stored in [`docs/benchmarks/`](docs/benchmarks/
 publication protocol and regression budgets. The current reports were measured on the kRandom 4.x engine that this
 core starts from.
 
+The comparison with other JVM fake-data and object-population libraries (DataFaker, Easy Random, Instancio
+and others) lives in [random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks); this repository benchmarks core alone.
+
 ## Randomness model
 
 Unseeded generators use the JDK's fast `Random` by default, which is appropriate for fixture and fake-data

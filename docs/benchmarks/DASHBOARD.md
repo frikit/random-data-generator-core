@@ -17,37 +17,8 @@
 | JMH | 1.37 |
 | JMH args | `-foe true -wi 3 -i 5 -f 3 -t 1 -prof gc` |
 
-## Competitor Comparison: Scalar Generation
-
-Single value per invocation (ops/s, higher is better).
-
-| Benchmark | random-data-generator | DataFaker | JavaFaker |
-|:---|---:|---:|---:|
-| firstName | 103,289,329 | 6,249,732 | 592,885 |
-| email | 18,622,629 | 866,639 | 338,617 |
-| streetAddress | 22,917,208 | 1,834,284 | 114,079 |
-
-## Competitor Comparison: Object Population
-
-Populate a 6-field POJO per invocation (ops/s, higher is better). Structural generation and
-semantic fixture construction are different workloads and are not presented as interchangeable.
-
-| Workload | random-data-generator | DataFaker | EasyRandom | Instancio |
-|:---|---:|---:|---:|---:|
-| structural object | 9,005 | — | 78,913 | 196,118 |
-| semantic fixture | 3,202 | 506,915 | — | — |
-
-## Competitor Comparison: Bulk Generation
-
-Generate N objects per invocation (ops/s, higher is better). Structural competitors and manual
-semantic fixture construction are shown on separate rows.
-
-| Workload | Batch size | random-data-generator | DataFaker | EasyRandom | Instancio |
-|:---|---:|---:|---:|---:|---:|
-| structural | 100 | 90 | — | 650 | 13,235 |
-| semantic | 100 | 32 | 5,041 | — | — |
-| structural | 1,000 | 9 | — | 63 | 1,517 |
-| semantic | 1,000 | 3 | 486 | — | — |
+The comparison with other libraries lives in [random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks). The raw output below
+still holds the competitor scores of this run, measured on the kRandom 4.x engine.
 
 ## Internal Benchmarks
 
@@ -201,8 +172,6 @@ Protocol and regression budgets: [`METHODOLOGY.md`](METHODOLOGY.md)
 # Quick run (fewer iterations, ~3 min)
 ./scripts/run_benchmarks.sh --quick
 
-# Competitor benchmarks only
-./scripts/run_benchmarks.sh --competitor
 ```
 
 Requires Java 21+. Set `JAVA_HOME` if your default JDK differs.

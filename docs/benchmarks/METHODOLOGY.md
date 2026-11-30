@@ -10,18 +10,8 @@ leaderboard:
 - **Schema/export generation** measures serialization and streaming work separately from object
   creation.
 
-DataFaker's manual fixture construction is a semantic fixture workload. Easy Random and Instancio
-are structural object-generation workloads in this suite. A blank competitor cell means the suite
-does not contain an equivalent workload; it is not a zero score.
-
-## Workload fairness
-
-Per-invocation benchmarks measure generation, not setup. Every library reuses state prepared once
-per JMH thread: random-data-generator reuses its `ObjectGenerator`, DataFaker its `Faker`, Easy Random its
-`EasyRandom` instance, and Instancio a prebuilt `Model` created with `Instancio.of(type).toModel()`
-and passed to `Instancio.create(model)`. Instancio's `Instancio.create(type)` shortcut would rebuild
-its API specification on every call and is not used for per-object scores. Bulk benchmarks build
-the Instancio list specification once per batch, so that setup is amortized over the batch size.
+The comparison with other libraries, and its fairness rules, live in
+[random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks) (docs/methodology.md there).
 
 ## Publication protocol
 
