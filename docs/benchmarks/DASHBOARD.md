@@ -17,8 +17,9 @@
 | JMH | 1.37 |
 | JMH args | `-foe true -wi 3 -i 5 -f 3 -t 1 -prof gc` |
 
-The comparison with other libraries lives in [random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks). The raw output below
-still holds the competitor scores of this run, measured on the kRandom 4.x engine.
+The comparison with other libraries lives in [random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks). The raw output of
+this run, [`results/2026-08-26.txt`](results/2026-08-26.txt), still holds its competitor scores, measured on the
+kRandom 4.x engine.
 
 ## Internal Benchmarks
 

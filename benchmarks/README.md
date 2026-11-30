@@ -7,6 +7,13 @@ This module contains performance workloads for random-data-generator:
 
 The comparison with other libraries lives in [random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks).
 
+## Reports
+
+Accepted benchmark reports are stored in [`docs/benchmarks/`](../docs/benchmarks/) with raw output
+retained for each comparable full run. Generate a new report when preparing a release or
+investigating a performance change; do not imply an automated cadence that the repository does not
+enforce.
+
 ## Internal Benchmarks
 
 JMH benchmark classes for random-data-generator internals:

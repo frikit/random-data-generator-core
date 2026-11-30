@@ -6,7 +6,8 @@ leaderboard:
 - **Scalar generation** measures one provider value per invocation.
 - **Structural object generation** populates a type without semantic field-name routing.
 - **Semantic fixture generation** applies provider-backed field semantics and coherence rules.
-- **Bulk generation** reports structural and semantic workloads independently.
+- **Bulk generation** is measured by the macro profile runner (`./gradlew :benchmarks:profileGeneration`), not
+  by JMH.
 - **Schema/export generation** measures serialization and streaming work separately from object
   creation.
 

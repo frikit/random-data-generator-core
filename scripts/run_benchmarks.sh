@@ -43,55 +43,6 @@ require_java() {
     "${REPO_ROOT}/scripts/require_java21.sh"
 }
 
-format_integer() {
-    local number="$1"
-    local result=""
-
-    while [ "${#number}" -gt 3 ]; do
-        result=",${number: -3}${result}"
-        number="${number:0:${#number}-3}"
-    done
-
-    printf "%s%s" "${number}" "${result}"
-}
-
-format_score() {
-    local lines="$1"
-    local benchmark="$2"
-    local batch_size="${3:-}"
-    local score
-
-    if [ -n "${batch_size}" ]; then
-        score=$(awk -v benchmark="${benchmark}" -v batch_size="${batch_size}" '
-            $1 == benchmark && $2 == batch_size {
-                for (i = 2; i <= NF; i++) {
-                    if ($i == "thrpt") {
-                        printf "%d", $(i + 2)
-                        found = 1
-                        exit
-                    }
-                }
-            }
-            END { if (!found) exit 1 }
-        ' <<< "${lines}")
-    else
-        score=$(awk -v benchmark="${benchmark}" '
-            $1 == benchmark {
-                for (i = 2; i <= NF; i++) {
-                    if ($i == "thrpt") {
-                        printf "%d", $(i + 2)
-                        found = 1
-                        exit
-                    }
-                }
-            }
-            END { if (!found) exit 1 }
-        ' <<< "${lines}")
-    fi
-
-    format_integer "${score}"
-}
-
 # ── Run benchmarks ────────────────────────────────────────────────────────────
 
 require_java
@@ -162,6 +113,11 @@ cat > "${DASHBOARD}" << HEADER
 | JMH args | \`${JMH_ARGS}\` |
 
 HEADER
+
+cat >> "${DASHBOARD}" << 'POINTER'
+The comparison with other libraries lives in [random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks).
+
+POINTER
 
 # ── Internal benchmarks ──────────────────────────────────────────────────────
 

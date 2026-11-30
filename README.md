@@ -29,7 +29,7 @@ from the kRandom 4.1.0 code under new coordinates and a new package, `io.github.
 |:---|:---|
 | `bom` | Maven/Gradle bill of materials (`random-data-generator-bom`) for aligning the family's versions |
 | `core` | The engine (`random-data-generator-core`): generators, object generation, schema DSL, provider hub |
-| `benchmarks` | JMH and macro-profile workloads, including competitor comparisons; not published |
+| `benchmarks` | JMH and macro-profile workloads of core itself; not published. Comparisons with other libraries: [random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks) |
 | `examples/` | Java consumer examples for Gradle and Maven that use `core` directly |
 | `docs-site/` | Public documentation site source |
 | `docs/` | Release, benchmark, contribution, migration and development documentation |
