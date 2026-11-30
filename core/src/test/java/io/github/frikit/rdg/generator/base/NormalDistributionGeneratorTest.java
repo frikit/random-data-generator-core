@@ -257,8 +257,10 @@ class NormalDistributionGeneratorTest {
         @Test
         @DisplayName("should generate wider distribution with large stdDev")
         void shouldGenerateWideDistribution() {
-            NormalDistributionGenerator narrow = new NormalDistributionGenerator(0.0, 1.0);
-            NormalDistributionGenerator wide = new NormalDistributionGenerator(0.0, 10.0);
+            // Seeded: unseeded, about 2.7 of 1000 draws fall beyond 3 standard deviations, and 10 or more did so in
+            // about 1 run in 10,000, which failed CI on an unrelated change.
+            NormalDistributionGenerator narrow = new NormalDistributionGenerator(0.0, 1.0, seeded(42L));
+            NormalDistributionGenerator wide = new NormalDistributionGenerator(0.0, 10.0, seeded(43L));
 
             int narrowOutliers = 0;
             int wideOutliers = 0;
