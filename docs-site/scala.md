@@ -94,7 +94,9 @@ commands that replay it. The replay setting is `rdg.scalatest.seed` (ScalaTest's
 property, then `RDG_SCALATEST_SEED`) or `rdg.munit.seed` (the system property, then `RDG_MUNIT_SEED`).
 
 A helper outside the suite sees the test's session only if it takes one:
-`def customer()(using Rdg): Customer = rdg[Customer]`.
+`def customer()(using Rdg): Customer = rdg[Customer]`. The session exists on the test's thread only, so in an
+`IO`, a `Future` or another thread `rdgSession` fails rather than give another test's seed: read it on the test's
+thread and pass it in, as in `val session = rdgSession` and then `IO(rdg[Customer](using session))`.
 
 ## Limits of this version
 
