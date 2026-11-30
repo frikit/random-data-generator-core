@@ -65,8 +65,8 @@ val account = rdg<Account> {
 Field rules and exclusions are scoped to the generated (root) type: `exclude(Customer::name)`
 leaves `Customer.name` at its initial value while a nested `Company.name` is still generated. A field
 inherited from a superclass is matched through that superclass field, so it also applies to other
-subclasses of it in the same object graph. Use `ruleForType` for type-wide rules and the Java
-`ObjectFaker` for nested-path rules. An exclusion also applies to a primary-constructor parameter of
+subclasses of it in the same object graph. Use `ruleForType` for type-wide rules, which reach nested
+objects too; for one field of a nested object, see [beyond the DSL](#beyond-the-dsl). An exclusion also applies to a primary-constructor parameter of
 an immutable class: an optional parameter keeps its default, a nullable one is `null`, and a required
 non-null one fails generation.
 
@@ -106,9 +106,9 @@ broader rule-composition surface.
 | Capability | Java `ObjectFaker` | Kotlin DSL |
 |:---|:---|:---|
 | Root property rules | String, accessor, and `PropertyPath` rules | Property-reference and string rules |
-| Nested-path rules | Supported | Use Java `ObjectFaker` |
-| Contextual and dependent rules | Supported | Use Java `ObjectFaker` |
-| Include, profiles, post-processing, and `populate` | Supported | Use Java `ObjectFaker` |
+| Nested-path rules | Supported on mutable classes | See [beyond the DSL](#beyond-the-dsl) |
+| Contextual and dependent rules | Supported on mutable classes | See [beyond the DSL](#beyond-the-dsl) |
+| Include, profiles, post-processing, and `populate` | Supported on mutable classes | Use Java `ObjectFaker` on mutable classes |
 | Immutable reusable models | `ObjectModel<T>` | Use Java `ObjectModel` |
 | Kotlin primary constructors | Via the Kotlin DSL module | Via the Kotlin DSL module |
 | Initialized properties | A field rule replaces them; other values keep them unless `objectOverrideDefaultInitialization(true)` | Rules, `ruleForType` values, and generated values all replace them |
@@ -120,6 +120,33 @@ It generates [sealed types and value classes](#sealed-types-and-value-classes), 
 class or interface that is not sealed needs a `ruleForType`.
 These boundaries are intentional: they keep the Kotlin adapter small while the Java API remains the
 single place for complex fixture composition.
+
+## Beyond the DSL
+
+`ObjectFaker` writes its rules into the fields of a generated object, so it takes them only on mutable
+classes: Kotlin `var` properties and Java beans. It rebuilds a Java record through its constructor, but not a
+Kotlin class, and on a `val` every kind of `ObjectFaker` rule fails when it is registered, whether it is a root
+rule, a nested path, a contextual or a dependent one ("Field path '…' is final and cannot be used with
+ObjectFaker ruleFor"). For Kotlin data classes:
+
+- **A nested type:** `ruleForType<Price> { Price(500, "EUR") }` replaces every `Price` in the object graph.
+- **One field of a nested class, or a field that depends on where it is:** a field override on a core
+  configuration, which object generation applies wherever the owner class appears. `ObjectGenerator` builds
+  Kotlin classes through their primary constructor when `random-data-generator-kotlin-dsl` is on the classpath:
+
+  ```kotlin
+  val config = GeneratorConfig.builder()
+      .seed(42L)
+      .objectOverride(Price::class.java, "cents", Generator { 12_500L })
+      .objectOverride(Price::class.java, "currency", ContextualGenerator { context -> context.fieldName.uppercase() })
+      .build()
+  val order = ObjectGenerator(Order::class.java, config).generate()
+  ```
+
+  Name the functional interface (`Generator { … }`, `ContextualGenerator { … }`): a bare lambda matches more
+  than one overload.
+- **A field that follows its siblings:** generate the object, then `copy` it:
+  `rdg<Order> { }.let { it.copy(total = it.price.cents * it.quantity) }`.
 
 ## Immutable Kotlin classes
 
