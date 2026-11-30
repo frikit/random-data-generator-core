@@ -59,18 +59,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Changes generated objects, before 1.0.0:** a `LocalDate`, `Year` or `YearMonth` under `@Past`,
   `@PastOrPresent`, `@Future` or `@FutureOrPresent` spreads over the ten years before or after the clock, as an
   `Instant` or a `LocalDateTime` under the same constraint does. It was always the day, year or month next to the
-  clock, so every object of a seed had the same date there. The offset is the one the other types already draw, in
-  days, years or months, so no other member changes.
-- **Changes generated objects, before 1.0.0:** a `BigDecimal` (or numeric `String`) bounded by `@DecimalMin`,
-  `@DecimalMax`, `@Min`, `@Max`, `@Positive` or a similar constraint keeps the scale of its bounds, at least two
-  decimal places: `@DecimalMin("0.01") @DecimalMax("99999.99")` gives `41893.27` where it gave eighteen places. It
-  keeps a third or later place only where two would round onto an exclusive bound. The value is the one drawn
-  before, rounded, so no other member changes.
+  clock, so every object of a seed had the same date there, and two constrained `LocalDate`s named `createdAt` and
+  `updatedAt` were always equal; in `RELAXED` mode they are now out of order in about half of the objects, as
+  `Instant`s already were. The offset is the one the other types already draw, in days, years or months, and like
+  theirs it does not read `objectDateRange`. With a seed, no other member draws differently; with a caller-owned `Random` the later values
+  shift where the value is an element of a `Set`, a map key or a patterned `String`. A sibling that the coherence
+  pass derives from it follows the new value: `age` beside `birthDate`, `updatedAt` beside `createdAt`, and
+  `price`, `amount` and `balance` beside one another, by a cent.
+- **Changes generated objects, before 1.0.0:** a `BigDecimal` bounded by `@DecimalMin`, `@DecimalMax`, `@Min`,
+  `@Max`, `@Positive` or a similar constraint keeps the scale of its bounds, at least two decimal places:
+  `@DecimalMin("0.01") @DecimalMax("99999.99")` gives `41893.27` where it gave eighteen places. It keeps a third or
+  later place only where two would round onto an exclusive bound. A decimal `String` takes the same value without
+  trailing zeros, so a `@Size` on it must fit its bounds written to their scale: `@Size(min = 10)` beside
+  `@DecimalMax("99999.99")` now fails, and `@Size(max = 12)`, which failed, works. The value is the one drawn
+  before, rounded. With a seed, no other member draws differently; with a caller-owned `Random` the later values
+  shift where the value is an element of a `Set`, a map key or a patterned `String`. A sibling that the coherence
+  pass derives from it follows the new value: `age` beside `birthDate`, `updatedAt` beside `createdAt`, and
+  `price`, `amount` and `balance` beside one another, by a cent.
 - **Changes generated objects, before 1.0.0:** the email the coherence pass derives from a generated object's
   `firstName` and `lastName` (or `fullName`), and the domain it derives from `companyName`, romanize the names as
   `EmailGenerator` does: Jérôme Dufour gives `jerome.dufour@…` and, in a German locale, Jürgen Groß gives
-  `juergen.gross@…`. Letters outside ASCII were dropped (`jrme.dufour@…`). A name in a script that is not
-  transliterated, such as Japanese, leaves the generated email as it is.
+  `juergen.gross@…`. Letters outside ASCII were dropped (`jrme.dufour@…`). Russian, Ukrainian, Bulgarian and Greek
+  names, of which every letter was dropped, now derive an email and a company domain at all
+  (`lyubomir.vlasov@…`). A name in a script that is not transliterated, such as Japanese, leaves the generated
+  email as it is.
 
 ### Removed
 

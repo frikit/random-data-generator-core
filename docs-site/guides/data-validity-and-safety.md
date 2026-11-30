@@ -94,8 +94,8 @@ script that is not transliterated, the generated email is kept.
 
 The same rule holds when an object has related fields. A generated email takes the domain of a
 sibling such as `domain` or `url` only if that domain is reserved or was set through an override, and
-a domain derived from `companyName` ends in `.test` (`hello@acmelabs.test`), with a label of the name's
-ASCII letters and digits, cut to the 63 characters a label may hold. An `@Email` field uses
+a domain derived from `companyName` ends in `.test` (`hello@acmelabs.test`), with a label of the name
+romanized as above, cut to the 63 characters a label may hold. An `@Email` field uses
 `example.com`, `example.net` or `example.org`, or a `.test` domain when its `@Size` rules those out.
 The policy covers only domains a generator chooses: values from your own overrides, rules and
 randomizers, and domains in an `@Email` `regexp` or a `@Pattern`, are used as written.

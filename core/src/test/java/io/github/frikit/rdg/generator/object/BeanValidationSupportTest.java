@@ -272,6 +272,44 @@ class BeanValidationSupportTest {
     }
 
     @Test
+    @DisplayName(
+            "the nearest and the farthest past or future LocalDate, Year and YearMonth are one unit and ten years away")
+    void coarseTemporalValuesAtBothEndsOfTheDraw() throws Exception {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneOffset.UTC);
+        // The shortest offset, 60 seconds, is under a day, a year and a month, so each type keeps one unit away.
+        Random nearest = new Random(1L) {
+            @Override
+            public long nextLong(long origin, long bound) {
+                return origin;
+            }
+        };
+        Random farthest = new Random(1L) {
+            @Override
+            public long nextLong(long origin, long bound) {
+                return bound - 1;
+            }
+        };
+        assertEquals(LocalDate.of(2026, 6, 3), coarse("pastLocalDate", LocalDate.class, nearest, clock));
+        assertEquals(LocalDate.of(2026, 6, 5), coarse("futureLocalDate", LocalDate.class, nearest, clock));
+        assertEquals(Year.of(2025), coarse("pastYear", Year.class, nearest, clock));
+        assertEquals(Year.of(2027), coarse("futureYear", Year.class, nearest, clock));
+        assertEquals(YearMonth.of(2026, 5), coarse("pastYearMonth", YearMonth.class, nearest, clock));
+        assertEquals(YearMonth.of(2026, 7), coarse("futureYearMonth", YearMonth.class, nearest, clock));
+        assertEquals(LocalDate.of(2016, 6, 6), coarse("pastLocalDate", LocalDate.class, farthest, clock));
+        assertEquals(LocalDate.of(2036, 6, 1), coarse("futureLocalDate", LocalDate.class, farthest, clock));
+        assertEquals(Year.of(2016), coarse("pastYear", Year.class, farthest, clock));
+        assertEquals(Year.of(2036), coarse("futureYear", Year.class, farthest, clock));
+        assertEquals(YearMonth.of(2016, 5), coarse("pastYearMonth", YearMonth.class, farthest, clock));
+        assertEquals(YearMonth.of(2036, 7), coarse("futureYearMonth", YearMonth.class, farthest, clock));
+    }
+
+    private static Object coarse(String fieldName, Class<?> rawType, Random random, Clock clock)
+            throws NoSuchFieldException {
+        return BeanValidationSupport.constraintGeneratorFor(field(fieldName), rawType, random, clock)
+                .generate();
+    }
+
+    @Test
     @DisplayName("a BigDecimal keeps the scale of its bounds, and at least two decimal places")
     void decimalsKeepTheScaleOfTheirBounds() throws Exception {
         Generator<?> prices = generatorFor("price", BigDecimal.class);

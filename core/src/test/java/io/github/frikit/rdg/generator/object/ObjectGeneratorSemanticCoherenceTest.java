@@ -420,6 +420,27 @@ class ObjectGeneratorSemanticCoherenceTest {
     }
 
     @Test
+    @DisplayName("a domain derived from a company name romanizes it as EmailGenerator romanizes names")
+    void aDomainDerivedFromACompanyNameRomanizesIt() {
+        GeneratorConfig french = GeneratorConfig.builder()
+                .seed(42L)
+                .locale(Locale.FRANCE)
+                .objectOverride(CompanyNameEmail.class, "companyName", () -> "Alliances Nouvelle Génération SAS")
+                .build();
+        assertEquals(
+                "hello@alliancesnouvellegenerationsas.test",
+                new ObjectGenerator<>(CompanyNameEmail.class, french).generate().companyEmail());
+        GeneratorConfig german = GeneratorConfig.builder()
+                .seed(42L)
+                .locale(Locale.GERMANY)
+                .objectOverride(CompanyNameEmail.class, "companyName", () -> "Müller & Söhne GmbH")
+                .build();
+        assertEquals(
+                "hello@muellersoehnegmbh.test",
+                new ObjectGenerator<>(CompanyNameEmail.class, german).generate().companyEmail());
+    }
+
+    @Test
     @DisplayName("a domain derived from a company name keeps its first 63 letters and digits, the most a label holds")
     void aDomainDerivedFromACompanyNameKeepsTheLabelLimit() {
         String domain = LONG_COMPANY_LABEL + ".test";
