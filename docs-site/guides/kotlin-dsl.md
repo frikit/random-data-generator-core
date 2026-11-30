@@ -109,7 +109,7 @@ broader rule-composition surface.
 | Nested-path rules | Supported on mutable classes | See [beyond the DSL](#beyond-the-dsl) |
 | Contextual and dependent rules | Supported on mutable classes | See [beyond the DSL](#beyond-the-dsl) |
 | Include, profiles, post-processing, and `populate` | Supported on mutable classes | Use Java `ObjectFaker` on mutable classes |
-| Immutable reusable models | `ObjectModel<T>` | Use Java `ObjectModel` |
+| Immutable reusable models | `ObjectModel<T>` | Use Java `ObjectModel` on mutable classes |
 | Kotlin primary constructors | Via the Kotlin DSL module | Via the Kotlin DSL module |
 | Initialized properties | A field rule replaces them; other values keep them unless `objectOverrideDefaultInitialization(true)` | Rules, `ruleForType` values, and generated values all replace them |
 
@@ -126,8 +126,8 @@ single place for complex fixture composition.
 `ObjectFaker` writes its rules into the fields of a generated object, so it takes them only on mutable
 classes: Kotlin `var` properties and Java beans. It rebuilds a Java record through its constructor, but not a
 Kotlin class, and on a `val` every kind of `ObjectFaker` rule fails when it is registered, whether it is a root
-rule, a nested path, a contextual or a dependent one ("Field path '…' is final and cannot be used with
-ObjectFaker ruleFor"). For Kotlin data classes:
+rule, a nested path, a contextual or a dependent one ("Field path '…' on … is final and cannot be used
+with ObjectFaker ruleFor"). For Kotlin data classes:
 
 - **A nested type:** `ruleForType<Price> { Price(500, "EUR") }` replaces every `Price` in the object graph.
 - **One field of a nested class, or a field that depends on where it is:** a field override on a core
@@ -138,13 +138,16 @@ ObjectFaker ruleFor"). For Kotlin data classes:
   val config = GeneratorConfig.builder()
       .seed(42L)
       .objectOverride(Price::class.java, "cents", Generator { 12_500L })
-      .objectOverride(Price::class.java, "currency", ContextualGenerator { context -> context.fieldName.uppercase() })
+      .objectOverride(Price::class.java, "currency", ContextualGenerator { context ->
+          if (context.path.startsWith("Order.shipping")) "GBP" else "EUR"
+      })
       .build()
   val order = ObjectGenerator(Order::class.java, config).generate()
   ```
 
-  Name the functional interface (`Generator { … }`, `ContextualGenerator { … }`): a bare lambda matches more
-  than one overload.
+  A contextual override sees where the field is: its `path` is `Order.price.currency` in one place and
+  `Order.shipping.currency` in another. Name the functional interface (`Generator { … }`,
+  `ContextualGenerator { … }`): a bare lambda matches more than one overload.
 - **A field that follows its siblings:** generate the object, then `copy` it:
   `rdg<Order> { }.let { it.copy(total = it.price.cents * it.quantity) }`.
 
