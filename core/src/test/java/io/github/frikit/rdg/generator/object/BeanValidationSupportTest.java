@@ -46,9 +46,11 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import org.hibernate.validator.HibernateValidator;
 import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 import org.junit.jupiter.api.DisplayName;
@@ -218,11 +220,115 @@ class BeanValidationSupportTest {
         assertEquals(clock.getZone(), zoned.getZone());
         assertTrue(zoned.toInstant().isAfter(clock.instant()));
         assertEquals(OffsetDateTime.now(clock).getOffset(), offsetTime.getOffset());
-        assertEquals(Year.now(clock).plusYears(1), futureYear);
+        assertTrue(futureYear.isAfter(Year.now(clock)), futureYear.toString());
+        assertFalse(futureYear.isAfter(Year.now(clock).plusYears(10)), futureYear.toString());
         assertThrows(
                 NullPointerException.class,
                 () -> BeanValidationSupport.constraintGeneratorFor(
                         field("futureYear"), Year.class, new Random(1L), null));
+    }
+
+    @Test
+    @DisplayName("a past or future LocalDate, Year and YearMonth spread over the ten years from the clock")
+    void coarseTemporalValuesSpreadOverTenYears() throws Exception {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneOffset.UTC);
+        LocalDate today = LocalDate.now(clock);
+        Random random = new Random(1L);
+        Generator<?> pastDates =
+                BeanValidationSupport.constraintGeneratorFor(field("pastLocalDate"), LocalDate.class, random, clock);
+        Generator<?> futureDates =
+                BeanValidationSupport.constraintGeneratorFor(field("futureLocalDate"), LocalDate.class, random, clock);
+        Generator<?> pastYears =
+                BeanValidationSupport.constraintGeneratorFor(field("pastYear"), Year.class, random, clock);
+        Generator<?> futureMonths =
+                BeanValidationSupport.constraintGeneratorFor(field("futureYearMonth"), YearMonth.class, random, clock);
+        Set<Object> past = new HashSet<>();
+        Set<Object> future = new HashSet<>();
+        Set<Object> years = new HashSet<>();
+        Set<Object> months = new HashSet<>();
+        for (int i = 0; i < 500; i++) {
+            LocalDate pastDate = (LocalDate) pastDates.generate();
+            assertTrue(pastDate.isBefore(today), pastDate.toString());
+            assertFalse(pastDate.isBefore(today.minusDays(3650)), pastDate.toString());
+            past.add(pastDate);
+            LocalDate futureDate = (LocalDate) futureDates.generate();
+            assertTrue(futureDate.isAfter(today), futureDate.toString());
+            assertFalse(futureDate.isAfter(today.plusDays(3650)), futureDate.toString());
+            future.add(futureDate);
+            Year year = (Year) pastYears.generate();
+            assertTrue(year.isBefore(Year.now(clock)), year.toString());
+            assertFalse(year.isBefore(Year.now(clock).minusYears(10)), year.toString());
+            years.add(year);
+            YearMonth month = (YearMonth) futureMonths.generate();
+            assertTrue(month.isAfter(YearMonth.now(clock)), month.toString());
+            assertFalse(month.isAfter(YearMonth.now(clock).plusMonths(121)), month.toString());
+            months.add(month);
+        }
+        // Not one day, year or month next to the clock, as before, but hundreds of dates over ten years.
+        assertTrue(past.size() > 400, "distinct past dates: " + past.size());
+        assertTrue(future.size() > 400, "distinct future dates: " + future.size());
+        assertTrue(years.size() >= 8, "distinct past years: " + years.size());
+        assertTrue(months.size() > 80, "distinct future months: " + months.size());
+    }
+
+    @Test
+    @DisplayName(
+            "the nearest and the farthest past or future LocalDate, Year and YearMonth are one unit and ten years away")
+    void coarseTemporalValuesAtBothEndsOfTheDraw() throws Exception {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneOffset.UTC);
+        // The shortest offset, 60 seconds, is under a day, a year and a month, so each type keeps one unit away.
+        Random nearest = new Random(1L) {
+            @Override
+            public long nextLong(long origin, long bound) {
+                return origin;
+            }
+        };
+        Random farthest = new Random(1L) {
+            @Override
+            public long nextLong(long origin, long bound) {
+                return bound - 1;
+            }
+        };
+        assertEquals(LocalDate.of(2026, 6, 3), coarse("pastLocalDate", LocalDate.class, nearest, clock));
+        assertEquals(LocalDate.of(2026, 6, 5), coarse("futureLocalDate", LocalDate.class, nearest, clock));
+        assertEquals(Year.of(2025), coarse("pastYear", Year.class, nearest, clock));
+        assertEquals(Year.of(2027), coarse("futureYear", Year.class, nearest, clock));
+        assertEquals(YearMonth.of(2026, 5), coarse("pastYearMonth", YearMonth.class, nearest, clock));
+        assertEquals(YearMonth.of(2026, 7), coarse("futureYearMonth", YearMonth.class, nearest, clock));
+        assertEquals(LocalDate.of(2016, 6, 6), coarse("pastLocalDate", LocalDate.class, farthest, clock));
+        assertEquals(LocalDate.of(2036, 6, 1), coarse("futureLocalDate", LocalDate.class, farthest, clock));
+        assertEquals(Year.of(2016), coarse("pastYear", Year.class, farthest, clock));
+        assertEquals(Year.of(2036), coarse("futureYear", Year.class, farthest, clock));
+        assertEquals(YearMonth.of(2016, 5), coarse("pastYearMonth", YearMonth.class, farthest, clock));
+        assertEquals(YearMonth.of(2036, 7), coarse("futureYearMonth", YearMonth.class, farthest, clock));
+    }
+
+    private static Object coarse(String fieldName, Class<?> rawType, Random random, Clock clock)
+            throws NoSuchFieldException {
+        return BeanValidationSupport.constraintGeneratorFor(field(fieldName), rawType, random, clock)
+                .generate();
+    }
+
+    @Test
+    @DisplayName("a BigDecimal keeps the scale of its bounds, and at least two decimal places")
+    void decimalsKeepTheScaleOfTheirBounds() throws Exception {
+        Generator<?> prices = generatorFor("price", BigDecimal.class);
+        Generator<?> rates = generatorFor("threePlaces", BigDecimal.class);
+        Generator<?> openEnded = generatorFor("decimalMinOnly", BigDecimal.class);
+        Generator<?> narrow = generatorFor("narrowExclusive", BigDecimal.class);
+        for (int i = 0; i < 200; i++) {
+            BigDecimal price = (BigDecimal) prices.generate();
+            assertEquals(2, price.scale(), price.toPlainString());
+            assertTrue(price.compareTo(new BigDecimal("0.01")) >= 0, price.toPlainString());
+            assertTrue(price.compareTo(new BigDecimal("99999.99")) <= 0, price.toPlainString());
+            BigDecimal rate = (BigDecimal) rates.generate();
+            assertEquals(3, rate.scale(), rate.toPlainString());
+            assertEquals(2, ((BigDecimal) openEnded.generate()).scale());
+            // Two places round onto an exclusive bound, 0.00 or 0.01, so the value keeps a third.
+            BigDecimal small = (BigDecimal) narrow.generate();
+            assertEquals(3, small.scale(), small.toPlainString());
+            assertTrue(small.signum() > 0 && small.compareTo(new BigDecimal("0.01")) < 0, small.toPlainString());
+        }
     }
 
     @Test
@@ -807,6 +913,12 @@ class BeanValidationSupportTest {
 
         @DecimalMin("1.5") BigDecimal decimalMinOnly;
 
+        @DecimalMin("0.01") @jakarta.validation.constraints.DecimalMax("99999.99") BigDecimal price;
+
+        @DecimalMin("0.125") @jakarta.validation.constraints.DecimalMax("0.875") BigDecimal threePlaces;
+
+        @DecimalMin(value = "0", inclusive = false) @jakarta.validation.constraints.DecimalMax(value = "0.01", inclusive = false) BigDecimal narrowExclusive;
+
         String getterSizedText;
 
         @Null String nullOnly;
@@ -878,6 +990,10 @@ class BeanValidationSupportTest {
         @Past LocalTime pastLocalTime;
 
         @Future OffsetTime futureOffsetTime;
+
+        @Past LocalDate pastLocalDate;
+
+        @Future LocalDate futureLocalDate;
 
         @Future Year futureYear;
 

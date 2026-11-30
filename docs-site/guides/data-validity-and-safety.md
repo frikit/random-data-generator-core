@@ -88,12 +88,14 @@ keep the company-derived label, cut to the 63 characters a label may hold, under
 `.test` top-level domain (for example `jsmith@acme.test`). None of these can reach a real mailbox.
 Local parts are always lowercase ASCII: Latin-script names lose their diacritics (German umlauts
 expand to `ae`/`oe`/`ue`), Cyrillic and Greek names are transliterated, and names in other scripts
-are replaced by romanized names for the locale's language.
+are replaced by romanized names for the locale's language. An email that object generation derives from an
+object's name fields is romanized the same way, so Jérôme Dufour gets `jerome.dufour@…`; where a name is in a
+script that is not transliterated, the generated email is kept.
 
 The same rule holds when an object has related fields. A generated email takes the domain of a
 sibling such as `domain` or `url` only if that domain is reserved or was set through an override, and
-a domain derived from `companyName` ends in `.test` (`hello@acmelabs.test`), with a label of the name's
-ASCII letters and digits, cut to the 63 characters a label may hold. An `@Email` field uses
+a domain derived from `companyName` ends in `.test` (`hello@acmelabs.test`), with a label of the name
+romanized as above, cut to the 63 characters a label may hold. An `@Email` field uses
 `example.com`, `example.net` or `example.org`, or a `.test` domain when its `@Size` rules those out.
 The policy covers only domains a generator chooses: values from your own overrides, rules and
 randomizers, and domains in an `@Email` `regexp` or a `@Pattern`, are used as written.

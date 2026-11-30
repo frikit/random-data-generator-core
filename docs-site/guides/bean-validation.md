@@ -59,6 +59,17 @@ Supported temporal targets are `Instant`, `LocalDate`, `LocalDateTime`, `ZonedDa
 non-lenient `GregorianCalendar` with ISO week rules in the configured clock's zone, whatever the JVM's
 default locale.
 
+A value under `@Past`, `@PastOrPresent`, `@Future` or `@FutureOrPresent` lies up to ten years before or after
+the configured clock, never on it: an `Instant` to the second, a `LocalDate` to the day, a `Year` to the year and a
+`YearMonth` to the month, each at least one unit away. A `LocalTime` takes the first or last time of the day and a
+`MonthDay` the first or last day of the year (see the exclusions below). `@PastOrPresent` together with
+`@FutureOrPresent` takes the clock's own value. A constrained temporal value does not read `objectDateRange`.
+
+A `BigDecimal` or numeric `String` under numeric constraints has the scale of its bounds, and at least two decimal
+places: `@DecimalMin("0.01") @DecimalMax("99999.99")` gives values such as `41893.27`. Where two places would
+round onto an exclusive bound, as between `0` and `0.01`, it keeps a third. A numeric `String` drops trailing
+zeros, so a `@Size` on it must fit its bounds written to their scale. `@Digits` is not read.
+
 ## Arrays and collection sizes
 
 `@Size` and `@NotEmpty` bound the size of a collection, array, or map, and `collectionSize` chooses

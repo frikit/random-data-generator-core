@@ -8,6 +8,7 @@ package io.github.frikit.rdg.generator.user;
 import io.github.frikit.rdg.generator.EmailDomainPolicy;
 import io.github.frikit.rdg.generator.Generator;
 import io.github.frikit.rdg.generator.GeneratorConfig;
+import io.github.frikit.rdg.internal.EmailLocalParts;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Objects;

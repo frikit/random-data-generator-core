@@ -84,9 +84,14 @@ class SemanticCoherenceAdjusterTest {
         assertEquals("www.example.com", SemanticCoherenceAdjuster.urlHost("https://www.example.com/path"));
         assertNull(SemanticCoherenceAdjuster.urlHost("not a uri"));
         assertNull(SemanticCoherenceAdjuster.urlHost("mailto:test@example.com"));
-        assertNull(SemanticCoherenceAdjuster.slugFragment(null));
-        assertEquals("alicesmith", SemanticCoherenceAdjuster.slugFragment("Alice Smith"));
-        assertNull(SemanticCoherenceAdjuster.slugFragment("ÄÖÜ"));
+        assertNull(SemanticCoherenceAdjuster.slugFragment(null, Locale.US));
+        assertEquals("alicesmith", SemanticCoherenceAdjuster.slugFragment("Alice Smith", Locale.US));
+        // Romanized as EmailGenerator romanizes names: diacritics go, ß is ss, and German umlauts expand.
+        assertEquals("jerome", SemanticCoherenceAdjuster.slugFragment("Jérôme", Locale.FRANCE));
+        assertEquals("gross", SemanticCoherenceAdjuster.slugFragment("Groß", Locale.GERMANY));
+        assertEquals("mueller", SemanticCoherenceAdjuster.slugFragment("Müller", Locale.GERMANY));
+        assertEquals("muller", SemanticCoherenceAdjuster.slugFragment("Müller", Locale.FRANCE));
+        assertNull(SemanticCoherenceAdjuster.slugFragment("山田", Locale.JAPAN));
         assertEquals(
                 "alice.smith1@example.com", SemanticCoherenceAdjuster.uniquifyString("alice.smith@example.com", 1));
         assertEquals("fullName1", SemanticCoherenceAdjuster.uniquifyString("fullName", 1));
@@ -99,35 +104,36 @@ class SemanticCoherenceAdjusterTest {
         nameHolder.firstName = "Alice";
         nameHolder.lastName = "Smith";
         assertEquals(
-                "alice.smith", SemanticCoherenceAdjuster.emailLocalPart(slotMap(nameHolder, "firstName", "lastName")));
+                "alice.smith",
+                SemanticCoherenceAdjuster.emailLocalPart(slotMap(nameHolder, "firstName", "lastName"), Locale.US));
 
         ManualNameHolder prince = new ManualNameHolder();
         prince.fullName = "Prince";
-        assertEquals("prince", SemanticCoherenceAdjuster.emailLocalPart(slotMap(prince, "fullName")));
+        assertEquals("prince", SemanticCoherenceAdjuster.emailLocalPart(slotMap(prince, "fullName"), Locale.US));
 
         ManualNameHolder ada = new ManualNameHolder();
         ada.fullName = "Ada Lovelace";
-        assertEquals("ada.lovelace", SemanticCoherenceAdjuster.emailLocalPart(slotMap(ada, "fullName")));
+        assertEquals("ada.lovelace", SemanticCoherenceAdjuster.emailLocalPart(slotMap(ada, "fullName"), Locale.US));
 
         ManualNameHolder invalidFirst = new ManualNameHolder();
-        invalidFirst.firstName = "ÄÖÜ";
+        invalidFirst.firstName = "山田";
         invalidFirst.lastName = "Smith";
-        assertNull(SemanticCoherenceAdjuster.emailLocalPart(slotMap(invalidFirst, "firstName", "lastName")));
+        assertNull(SemanticCoherenceAdjuster.emailLocalPart(slotMap(invalidFirst, "firstName", "lastName"), Locale.US));
 
         ManualNameHolder invalidLast = new ManualNameHolder();
         invalidLast.firstName = "Ada";
-        invalidLast.lastName = "ÄÖÜ";
-        assertNull(SemanticCoherenceAdjuster.emailLocalPart(slotMap(invalidLast, "firstName", "lastName")));
+        invalidLast.lastName = "山田";
+        assertNull(SemanticCoherenceAdjuster.emailLocalPart(slotMap(invalidLast, "firstName", "lastName"), Locale.US));
 
         ManualNameHolder invalidFull = new ManualNameHolder();
-        invalidFull.fullName = "ÄÖÜ Smith";
-        assertNull(SemanticCoherenceAdjuster.emailLocalPart(slotMap(invalidFull, "fullName")));
+        invalidFull.fullName = "山田 Smith";
+        assertNull(SemanticCoherenceAdjuster.emailLocalPart(slotMap(invalidFull, "fullName"), Locale.US));
 
         ManualNameHolder invalidFullLast = new ManualNameHolder();
-        invalidFullLast.fullName = "Ada ÄÖÜ";
-        assertNull(SemanticCoherenceAdjuster.emailLocalPart(slotMap(invalidFullLast, "fullName")));
+        invalidFullLast.fullName = "Ada 山田";
+        assertNull(SemanticCoherenceAdjuster.emailLocalPart(slotMap(invalidFullLast, "fullName"), Locale.US));
 
-        assertNull(SemanticCoherenceAdjuster.emailLocalPart(Map.of()));
+        assertNull(SemanticCoherenceAdjuster.emailLocalPart(Map.of(), Locale.US));
 
         Instant instant = Instant.parse("2026-04-20T12:34:56Z");
         assertSame(instant, SemanticCoherenceAdjuster.fromInstant(instant, Instant.class));

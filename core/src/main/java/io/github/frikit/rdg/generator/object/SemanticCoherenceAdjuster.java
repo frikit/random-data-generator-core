@@ -19,6 +19,7 @@ import io.github.frikit.rdg.generator.location.CountryGenerator;
 import io.github.frikit.rdg.generator.network.NetworkSafetyPolicy;
 import io.github.frikit.rdg.generator.object.exception.ObjectGenerationException;
 import io.github.frikit.rdg.generator.report.GenerationDecision;
+import io.github.frikit.rdg.internal.EmailLocalParts;
 import java.lang.reflect.Field;
 import java.lang.reflect.RecordComponent;
 import java.math.BigDecimal;
@@ -356,7 +357,7 @@ final class SemanticCoherenceAdjuster {
             return;
         }
 
-        String localPart = emailLocalPart(slotsBySemanticKey);
+        String localPart = emailLocalPart(slotsBySemanticKey, locale());
         if (localPart == null) {
             return;
         }
@@ -1010,12 +1011,12 @@ final class SemanticCoherenceAdjuster {
         return candidate + attempt;
     }
 
-    static @Nullable String emailLocalPart(Map<String, Slot> slotsBySemanticKey) {
+    static @Nullable String emailLocalPart(Map<String, Slot> slotsBySemanticKey, Locale locale) {
         String firstName = normalizedHumanName(stringValue(slotsBySemanticKey.get("firstname")));
         String lastName = normalizedHumanName(stringValue(slotsBySemanticKey.get("lastname")));
         if (firstName != null && lastName != null) {
-            String left = slugFragment(firstName);
-            String right = slugFragment(lastName);
+            String left = slugFragment(firstName, locale);
+            String right = slugFragment(lastName, locale);
             if (left != null && right != null) {
                 return left + "." + right;
             }
@@ -1028,13 +1029,13 @@ final class SemanticCoherenceAdjuster {
 
         String[] parts = fullName.split("\\s+");
         if (parts.length < 2) {
-            String fullNameSlug = slugFragment(fullName);
+            String fullNameSlug = slugFragment(fullName, locale);
             if (fullNameSlug != null) {
                 return fullNameSlug;
             }
         } else {
-            String left = slugFragment(parts[0]);
-            String right = slugFragment(parts[parts.length - 1]);
+            String left = slugFragment(parts[0], locale);
+            String right = slugFragment(parts[parts.length - 1], locale);
             if (left != null && right != null) {
                 return left + "." + right;
             }
@@ -1043,11 +1044,11 @@ final class SemanticCoherenceAdjuster {
     }
 
     /**
-     * The domain of a company: the ASCII letters and digits of its name, at most the first 63, as a label,
+     * The domain of a company: its name romanized to ASCII letters and digits, at most the first 63, as a label,
      * under {@code .test} where a reserved name is required and {@code .com} otherwise.
      */
     private @Nullable String domainFromCompany(@Nullable String companyName, Map<String, Slot> slotsBySemanticKey) {
-        String slug = slugFragment(companyName);
+        String slug = slugFragment(companyName, locale());
         if (slug == null) {
             return null;
         }
@@ -1062,19 +1063,18 @@ final class SemanticCoherenceAdjuster {
         return trimmed == null ? null : trimmed.trim();
     }
 
-    static @Nullable String slugFragment(@Nullable String value) {
+    /**
+     * A name as lowercase ASCII letters and digits, romanized as {@code EmailGenerator} romanizes its names:
+     * {@code Jérôme} gives {@code jerome}, and {@code Groß} gives {@code gross}. {@code null} for a name with a
+     * letter of a script that is not transliterated, such as Japanese, so that the generated value is kept.
+     */
+    static @Nullable String slugFragment(@Nullable String value, Locale locale) {
         String trimmed = stringValue(value);
         if (trimmed == null) {
             return null;
         }
-        StringBuilder slug = new StringBuilder(trimmed.length());
-        for (int i = 0; i < trimmed.length(); i++) {
-            char ch = trimmed.charAt(i);
-            if (ch <= 127 && Character.isLetterOrDigit(ch)) {
-                slug.append(Character.toLowerCase(ch));
-            }
-        }
-        return slug.isEmpty() ? null : slug.toString();
+        String slug = EmailLocalParts.romanize(trimmed, locale);
+        return slug.isEmpty() ? null : slug;
     }
 
     static @Nullable String normalizeDomain(@Nullable String candidate) {
@@ -1234,8 +1234,12 @@ final class SemanticCoherenceAdjuster {
         return null;
     }
 
+    private Locale locale() {
+        return config.getGeneratorConfig().getLocale();
+    }
+
     private @Nullable String localeCurrentCountry() {
-        Locale locale = config.getGeneratorConfig().getLocale();
+        Locale locale = locale();
         boolean localeHasNoCountry = locale.getCountry().isBlank();
         boolean localeRegistered =
                 config.getGeneratorConfig().getRegistryContext().isRegistered(Vocabulary.COUNTRY, locale);
