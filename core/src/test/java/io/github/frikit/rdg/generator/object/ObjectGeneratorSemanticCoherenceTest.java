@@ -200,6 +200,26 @@ class ObjectGeneratorSemanticCoherenceTest {
     }
 
     @Test
+    @DisplayName("derived emails romanize accented names as EmailGenerator does, by the locale's language")
+    void derivedEmailsRomanizeAccentedNames() {
+        assertEquals("jerome.dufour@example.com", derivedEmail(Locale.FRANCE, "Jérôme", "Dufour"));
+        assertEquals("petra.gross@example.com", derivedEmail(Locale.GERMANY, "Petra", "Groß"));
+        assertEquals("juergen.mueller@example.com", derivedEmail(Locale.GERMANY, "Jürgen", "Müller"));
+        assertEquals("francois.lemaitre@example.com", derivedEmail(Locale.FRANCE, "François", "Lemaître"));
+    }
+
+    private static String derivedEmail(Locale locale, String firstName, String lastName) {
+        ObjectGeneratorConfig config = ObjectGeneratorConfig.builder()
+                .generatorConfig(
+                        GeneratorConfig.builder().locale(locale).seed(17L).build())
+                .override(FixedNamePerson.class, "firstName", () -> firstName)
+                .override(FixedNamePerson.class, "lastName", () -> lastName)
+                .override(FixedNamePerson.class, "domain", () -> "example.com")
+                .build();
+        return new ObjectGenerator<>(FixedNamePerson.class, config).generate().email;
+    }
+
+    @Test
     @DisplayName("generated emails stay on reserved domains whatever their sibling fields")
     void generatedEmailsStayOnReservedDomainsWhateverTheirSiblingFields() {
         assertReservedEmails(CompanyNameEmail.class, CompanyNameEmail::companyEmail);

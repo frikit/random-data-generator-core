@@ -3,9 +3,8 @@
  *
  * Licensed under the MIT License. See LICENSE in the project root for license information.
  */
-package io.github.frikit.rdg.generator.user;
+package io.github.frikit.rdg.internal;
 
-import io.github.frikit.rdg.internal.LocaleTextResourceLoader;
 import java.text.Normalizer;
 import java.util.HashMap;
 import java.util.Locale;
@@ -22,8 +21,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * ELOT 743 table. A name containing a letter of any other script is not truncated: it is replaced by
  * a romanized name shipped for the locale's language (Japanese, Chinese, Korean, Arabic, Hebrew,
  * Hindi, Thai) or, for other languages, by an English name.
+ *
+ * <p>{@code EmailGenerator} and the coherence pass of object generation both build local parts with it, so an
+ * address derived from a generated object's names is romanized as a generated address is.
+ *
+ * <p>This package is not exported from the {@code io.github.frikit.rdg} module, so it is not public API:
+ * VERSIONING.md lets it change in any release.
  */
-final class EmailLocalParts {
+public final class EmailLocalParts {
 
     private static final String ROMANIZED_NAMES = "rdg/names/romanized/";
     private static final String DEFAULT_ROMANIZED_PREFIX = "en_US";
@@ -49,8 +54,14 @@ final class EmailLocalParts {
     /**
      * Returns the ASCII local-part token for one name, drawing a romanized fallback name from
      * {@code random} only when the name cannot be romanized.
+     *
+     * @param name the name
+     * @param locale the locale whose language picks the romanization
+     * @param firstName whether a fallback is a first name rather than a last name
+     * @param random the source of a fallback name
+     * @return lowercase ASCII letters and digits, never empty
      */
-    static String token(String name, Locale locale, boolean firstName, Random random) {
+    public static String token(String name, Locale locale, boolean firstName, Random random) {
         String romanized = romanize(name, locale);
         if (!romanized.isEmpty()) {
             return romanized;
@@ -62,8 +73,12 @@ final class EmailLocalParts {
     /**
      * Romanizes a name to lowercase ASCII letters and digits, or returns an empty string when it
      * contains a letter outside the supported transliterations.
+     *
+     * @param name the name
+     * @param locale the locale whose language picks the romanization
+     * @return lowercase ASCII letters and digits, or an empty string
      */
-    static String romanize(String name, Locale locale) {
+    public static String romanize(String name, Locale locale) {
         String language = locale.getLanguage();
         String text = Normalizer.normalize(name, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
         if ("de".equals(language)) {
@@ -75,7 +90,7 @@ final class EmailLocalParts {
         return transliterateRemaining(unmarked);
     }
 
-    static String[] fallbackNames(Locale locale, boolean firstName) {
+    private static String[] fallbackNames(Locale locale, boolean firstName) {
         String prefix = ROMANIZED_PREFIX_BY_LANGUAGE.getOrDefault(locale.getLanguage(), DEFAULT_ROMANIZED_PREFIX);
         String resource = ROMANIZED_NAMES + (firstName ? "first/" : "last/") + prefix + ".txt";
         return FALLBACK_NAMES.computeIfAbsent(resource, LocaleTextResourceLoader::load);

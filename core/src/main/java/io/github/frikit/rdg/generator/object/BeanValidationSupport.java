@@ -656,10 +656,13 @@ final class BeanValidationSupport {
         }
         boolean future = constraint.direction() == TemporalDirection.FUTURE;
         long seconds = random.nextLong(60, 3650L * 24L * 60L * 60L + 1L);
+        // Types coarser than a second take the same offset in their own unit, at least one, so they too
+        // spread over the ten years instead of sitting one unit from the clock.
+        long days = Math.max(1L, seconds / (24L * 60L * 60L));
         Instant instantNow = clock.instant();
         Instant instant = future ? instantNow.plusSeconds(seconds) : instantNow.minusSeconds(seconds);
         LocalDate today = LocalDate.now(clock);
-        LocalDate date = future ? today.plusDays(1) : today.minusDays(1);
+        LocalDate date = future ? today.plusDays(days) : today.minusDays(days);
         LocalDateTime dateTimeNow = LocalDateTime.now(clock);
         LocalDateTime dateTime = future ? dateTimeNow.plusSeconds(seconds) : dateTimeNow.minusSeconds(seconds);
         if (rawType == Instant.class) return instant;
@@ -677,12 +680,16 @@ final class BeanValidationSupport {
         if (rawType == OffsetTime.class)
             return localTimeFor(future, constraint.allowsPresent(), clock)
                     .atOffset(OffsetDateTime.now(clock).getOffset());
-        if (rawType == Year.class)
-            return future ? Year.now(clock).plusYears(1) : Year.now(clock).minusYears(1);
-        if (rawType == YearMonth.class)
+        if (rawType == Year.class) {
+            long years = Math.max(1L, days / 365L);
+            return future ? Year.now(clock).plusYears(years) : Year.now(clock).minusYears(years);
+        }
+        if (rawType == YearMonth.class) {
+            long months = Math.max(1L, days / 30L);
             return future
-                    ? YearMonth.now(clock).plusMonths(1)
-                    : YearMonth.now(clock).minusMonths(1);
+                    ? YearMonth.now(clock).plusMonths(months)
+                    : YearMonth.now(clock).minusMonths(months);
+        }
         return monthDayFor(future, constraint.allowsPresent(), clock);
     }
 
@@ -1181,17 +1188,43 @@ final class BeanValidationSupport {
     private static BigDecimal randomBigDecimal(Random random, NumericRange range) {
         NumericBound lower = range.lower();
         NumericBound upper = range.upper();
+        final BigDecimal drawn;
         if (lower != null && upper != null) {
             if (lower.value().compareTo(upper.value()) == 0) {
                 return lower.value();
             }
             BigDecimal fraction = BigDecimal.valueOf(0.25d + random.nextDouble() * 0.5d);
-            return lower.value().add(upper.value().subtract(lower.value()).multiply(fraction));
+            drawn = lower.value().add(upper.value().subtract(lower.value()).multiply(fraction));
+        } else {
+            BigDecimal offset = DECIMAL_DEFAULT_SPAN.multiply(BigDecimal.valueOf(0.25d + random.nextDouble() * 0.5d));
+            drawn = lower != null
+                    ? lower.value().add(offset)
+                    : Objects.requireNonNull(upper).value().subtract(offset);
         }
-        BigDecimal offset = DECIMAL_DEFAULT_SPAN.multiply(BigDecimal.valueOf(0.25d + random.nextDouble() * 0.5d));
-        return lower != null
-                ? lower.value().add(offset)
-                : Objects.requireNonNull(upper).value().subtract(offset);
+        return atBoundsScale(drawn, range);
+    }
+
+    /**
+     * The drawn value at the scale of its bounds, and at least two decimal places, as a price or a rate is
+     * written: {@code @DecimalMin("0.01") @DecimalMax("99999.99")} gives {@code 41893.27}, not the eighteen
+     * places of the double the value was drawn with. Where rounding would meet an exclusive bound or leave the
+     * range, the value keeps one more place. The drawn value lies strictly inside the range, so at its own scale,
+     * where rounding is exact, it is accepted and the search ends.
+     */
+    private static BigDecimal atBoundsScale(BigDecimal drawn, NumericRange range) {
+        int scale = 2;
+        if (range.lower() != null) {
+            scale = Math.max(scale, range.lower().value().scale());
+        }
+        if (range.upper() != null) {
+            scale = Math.max(scale, range.upper().value().scale());
+        }
+        BigDecimal rounded = drawn.setScale(scale, RoundingMode.HALF_EVEN);
+        while (!numericAccepts(range, rounded)) {
+            scale++;
+            rounded = drawn.setScale(scale, RoundingMode.HALF_EVEN);
+        }
+        return rounded;
     }
 
     private static BigInteger randomBigInteger(Random random, BigInteger min, BigInteger max) {

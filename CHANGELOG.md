@@ -56,6 +56,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   ignored, and the argument was generated as an unannotated one. Only objects with such a field change: with a seed
   their other members keep their values, and with a caller-owned `Random` the later values of the sequence shift.
 
+- **Changes generated objects, before 1.0.0:** a `LocalDate`, `Year` or `YearMonth` under `@Past`,
+  `@PastOrPresent`, `@Future` or `@FutureOrPresent` spreads over the ten years before or after the clock, as an
+  `Instant` or a `LocalDateTime` under the same constraint does. It was always the day, year or month next to the
+  clock, so every object of a seed had the same date there. The offset is the one the other types already draw, in
+  days, years or months, so no other member changes.
+- **Changes generated objects, before 1.0.0:** a `BigDecimal` (or numeric `String`) bounded by `@DecimalMin`,
+  `@DecimalMax`, `@Min`, `@Max`, `@Positive` or a similar constraint keeps the scale of its bounds, at least two
+  decimal places: `@DecimalMin("0.01") @DecimalMax("99999.99")` gives `41893.27` where it gave eighteen places. It
+  keeps a third or later place only where two would round onto an exclusive bound. The value is the one drawn
+  before, rounded, so no other member changes.
+- **Changes generated objects, before 1.0.0:** the email the coherence pass derives from a generated object's
+  `firstName` and `lastName` (or `fullName`), and the domain it derives from `companyName`, romanize the names as
+  `EmailGenerator` does: Jérôme Dufour gives `jerome.dufour@…` and, in a German locale, Jürgen Groß gives
+  `juergen.gross@…`. Letters outside ASCII were dropped (`jrme.dufour@…`). A name in a script that is not
+  transliterated, such as Japanese, leaves the generated email as it is.
+
 ### Removed
 
 - **Breaking, before 1.0.0:** the four seeding settings that only replayed kRandom 3.x output. Their `true`
