@@ -81,7 +81,7 @@ into the site.
 | --- | --- | --- |
 | JDK check | `JAVA_HOME` is not JDK 21+ | Point `JAVA_HOME` at a JDK 21 or later. |
 | Formatting | Unformatted code or docs | The gate already rewrote it; review and commit the result. |
-| Markdown links | A relative link to a file that does not exist | Fix the path. Anchors are not checked, so check them by eye. |
+| Markdown links | A relative link to a file that does not exist | Fix the path. The documentation facts check also checks the anchors of the contributor docs. |
 | Docs-site links | A raw `.md` link or an unknown permalink in `docs-site/` | Use `{{ '/path/' \| relative_url }}` with an existing permalink. |
 | Documentation facts | A fact in `gradle.properties` (locale counts, modules, versions, constraints, export formats, thresholds) no longer matches the docs or code, or a development guide names a path that does not exist | Update the fact and every document the script names together. Read the script's message; it names the file. |
 | Build input pins | A dependency, plugin or action without a pinned version or checksum | Pin it; see [dependency reproducibility](dependency-reproducibility.md). |

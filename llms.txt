@@ -1,0 +1,45 @@
+# random-data-generator-core
+
+> The core of random-data-generator, seeded and locale-aware random test data for the JVM: generators, configuration, seeding, locale data, object generation and schema output, published as random-data-generator-core and random-data-generator-bom, and the family's documentation site. User guides: https://frikit.github.io/random-data-generator-core/
+
+## Docs
+
+- [README](README.md): what the library does, its coordinates, a first use, and how to build
+- [Versioning](VERSIONING.md): what each release promises, the public API and the seeded values it keeps
+- [Changelog](CHANGELOG.md): what changed in each release and what is unreleased
+- [Security policy](SECURITY.md): supported versions and how to report a vulnerability
+- [Site index](docs-site/llms.txt): every page of the documentation site, at its URL
+- [Site sources](docs-site/README.md): how the documentation site is built and checked
+- [Provider catalog](docs/reference/provider-catalog.md): every built-in provider key, generated from the code
+- [Consumer examples](examples/README.md): the standalone builds that consume core
+- [Gradle example](examples/java-gradle/README.md): core from a clean Gradle build
+- [Maven example](examples/java-maven/README.md): core from a clean Maven build
+- [JPMS example](examples/java-jpms/README.md): a named Java module that requires core
+- [Migration from k-random](docs/migration/from-k-random.md): moving from k-random, with the API side by side
+- [Migration from easy-random](docs/migration/from-easyrandom.md): moving from easy-random
+- [Migration from Instancio](docs/migration/from-instancio.md): moving from Instancio
+- [Migration from DataFaker](docs/migration/from-datafaker.md): moving from DataFaker
+- [Migration from JavaFaker](docs/migration/from-javafaker.md): moving from JavaFaker
+
+## Development
+
+- [AGENTS.md](AGENTS.md): contributor rules, layout, commands, how to work and the definition of done
+- [Contributing](CONTRIBUTING.md): the workflow and requirements for a pull request
+- [Documentation map](docs/README.md): every maintainer document and what it covers
+- [Architecture](docs/development/architecture.md): the packages, the types that matter and how a value is generated
+- [Determinism and compatibility](docs/development/determinism-and-compatibility.md): how seeds and the public API are kept stable
+- [Adding a generator](docs/development/adding-a-generator.md): a generator, a locale-aware vocabulary or a provider, end to end
+- [Testing and the gate](docs/development/testing.md): the test sets, coverage, mutation testing, the gate's steps and what breaks them
+- [Dependency reproducibility](docs/development/dependency-reproducibility.md): verification metadata, pinned inputs and Dependabot updates
+- [Locale contribution guide](docs/locale-contribution-guide.md): the bar for adding or improving a built-in locale
+- [Locale resources](core/src/main/resources/rdg/README.md): the format of the bundled locale datasets
+- [Release runbook](docs/release-runbook.md): preparing, publishing and repairing a release
+
+## Optional
+
+- [In-repository benchmarks](benchmarks/README.md): the JMH workloads kept in this repository
+- [Benchmark methodology](docs/benchmarks/METHODOLOGY.md): how core's own workloads are measured
+- [Benchmark dashboard](docs/benchmarks/DASHBOARD.md): the last numbers of core's own workloads
+- [Field-stream qualification](docs/benchmarks/2.3.0/README.md): a measurement from kRandom 2.3.0 kept as a record
+- [Competitive landscape](docs/competitive-landscape.md): the other libraries and how they compare in features
+- [Product roadmap](docs/development/market-leadership-roadmap.md): the planned direction of the library
