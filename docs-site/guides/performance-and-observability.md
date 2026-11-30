@@ -36,17 +36,11 @@ profiles, and raw output. `./scripts/run_benchmarks.sh --quick` is only a local 
 The accepted report was generated on 2026-08-26 with JDK 21.0.12.1, JMH 1.37, three forks, three
 warmup iterations, five measurement iterations, one benchmark thread, and the GC profiler.
 
-| Scalar workload | random-data-generator | DataFaker | JavaFaker |
-|:---|---:|---:|---:|
-| first name | 103,289,329 ops/s | 6,249,732 ops/s | 592,885 ops/s |
-| email | 18,622,629 ops/s | 866,639 ops/s | 338,617 ops/s |
-| street address | 22,917,208 ops/s | 1,834,284 ops/s | 114,079 ops/s |
-
-Structural object generation and semantic fixture construction are different workloads. The
-accepted report keeps them separate rather than presenting a misleading single leaderboard. See
-the [benchmark dashboard](https://github.com/frikit/random-data-generator-core/blob/main/docs/benchmarks/DASHBOARD.md)
-and [methodology](https://github.com/frikit/random-data-generator-core/blob/main/docs/benchmarks/METHODOLOGY.md) for
-object, bulk, schema, allocation, and raw-result details.
+The comparison with other JVM fake-data and object-population libraries (DataFaker, Easy Random, Instancio and
+others), with its fairness rules and results, lives in [random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks). The
+[benchmark dashboard](https://github.com/frikit/random-data-generator-core/blob/main/docs/benchmarks/DASHBOARD.md)
+and [methodology](https://github.com/frikit/random-data-generator-core/blob/main/docs/benchmarks/METHODOLOGY.md)
+cover core's own schema, object-graph and allocation workloads.
 
 ## Structural versus semantic object cost
 

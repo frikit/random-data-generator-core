@@ -4,7 +4,6 @@
 # Usage:
 #   ./scripts/run_benchmarks.sh              # full run (all benchmarks)
 #   ./scripts/run_benchmarks.sh --quick      # fast run (fewer iterations)
-#   ./scripts/run_benchmarks.sh --competitor # competitor benchmarks only
 #
 # Output:
 #   docs/benchmarks/DASHBOARD.md             # formatted markdown dashboard
@@ -22,12 +21,10 @@ RAW_OUTPUT="${RESULTS_DIR}/${TODAY}.txt"
 # ── Parse flags ───────────────────────────────────────────────────────────────
 
 QUICK=false
-COMPETITOR_ONLY=false
 
 for arg in "$@"; do
     case "$arg" in
         --quick)      QUICK=true ;;
-        --competitor) COMPETITOR_ONLY=true ;;
         *) echo "Unknown flag: $arg"; exit 1 ;;
     esac
 done
@@ -46,65 +43,12 @@ require_java() {
     "${REPO_ROOT}/scripts/require_java21.sh"
 }
 
-format_integer() {
-    local number="$1"
-    local result=""
-
-    while [ "${#number}" -gt 3 ]; do
-        result=",${number: -3}${result}"
-        number="${number:0:${#number}-3}"
-    done
-
-    printf "%s%s" "${number}" "${result}"
-}
-
-format_score() {
-    local lines="$1"
-    local benchmark="$2"
-    local batch_size="${3:-}"
-    local score
-
-    if [ -n "${batch_size}" ]; then
-        score=$(awk -v benchmark="${benchmark}" -v batch_size="${batch_size}" '
-            $1 == benchmark && $2 == batch_size {
-                for (i = 2; i <= NF; i++) {
-                    if ($i == "thrpt") {
-                        printf "%d", $(i + 2)
-                        found = 1
-                        exit
-                    }
-                }
-            }
-            END { if (!found) exit 1 }
-        ' <<< "${lines}")
-    else
-        score=$(awk -v benchmark="${benchmark}" '
-            $1 == benchmark {
-                for (i = 2; i <= NF; i++) {
-                    if ($i == "thrpt") {
-                        printf "%d", $(i + 2)
-                        found = 1
-                        exit
-                    }
-                }
-            }
-            END { if (!found) exit 1 }
-        ' <<< "${lines}")
-    fi
-
-    format_integer "${score}"
-}
-
 # ── Run benchmarks ────────────────────────────────────────────────────────────
 
 require_java
 mkdir -p "${RESULTS_DIR}"
 
-if [ "$COMPETITOR_ONLY" = true ]; then
-    BENCH_FILTER="Competitor"
-else
-    BENCH_FILTER="io.github.frikit.rdg.benchmarks"
-fi
+BENCH_FILTER="io.github.frikit.rdg.benchmarks"
 
 step "Compiling benchmarks"
 "${GRADLEW}" :benchmarks:classes --console=plain -q
@@ -142,7 +86,7 @@ OS=$(uname -s)
 OS_VERSION=$(uname -r)
 
 # Extract the benchmark results table from JMH output
-JMH_TABLE=$(grep -E "^(Benchmark|Competitor|Expanded|FirstName|ObjectFactory|ObjectGenerator|Regex|Schema)" "${RAW_OUTPUT}" 2>/dev/null || true)
+JMH_TABLE=$(grep -E "^(Benchmark|Expanded|FirstName|ObjectFactory|ObjectGenerator|Regex|Schema)" "${RAW_OUTPUT}" 2>/dev/null || true)
 
 if [ -z "${JMH_TABLE}" ]; then
     echo "ERROR: no JMH result rows parsed from ${RAW_OUTPUT}." >&2
@@ -170,90 +114,14 @@ cat > "${DASHBOARD}" << HEADER
 
 HEADER
 
-# ── Competitor section ────────────────────────────────────────────────────────
+cat >> "${DASHBOARD}" << 'POINTER'
+The comparison with other libraries lives in [random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks).
 
-SCALAR_LINES=$(grep "^CompetitorScalar" "${RAW_OUTPUT}" 2>/dev/null || true)
-OBJECT_LINES=$(grep "^CompetitorObject" "${RAW_OUTPUT}" 2>/dev/null || true)
-BULK_LINES=$(grep "^CompetitorBulk" "${RAW_OUTPUT}" 2>/dev/null || true)
-
-if [ -n "$SCALAR_LINES" ]; then
-    # Parse scalar results
-    rdg_fn=$(format_score "$SCALAR_LINES" "CompetitorScalarBenchmark.rdgFirstName")
-    datafaker_fn=$(format_score "$SCALAR_LINES" "CompetitorScalarBenchmark.dataFakerFirstName")
-    javafaker_fn=$(format_score "$SCALAR_LINES" "CompetitorScalarBenchmark.javaFakerFirstName")
-    rdg_em=$(format_score "$SCALAR_LINES" "CompetitorScalarBenchmark.rdgEmail")
-    datafaker_em=$(format_score "$SCALAR_LINES" "CompetitorScalarBenchmark.dataFakerEmail")
-    javafaker_em=$(format_score "$SCALAR_LINES" "CompetitorScalarBenchmark.javaFakerEmail")
-    rdg_sa=$(format_score "$SCALAR_LINES" "CompetitorScalarBenchmark.rdgStreetAddress")
-    datafaker_sa=$(format_score "$SCALAR_LINES" "CompetitorScalarBenchmark.dataFakerStreetAddress")
-    javafaker_sa=$(format_score "$SCALAR_LINES" "CompetitorScalarBenchmark.javaFakerStreetAddress")
-
-    cat >> "${DASHBOARD}" << SCALAR
-## Competitor Comparison: Scalar Generation
-
-Single value per invocation (ops/s, higher is better).
-
-| Benchmark | random-data-generator | DataFaker | JavaFaker |
-|:---|---:|---:|---:|
-| firstName | ${rdg_fn} | ${datafaker_fn} | ${javafaker_fn} |
-| email | ${rdg_em} | ${datafaker_em} | ${javafaker_em} |
-| streetAddress | ${rdg_sa} | ${datafaker_sa} | ${javafaker_sa} |
-
-SCALAR
-fi
-
-if [ -n "$OBJECT_LINES" ]; then
-    rdg_structural_obj=$(format_score "$OBJECT_LINES" "CompetitorObjectBenchmark.rdgStructuralObject")
-    rdg_semantic_obj=$(format_score "$OBJECT_LINES" "CompetitorObjectBenchmark.rdgSemanticObject")
-    datafaker_obj=$(format_score "$OBJECT_LINES" "CompetitorObjectBenchmark.dataFakerObject")
-    easyrandom_obj=$(format_score "$OBJECT_LINES" "CompetitorObjectBenchmark.easyRandomObject")
-    instancio_obj=$(format_score "$OBJECT_LINES" "CompetitorObjectBenchmark.instancioObject")
-
-    cat >> "${DASHBOARD}" << OBJECT
-## Competitor Comparison: Object Population
-
-Populate a 6-field POJO per invocation (ops/s, higher is better). Structural generation and
-semantic fixture construction are different workloads and are not presented as interchangeable.
-
-| Workload | random-data-generator | DataFaker | EasyRandom | Instancio |
-|:---|---:|---:|---:|---:|
-| structural object | ${rdg_structural_obj} | — | ${easyrandom_obj} | ${instancio_obj} |
-| semantic fixture | ${rdg_semantic_obj} | ${datafaker_obj} | — | — |
-
-OBJECT
-fi
-
-if [ -n "$BULK_LINES" ]; then
-    rdg_structural_100=$(format_score "$BULK_LINES" "CompetitorBulkBenchmark.rdgStructuralBulk" "100")
-    rdg_semantic_100=$(format_score "$BULK_LINES" "CompetitorBulkBenchmark.rdgSemanticBulk" "100")
-    datafaker_100=$(format_score "$BULK_LINES" "CompetitorBulkBenchmark.dataFakerBulk" "100")
-    easyrandom_100=$(format_score "$BULK_LINES" "CompetitorBulkBenchmark.easyRandomBulk" "100")
-    instancio_100=$(format_score "$BULK_LINES" "CompetitorBulkBenchmark.instancioBulk" "100")
-    rdg_structural_1k=$(format_score "$BULK_LINES" "CompetitorBulkBenchmark.rdgStructuralBulk" "1000")
-    rdg_semantic_1k=$(format_score "$BULK_LINES" "CompetitorBulkBenchmark.rdgSemanticBulk" "1000")
-    datafaker_1k=$(format_score "$BULK_LINES" "CompetitorBulkBenchmark.dataFakerBulk" "1000")
-    easyrandom_1k=$(format_score "$BULK_LINES" "CompetitorBulkBenchmark.easyRandomBulk" "1000")
-    instancio_1k=$(format_score "$BULK_LINES" "CompetitorBulkBenchmark.instancioBulk" "1000")
-
-    cat >> "${DASHBOARD}" << BULK
-## Competitor Comparison: Bulk Generation
-
-Generate N objects per invocation (ops/s, higher is better). Structural competitors and manual
-semantic fixture construction are shown on separate rows.
-
-| Workload | Batch size | random-data-generator | DataFaker | EasyRandom | Instancio |
-|:---|---:|---:|---:|---:|---:|
-| structural | 100 | ${rdg_structural_100} | — | ${easyrandom_100} | ${instancio_100} |
-| semantic | 100 | ${rdg_semantic_100} | ${datafaker_100} | — | — |
-| structural | 1,000 | ${rdg_structural_1k} | — | ${easyrandom_1k} | ${instancio_1k} |
-| semantic | 1,000 | ${rdg_semantic_1k} | ${datafaker_1k} | — | — |
-
-BULK
-fi
+POINTER
 
 # ── Internal benchmarks ──────────────────────────────────────────────────────
 
-INTERNAL_LINES=$(grep -v "Competitor" "${RAW_OUTPUT}" 2>/dev/null | grep -E "thrpt" || true)
+INTERNAL_LINES=$(grep -E "thrpt" "${RAW_OUTPUT}" 2>/dev/null || true)
 
 if [ -n "$INTERNAL_LINES" ]; then
     cat >> "${DASHBOARD}" << 'INTERNAL_HEADER'
@@ -290,8 +158,6 @@ Protocol and regression budgets: [\`METHODOLOGY.md\`](METHODOLOGY.md)
 # Quick run (fewer iterations, ~3 min)
 ./scripts/run_benchmarks.sh --quick
 
-# Competitor benchmarks only
-./scripts/run_benchmarks.sh --competitor
 \`\`\`
 
 Requires Java 21+. Set \`JAVA_HOME\` if your default JDK differs.
