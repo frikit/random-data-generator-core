@@ -97,7 +97,7 @@ Where a number matters (versions, counts, thresholds), read it from `gradle.prop
 Files that a tool writes, never edited by hand: `docs/reference/provider-catalog.md`
 (`./gradlew :core:generateProviderCatalogDocumentation`), `gradle/verification-metadata.xml`
 (`scripts/update_verification_metadata.sh`, see [dependency reproducibility](docs/development/dependency-reproducibility.md))
-and `docs/benchmarks/DASHBOARD.md` (`scripts/run_benchmarks.sh`).
+and the tables of `docs/benchmarks/DASHBOARD.md` (`scripts/run_benchmarks.sh`).
 
 ## Commands
 

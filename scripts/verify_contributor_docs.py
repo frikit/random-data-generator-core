@@ -172,8 +172,8 @@ class Repository:
         self.stems = {pathlib.PurePosixPath(name).stem for name in files}
         self.words = set()
         for name in files:
-            if name.endswith(".md"):
-                continue
+            if name.endswith(".md") or pathlib.PurePosixPath(name).name == "llms.txt":
+                continue  # documentation names a class; it does not define one
             try:
                 text = (ROOT / name).read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):

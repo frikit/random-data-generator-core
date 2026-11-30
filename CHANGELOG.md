@@ -73,8 +73,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   trailing zeros, so a `@Size` on it must fit its bounds written to their scale: `@Size(min = 10)` beside
   `@DecimalMax("99999.99")` now fails, and `@Size(max = 12)`, which failed, works. The value is the one drawn
   before, rounded. With a seed, no other member draws differently; with a caller-owned `Random` the later values
-  shift where the decimal is an element of a `Set` or a patterned `String`. A sibling that the coherence pass
-  derives from it follows the new value: `price`, `amount` and `balance` beside one another, by a cent.
+  shift where the decimal is an element of a `Set`, a map key or a patterned `String`. A sibling that the coherence
+  pass derives from it follows the new value: `price`, `amount` and `balance` beside one another, by a cent.
 - **Changes generated objects, before 1.0.0:** the email the coherence pass derives from a generated object's
   `firstName` and `lastName` (or `fullName`), and the domain it derives from `companyName`, romanize the names as
   `EmailGenerator` does: Jérôme Dufour gives `jerome.dufour@…` and, in a German locale, Jürgen Groß gives
