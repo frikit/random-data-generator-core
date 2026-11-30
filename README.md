@@ -3,6 +3,11 @@
 [![tests + coverage](https://github.com/frikit/random-data-generator-core/actions/workflows/continuous-integration-workflow.yml/badge.svg)](https://github.com/frikit/random-data-generator-core/actions/workflows/continuous-integration-workflow.yml)
 [![codecov](https://codecov.io/github/frikit/random-data-generator-core/graph/badge.svg)](https://codecov.io/github/frikit/random-data-generator-core)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![docs](https://img.shields.io/badge/docs-frikit.github.io-blue.svg)](https://frikit.github.io/random-data-generator-core/)
+
+The documentation site covers the whole family:
+[frikit.github.io/random-data-generator-core](https://frikit.github.io/random-data-generator-core/), with [Getting
+Started](https://frikit.github.io/random-data-generator-core/getting-started/) and a page per language.
 
 random-data-generator is a seeded, locale-aware random and fake-data generation toolkit for Java 17 and later. This
 repository holds its core: the Java engine and API, the locale data, the seed and recipe contracts and the bill of
