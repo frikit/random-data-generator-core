@@ -62,10 +62,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   clock, so every object of a seed had the same date there, and two constrained `LocalDate`s named `createdAt` and
   `updatedAt` were always equal; in `RELAXED` mode they are now out of order in about half of the objects, as
   `Instant`s already were. The offset is the one the other types already draw, in days, years or months, and like
-  theirs it does not read `objectDateRange`. With a seed, no other member draws differently; with a caller-owned `Random` the later values
-  shift where the value is an element of a `Set`, a map key or a patterned `String`. A sibling that the coherence
-  pass derives from it follows the new value: `age` beside `birthDate`, `updatedAt` beside `createdAt`, and
-  `price`, `amount` and `balance` beside one another, by a cent.
+  theirs it does not read `objectDateRange`. With a seed, no other member draws differently; with a caller-owned
+  `Random` the later values shift where the date is an element of a `Set` or a map key. A sibling that the coherence
+  pass derives from the date follows it: `age` beside `birthDate`, and an unconstrained `updatedAt` or `createdAt`
+  beside a constrained one.
 - **Changes generated objects, before 1.0.0:** a `BigDecimal` bounded by `@DecimalMin`, `@DecimalMax`, `@Min`,
   `@Max`, `@Positive` or a similar constraint keeps the scale of its bounds, at least two decimal places:
   `@DecimalMin("0.01") @DecimalMax("99999.99")` gives `41893.27` where it gave eighteen places. It keeps a third or
@@ -73,9 +73,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   trailing zeros, so a `@Size` on it must fit its bounds written to their scale: `@Size(min = 10)` beside
   `@DecimalMax("99999.99")` now fails, and `@Size(max = 12)`, which failed, works. The value is the one drawn
   before, rounded. With a seed, no other member draws differently; with a caller-owned `Random` the later values
-  shift where the value is an element of a `Set`, a map key or a patterned `String`. A sibling that the coherence
-  pass derives from it follows the new value: `age` beside `birthDate`, `updatedAt` beside `createdAt`, and
-  `price`, `amount` and `balance` beside one another, by a cent.
+  shift where the decimal is an element of a `Set` or a patterned `String`. A sibling that the coherence pass
+  derives from it follows the new value: `price`, `amount` and `balance` beside one another, by a cent.
 - **Changes generated objects, before 1.0.0:** the email the coherence pass derives from a generated object's
   `firstName` and `lastName` (or `fullName`), and the domain it derives from `companyName`, romanize the names as
   `EmailGenerator` does: Jérôme Dufour gives `jerome.dufour@…` and, in a German locale, Jürgen Groß gives

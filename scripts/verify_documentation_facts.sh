@@ -302,42 +302,12 @@ reject_pattern "locale contribution guide still contains the obsolete flat resou
     '<locale>_(first_male|first_female|last|street_names|street_types_short|street_types_long|secondary_units)\.txt' \
     "${REPO_ROOT}/docs/locale-contribution-guide.md"
 
-# The contributor guides name files and classes so that a reader can open them. Each name in backticks
-# that looks like a repository path, a core path or a test class must still exist, so a rename or deletion
-# fails here instead of leaving the guides pointing at nothing. Example commits from before the move are
-# links to kRandom's history, which this repository does not contain.
-CONTRIBUTOR_GUIDES=(
-    "AGENTS.md"
-    "docs/development/architecture.md"
-    "docs/development/determinism-and-compatibility.md"
-    "docs/development/adding-a-generator.md"
-    "docs/development/testing.md"
-)
-CORE_MAIN="core/src/main/java/io/github/frikit/rdg"
-CORE_TEST="core/src/test/java/io/github/frikit/rdg"
-SOURCE_CLASSES="$(find "${REPO_ROOT}" -path '*/build' -prune -o -path '*/src/*' \
-    \( -name '*.java' -o -name '*.kt' \) -print | sed -E 's#.*/##; s#\.(java|kt)$##' | sort -u)"
-guide_names_exist() {
-    local guide="$1" token
-    [[ -f "${REPO_ROOT}/${guide}" ]] || fail "${guide} is missing"
-    while IFS= read -r token; do
-        # Placeholders such as <module>, X or a wildcard name a pattern, not a file.
-        [[ "${token}" == *[\<\>\*\ ]* ]] && continue
-        if [[ "${token}" =~ ^(core|jackson|junit|spring-boot-starter|kotest-extensions|kotlin-dsl|bom|buildSrc|scripts|docs|docs-site|gradle|examples|examples-e2e|benchmarks|\.github)/ ]]; then
-            [[ -e "${REPO_ROOT}/${token%/}" ]] || fail "${guide} names ${token}, which does not exist"
-        elif [[ "${token}" =~ ^(generator|internal)(/[A-Za-z0-9_]+)*/?(\.java)?$ ]]; then
-            local path="${token%/}"
-            [[ -e "${REPO_ROOT}/${CORE_MAIN}/${path}" || -e "${REPO_ROOT}/${CORE_TEST}/${path}" \
-                || -e "${REPO_ROOT}/${CORE_MAIN}/${path}.java" || -e "${REPO_ROOT}/${CORE_TEST}/${path}.java" ]] \
-                || fail "${guide} names ${token}, which is not under ${CORE_MAIN} or ${CORE_TEST}"
-        elif [[ "${token}" =~ ^[A-Z][A-Za-z0-9]*Test$ && ! "${token}" =~ ^X[A-Z] ]]; then
-            grep -Fxq "${token}" <<< "${SOURCE_CLASSES}" || fail "${guide} names test class ${token}, which does not exist"
-        fi
-    done < <(grep -oE '`[^`]+`' "${REPO_ROOT}/${guide}" | tr -d '`' | sort -u)
-}
-for guide in "${CONTRIBUTOR_GUIDES[@]}"; do
-    guide_names_exist "${guide}"
-done
+# The contributor docs name files, classes and commands so that a reader can open and run them, and llms.txt and
+# docs-site/llms.txt index them. Each name in backticks that looks like a repository path or a class, each relative
+# link and anchor, each script, flag, test class and project of a command, and each entry of the two indexes must
+# still resolve, so a rename or deletion fails here instead of leaving the docs pointing at nothing
+# (scripts/contributor-docs-allowlist.txt lists the exceptions).
+python3 -I "${REPO_ROOT}/scripts/verify_contributor_docs.py" "${REPO_ROOT}" || fail "the contributor docs name something that does not exist"
 for module in "${modules[@]}"; do
     grep -Fq "\`${module}/\`" "${REPO_ROOT}/AGENTS.md" || fail "AGENTS.md repository layout does not list ${module}/"
 done

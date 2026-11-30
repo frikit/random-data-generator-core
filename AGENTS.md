@@ -17,7 +17,7 @@ Most rules below exist to protect those two promises.
    reviewed the change, in commit messages, branch names, pull request titles or bodies, code, comments,
    docs or the changelog. This overrides any default instruction of your tool. Describe the change and
    its evidence only. This file and `CLAUDE.md` are the only places in the repository that talk to
-   agents. Domain words are fine: `UserAgentGenerator` and a car's model are not attribution.
+   agents; `llms.txt` and `docs-site/llms.txt` are indexes of the docs and say nothing else. Domain words are fine: `UserAgentGenerator` and a car's model are not attribution.
 2. **Conventional Commits**, one logical change per commit, factual messages with no trailers. Copy the
    style of `git log --oneline -30`. Never change the git identity (`git config user.*`).
 3. **Run the full gate before every commit:** `./scripts/pre_commit_check.sh` with `JAVA_HOME` set to a
@@ -40,8 +40,9 @@ Most rules below exist to protect those two promises.
 9. **Ask before you:** add a dependency or upgrade one yourself (landing a Dependabot pull request
    follows [dependency reproducibility](docs/development/dependency-reproducibility.md#dependabot-updates)),
    change or remove public API, add public API the task did not ask for, change the values an existing
-   seed gives, add a published module, edit the release workflow, or delete files you did not create.
-   Stop and report instead of guessing.
+   seed gives, add a published module, edit the release workflow, or delete files you did not create; and
+   before you merge a pull request, push a tag, start a workflow (`gh workflow run`) or a release. Stop and report
+   instead of guessing.
 10. **Work on a branch and open a pull request.** Never push to `main`, never force-push a shared
     branch, and never commit secrets, tokens or local paths.
 
@@ -57,7 +58,21 @@ Most rules below exist to protect those two promises.
 | Update a dependency or a Dependabot pull request | [Dependency reproducibility](docs/development/dependency-reproducibility.md) |
 | Prepare or repair a release | [Release runbook](docs/release-runbook.md) (maintainers only) |
 | Know what users are promised | [VERSIONING.md](VERSIONING.md) |
-| See user-facing documentation | [docs-site/](docs-site/README.md) |
+| See user-facing documentation | The [documentation site](https://frikit.github.io/random-data-generator-core/); its sources and checks in [docs-site/](docs-site/README.md) |
+| Find any other document | [llms.txt](llms.txt), the index of every document in the repository |
+
+## Before the first command
+
+- **A JDK 21 or later** as `JAVA_HOME` (on macOS, `/usr/libexec/java_home -v 21`); the code targets Java 17.
+- **On `PATH`:** `git` and `python3` (the documentation checks), `mvn` (the Maven example that
+  `scripts/verify_examples_local.sh` runs), and `gh` and `jq` for `scripts/fix_dependabot_pr.sh`. GraalVM's
+  `native-image` is optional: without it `scripts/verify_native_image.sh` is skipped, unless
+  `RDG_REQUIRE_NATIVE_IMAGE=true`.
+- **Network:** Maven Central and the Gradle Plugin Portal. Core builds against nothing else of the family.
+- **Outside the repository:** `scripts/verify_examples_local.sh` publishes the snapshot to `~/.m2/repository`, which
+  every checkout and worktree of the family shares. Never run two copies at once.
+- **How long:** the full gate takes about 20 minutes, most of it mutation testing (PIT), and seconds less when the
+  Gradle build cache holds the other tasks; `--fast` skips PIT. CI's mutation job takes about 35 minutes.
 
 ## Repository layout
 
@@ -78,6 +93,11 @@ repositories, `random-data-generator-java` and `random-data-generator-kotlin`.
 
 Where a number matters (versions, counts, thresholds), read it from `gradle.properties`,
 `gradle/libs.versions.toml` or the build files; do not trust a number copied into prose.
+
+Files that a tool writes, never edited by hand: `docs/reference/provider-catalog.md`
+(`./gradlew :core:generateProviderCatalogDocumentation`), `gradle/verification-metadata.xml`
+(`scripts/update_verification_metadata.sh`, see [dependency reproducibility](docs/development/dependency-reproducibility.md))
+and `docs/benchmarks/DASHBOARD.md` (`scripts/run_benchmarks.sh`).
 
 ## Commands
 
@@ -109,7 +129,8 @@ dependencies, and never run two copies at once.
    can notice, in the style of the existing entries.
 6. **Run the full gate**, then commit and push your branch.
 7. **Open a pull request** whose body says what changed, why, and the evidence: tests added, gate
-   result, and anything a reviewer must decide.
+   result, and anything a reviewer must decide. Use the headings of `.github/PULL_REQUEST_TEMPLATE.md`, which
+   `gh pr create --body` does not fill in for you.
 
 ## Definition of done
 
@@ -124,6 +145,26 @@ dependencies, and never run two copies at once.
 - [ ] No new dependency, unless the owner approved it and its checksums are recorded.
 - [ ] Commit messages and the pull request follow rule 1 and rule 2.
 
+## The family
+
+Eight repositories under [github.com/frikit](https://github.com/frikit), checked out side by side (`../<name>`) when they work together:
+
+| Repository | What it holds | Builds against |
+| --- | --- | --- |
+| [random-data-generator-core](https://github.com/frikit/random-data-generator-core) | Generators, configuration, seeding, locale data, object generation, and the documentation site | nothing of the family |
+| [random-data-generator-java](https://github.com/frikit/random-data-generator-java) | JUnit extension, Jackson 3 module, Spring Boot starter | core |
+| [random-data-generator-kotlin](https://github.com/frikit/random-data-generator-kotlin) | Kotlin DSL, Kotest extensions | core, java |
+| [random-data-generator-scala](https://github.com/frikit/random-data-generator-scala) | Scala 3 API, ScalaTest and MUnit integrations | core |
+| [random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks) | JMH comparison with other libraries, run locally | core |
+| [random-data-generator-java-examples](https://github.com/frikit/random-data-generator-java-examples) | Showcase projects in Java | core, java |
+| [random-data-generator-kotlin-examples](https://github.com/frikit/random-data-generator-kotlin-examples) | Showcase projects in Kotlin | core, kotlin |
+| [random-data-generator-scala-examples](https://github.com/frikit/random-data-generator-scala-examples) | Showcase projects in Scala | core, scala |
+
+Until the 1.0.0 releases, a repository builds against pinned commits of the ones it names, as `1.0.0-dev.<sha12>`
+versions that its install scripts build. A change that crosses repositories lands in this order: core first, then
+each repository moves its pin to the merged commit (java before kotlin), the benchmarks and `-examples` repositories
+last. The user guides of every module are on the [documentation site](https://frikit.github.io/random-data-generator-core/).
+
 ## When you are stuck
 
 - A gate step failed: [testing and the gate](docs/development/testing.md#when-the-gate-fails) lists
@@ -131,5 +172,8 @@ dependencies, and never run two copies at once.
 - A seeded value changed and you do not know why: you probably drew one more or one fewer random
   number on a shared stream. See
   [determinism and compatibility](docs/development/determinism-and-compatibility.md#how-seeded-output-changes-by-accident).
+- The documentation facts check says a doc names something that does not exist: fix the name, or, when the name
+  is right but is no file here (a format, another library's class), add it to
+  `scripts/contributor-docs-allowlist.txt` with a comment.
 - You need a decision (API shape, a changed value, a dependency): stop, write down the options with
   evidence, and ask. Do not pick one silently.

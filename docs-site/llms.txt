@@ -1,0 +1,48 @@
+# random-data-generator
+
+> Seeded, locale-aware random test data for Java, Kotlin and Scala on the JVM: values, whole objects, schemas and test integrations, where the same seed and configuration always give the same values.
+
+## Start
+
+- [Home](https://frikit.github.io/random-data-generator-core/): what the library does and where to begin
+- [Getting Started](https://frikit.github.io/random-data-generator-core/getting-started/): the dependency, a first seeded value and a first generated object
+- [Java](https://frikit.github.io/random-data-generator-core/java/): the core and the Java integrations, their coordinates and first steps
+- [Kotlin](https://frikit.github.io/random-data-generator-core/kotlin/): the Kotlin DSL and the Kotest extensions, their coordinates and first steps
+- [Scala](https://frikit.github.io/random-data-generator-core/scala/): the Scala 3 API, its sessions and the ScalaTest and MUnit integrations
+- [Guides](https://frikit.github.io/random-data-generator-core/guides/): the list of every guide
+- [Generator Catalog](https://frikit.github.io/random-data-generator-core/generator-catalog/): every generator and the values it gives
+- [Examples](https://frikit.github.io/random-data-generator-core/examples/): runnable examples and consumer projects
+- [FAQ](https://frikit.github.io/random-data-generator-core/faq/): short answers to common questions
+- [Coming from kRandom](https://frikit.github.io/random-data-generator-core/from-krandom/): what changed for users of kRandom, the library this one continues
+
+## Guides
+
+- [Choosing an API](https://frikit.github.io/random-data-generator-core/guides/choosing-an-api/): which entry point fits a task, from one value to whole objects
+- [Primitives and Determinism](https://frikit.github.io/random-data-generator-core/guides/primitives-and-determinism/): seeds, streams and why the same seed gives the same values
+- [Locale-Aware Data](https://frikit.github.io/random-data-generator-core/guides/locale-aware-data/): the built-in locales and how values follow them
+- [Object Generation](https://frikit.github.io/random-data-generator-core/guides/object-generation/): filling classes and records, semantic field names, coherence between fields, and overrides
+- [Bean Validation Support](https://frikit.github.io/random-data-generator-core/guides/bean-validation/): the constraints object generation reads and the values they give
+- [Data Validity and Safety](https://frikit.github.io/random-data-generator-core/guides/data-validity-and-safety/): reserved email domains, network names and the other contracts of generated values
+- [Finance and Identity](https://frikit.github.io/random-data-generator-core/guides/finance-and-identity/): card numbers, IBANs and national identifiers, and the safety policies around them
+- [Network, URL, and File Data](https://frikit.github.io/random-data-generator-core/guides/network-url-file/): addresses, URLs, hosts and file names
+- [Schema and Provider Hub](https://frikit.github.io/random-data-generator-core/guides/schema-and-provider-hub/): declaring records with Schema, JSON Schema input and output, and providers by key
+- [Local Data Packs](https://frikit.github.io/random-data-generator-core/guides/local-data-packs/): adding or replacing locale data with a pack on the classpath
+- [Writing extension modules](https://frikit.github.io/random-data-generator-core/guides/writing-modules/): registering generators and providers in an extension module
+- [Testing Integrations](https://frikit.github.io/random-data-generator-core/guides/testing-integrations/): how the test integrations seed, report and replay
+- [JUnit Extension](https://frikit.github.io/random-data-generator-core/guides/junit-extension/): RdgExtension, @RdgSeed, failure reports and replay
+- [Jackson Integration](https://frikit.github.io/random-data-generator-core/guides/jackson-integration/): RdgJackson and RdgJacksonModule for Jackson 3
+- [Spring Boot Starter](https://frikit.github.io/random-data-generator-core/guides/spring-boot-starter/): auto-configuration, the rdg.* properties and @RdgTest
+- [Kotlin DSL](https://frikit.github.io/random-data-generator-core/guides/kotlin-dsl/): rdg<T>(), rules, lists and reusable generators, and what lies beyond the DSL
+- [Property Testing Integrations](https://frikit.github.io/random-data-generator-core/guides/property-testing-integrations/): Kotest arbitraries and replayable property tests
+- [Android Unit Tests](https://frikit.github.io/random-data-generator-core/guides/android-unit-tests/): the Kotlin DSL in the local unit tests of an Android module
+- [Performance and Observability](https://frikit.github.io/random-data-generator-core/guides/performance-and-observability/): what generation costs, reports and listeners
+- [GraalVM Native Image](https://frikit.github.io/random-data-generator-core/guides/native-image/): running generators in a native image
+- [Runnable Snippets](https://frikit.github.io/random-data-generator-core/guides/runnable-snippets/): short programs to copy and run
+
+## Migration
+
+- [Migration from k-random](https://frikit.github.io/random-data-generator-core/guides/k-random-migration/): moving from k-random
+- [Migration from easy-random](https://frikit.github.io/random-data-generator-core/guides/migration-from-easy-random/): moving from easy-random
+- [Migration from Instancio](https://frikit.github.io/random-data-generator-core/guides/migration-from-instancio/): moving from Instancio
+- [Migration from DataFaker](https://frikit.github.io/random-data-generator-core/guides/migration-from-datafaker/): moving from DataFaker
+- [Migration from Faker and Chance](https://frikit.github.io/random-data-generator-core/guides/migration-from-faker-chance/): moving from JavaFaker and the Faker and Chance libraries
