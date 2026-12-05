@@ -67,6 +67,7 @@ property type of a `PropertySelector` or `PropertyPath`.
 | Sealed interface or abstract sealed class | One of its concrete subclasses: see [Sealed types](#sealed-types) | Register a type factory or `objectSubtype` mapping |
 | Other interface or abstract root | Its `objectSubtype` mapping, otherwise no reflective allocation | Register a type factory |
 | Local, anonymous, non-static inner, enum, annotation, array, or primitive root | Unsupported | Use a supported wrapper/factory design |
+| JDK class as the root, such as `String`, `LocalDate` or `Thread` | Unsupported | Take the value from `Generators`, or register a type factory |
 
 Constructor parameters behave like the fields they initialize when the class is compiled with
 `-parameters`: by-name overrides, `objectExcludeField` on the parameter name (or `@Exclude` on the
@@ -155,6 +156,15 @@ module com.example.fixtures {
 An exported package is not automatically open for reflection. If the clause is missing, object
 generation fails with `REFLECTION` context and an error containing the exact directive to add. A
 root factory avoids reflective construction and therefore does not require `opens` for that value.
+
+No clause can open a JDK package, so the engine never asks for one. A class that extends a JDK class,
+such as an exception, a `Thread` or an `EventObject`, is generated and populated like any other: its
+own fields and those of its other superclasses are filled, and the fields that the JDK class declares
+stay as the constructor set them. A root that is itself a JDK class is no object to fill: generation
+fails with `UNSUPPORTED_TYPE` context and a message that says to take the value from `Generators` or to
+register a type override with `objectOverride`. A JDK class here is one that the bootstrap class loader
+defines, as the classes of `java.base` are; a class of another JDK module, such as `java.sql.Timestamp`,
+still fails with the `opens` message.
 
 Semantic modes:
 

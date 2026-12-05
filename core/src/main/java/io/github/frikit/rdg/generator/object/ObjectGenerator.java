@@ -525,6 +525,33 @@ public final class ObjectGenerator<T> implements Generator<T> {
         return GenerationReporter.of(config, ObjectFieldStreamPlanner.usesNamedChildStreams(generationSeed));
     }
 
+    /**
+     * A JDK class, one that the bootstrap class loader defines, is no object to construct and fill: its
+     * packages are open to no library, and a value of it comes from a generator. The failure says so, where
+     * opening its fields would ask for an {@code opens} clause that no module descriptor of the caller can give.
+     */
+    private void requireFillableType() {
+        if (type.getClassLoader() != null) {
+            return;
+        }
+        String path = typePath();
+        GenerationFailureContext context = new GenerationFailureContext(
+                GenerationFailureCategory.UNSUPPORTED_TYPE,
+                GenerationOperation.GENERATE,
+                path,
+                type,
+                type.getTypeName(),
+                depth,
+                -1);
+        throw new ObjectGenerationException(
+                "Unsupported type at '" + path + "' (declared type " + type.getTypeName() + ", depth " + depth
+                        + "): " + type.getName() + " is a JDK class, which object generation neither constructs"
+                        + " nor fills. Take its values from a generator of Generators, or register a type override"
+                        + " with objectOverride(" + type.getSimpleName() + ".class, ...)",
+                context,
+                null);
+    }
+
     private ObjectGenerationException constructionFailure(Throwable cause) {
         String path = typePath();
         GenerationFailureContext context = new GenerationFailureContext(
@@ -574,6 +601,7 @@ public final class ObjectGenerator<T> implements Generator<T> {
     }
 
     private T populateWithPool(T instance) {
+        requireFillableType();
         FieldGeneratorResolver resolver = new FieldGeneratorResolver(
                 config,
                 Objects.requireNonNull(pool, "pool must not be null"),
@@ -684,6 +712,7 @@ public final class ObjectGenerator<T> implements Generator<T> {
                     + " requires the random-data-generator-kotlin-dsl construction adapter");
         }
         validateConstructibleType();
+        requireFillableType();
         List<Field> settableFields = collectSettableFields(type);
         Set<String> overriddenConstructorMembers = new HashSet<>();
         Map<String, @Nullable Object> trackedConstructorArguments = new HashMap<>();
@@ -1129,8 +1158,9 @@ public final class ObjectGenerator<T> implements Generator<T> {
 
     /**
      * Collect all instance fields that can be set after construction:
-     * non-static and non-final. Walks the full class hierarchy up to
-     * (but not including) {@link Object}. Results are cached per class.
+     * non-static and non-final. Walks the class hierarchy up to (but not
+     * including) the first JDK class, {@link Object} at the latest.
+     * Results are cached per class.
      */
     private List<Field> collectSettableFields(Class<?> clazz) {
         return SETTABLE_FIELDS.get(clazz);
@@ -1149,11 +1179,15 @@ public final class ObjectGenerator<T> implements Generator<T> {
      * The settable fields of {@code clazz}. One in a package that is not open to the engine fails generation
      * where {@code failOnClosed} is true, and is left out where it is false. An interface, which a construction
      * adapter may build, has no superclass and no field to fill.
+     *
+     * <p>The walk ends at the first class that the bootstrap class loader defines, as every JDK class of
+     * {@code java.base} is: its superclasses are JDK classes too, their packages are open to no library, and
+     * their fields, such as a {@code Throwable}'s, stay as the constructor set them.
      */
     private static List<Field> doCollectSettableFields(Class<?> clazz, boolean failOnClosed) {
         List<Field> fields = new ArrayList<>();
         Class<?> current = clazz;
-        while (current != null && current != Object.class) {
+        while (current != null && current.getClassLoader() != null) {
             // getDeclaredFields() order is JVM-implementation-specific; sort each class's fields by
             // name so per-field seed allocation (and thus seeded output) is reproducible across JDK
             // builds, vendors, and instrumentation agents. Hierarchy order (subclass before
