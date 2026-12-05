@@ -13,7 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.Generators;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +36,93 @@ class HttpFixtureGeneratorTest {
         assertFalse(fixture.contentType().isBlank());
         assertTrue(fixture.contentEncoding().matches("identity|gzip|br|deflate"));
         assertFalse(fixture.userAgent().isBlank());
+        // The first fixture of seed 42 is an OPTIONS request with a 400 response, which carries a body.
         assertTrue(HttpFixtureGenerator.isBodyCompatible(fixture.contentType(), fixture.responseBody()));
+    }
+
+    @Test
+    @DisplayName("a HEAD request and a 1xx, 204 or 304 response have an empty body, every other fixture a shaped one")
+    void bodylessFixturesHaveAnEmptyBody() {
+        HttpFixtureGenerator generator =
+                new HttpFixtureGenerator(GeneratorConfig.builder().seed(42L).build());
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 2_000; i++) {
+            HttpFixture fixture = generator.generate();
+            int code = fixture.status().code();
+            boolean head = fixture.method().equals("HEAD");
+            boolean bodylessStatus = code < 200 || code == 204 || code == 304;
+            if (head || bodylessStatus) {
+                assertEquals("", fixture.responseBody(), fixture.toString());
+            } else {
+                assertTrue(
+                        HttpFixtureGenerator.isBodyCompatible(fixture.contentType(), fixture.responseBody()),
+                        fixture.toString());
+            }
+            if (head && !bodylessStatus) {
+                seen.add("HEAD " + code / 100 + "xx");
+            }
+            if (!head && bodylessStatus) {
+                seen.add(fixture.method().equals("GET") ? "GET " + code : "other " + code);
+            }
+        }
+        assertTrue(seen.containsAll(Set.of("HEAD 2xx", "HEAD 4xx", "GET 100", "GET 204", "GET 304")), seen.toString());
+    }
+
+    @Test
+    @DisplayName("seeded fixtures keep their values, apart from the body of a bodyless one")
+    void seededFixtures() {
+        HttpFixtureGenerator generator =
+                new HttpFixtureGenerator(GeneratorConfig.builder().seed(42L).build());
+        HttpFixture first = generator.generate();
+        assertEquals("OPTIONS", first.method());
+        assertEquals("HTTP/1.0 400 Bad Request", first.statusLine());
+        assertEquals("# Response\n\nstatus: ok\n", first.responseBody());
+        generator.generate();
+        HttpFixture third = generator.generate();
+        assertEquals("HEAD", third.method());
+        assertEquals("HTTP/3 422 Unprocessable Content", third.statusLine());
+        assertEquals("application/xml", third.contentType());
+        assertEquals("", third.responseBody());
+        HttpFixture fourth = generator.generate();
+        assertEquals("HTTP/1.0 204 No Content", fourth.statusLine());
+        assertEquals("text/csv", fourth.contentType());
+        assertEquals("", fourth.responseBody());
+        HttpFixture fifth = generator.generate();
+        assertEquals("HTTP/1.0 409 Conflict", fifth.statusLine());
+        assertEquals("response 8547 is ok", fifth.responseBody());
+    }
+
+    @Test
+    @DisplayName("the record accepts an empty body and still rejects a blank one")
+    void recordAcceptsAnEmptyBody() {
+        HttpFixture empty = new HttpFixture(
+                "HEAD", "HTTP/2", new HttpStatus(200, "OK"), "Accept", "ETag", "text/plain", "identity", "agent", "");
+        assertEquals("", empty.responseBody());
+        IllegalArgumentException blank = assertThrows(
+                IllegalArgumentException.class,
+                () -> new HttpFixture(
+                        "GET",
+                        "HTTP/2",
+                        new HttpStatus(200, "OK"),
+                        "Accept",
+                        "ETag",
+                        "text/plain",
+                        "identity",
+                        "agent",
+                        " \t"));
+        assertEquals("responseBody must be empty or not blank", blank.getMessage());
+        assertThrows(
+                NullPointerException.class,
+                () -> new HttpFixture(
+                        "GET",
+                        "HTTP/2",
+                        new HttpStatus(200, "OK"),
+                        "Accept",
+                        "ETag",
+                        "text/plain",
+                        "identity",
+                        "agent",
+                        null));
     }
 
     @Test

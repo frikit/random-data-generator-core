@@ -18,7 +18,8 @@ import java.util.Objects;
  * @param contentType        response content type
  * @param contentEncoding    response content encoding
  * @param userAgent          request user agent
- * @param responseBody       response body compatible with {@code contentType}
+ * @param responseBody       response body compatible with {@code contentType}, or empty for a response without
+ *                           content, such as the response to a {@code HEAD} request or a 204 response
  */
 public record HttpFixture(
         String method,
@@ -32,7 +33,7 @@ public record HttpFixture(
         String responseBody) {
 
     /**
-     * Validates that every fixture component is usable text.
+     * Validates that every fixture component is usable text, and the body empty or usable text.
      */
     public HttpFixture {
         requireText(method, "method");
@@ -43,7 +44,10 @@ public record HttpFixture(
         requireText(contentType, "contentType");
         requireText(contentEncoding, "contentEncoding");
         requireText(userAgent, "userAgent");
-        requireText(responseBody, "responseBody");
+        Objects.requireNonNull(responseBody, "responseBody must not be null");
+        if (!responseBody.isEmpty() && responseBody.isBlank()) {
+            throw new IllegalArgumentException("responseBody must be empty or not blank");
+        }
     }
 
     /**

@@ -167,6 +167,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the first `generate()` with `ArithmeticException: long overflow`. `new YearGenerator(minYear, maxYear)` rejects a
   year outside `Year.MIN_VALUE` to `Year.MAX_VALUE` in the same way; `(Integer.MIN_VALUE, Integer.MAX_VALUE)` failed
   at the first `generate()` with `bound must be greater than origin`. Ranges that worked keep their seeded values.
+- **Changes seeded values, before 1.0.0:** an `HttpFixture` whose response HTTP sends without content has an empty
+  `responseBody`: the response to a `HEAD` request, and a 1xx, `204 No Content` or `304 Not Modified` response.
+  `HttpFixtureGenerator` gave every fixture a body for its content type, such as `id,status\n6153,ok\n` with
+  `HEAD HTTP/1.0 204 No Content` for the fourth fixture of seed 42, and the `HttpFixture` record rejected an empty
+  body, so no fixture of these cases could be written by hand either. The record now accepts an empty body and
+  still rejects a blank one. Only the bodies of such fixtures change: their other values, and every value of the
+  other fixtures, are the ones the seed gave. `HttpFixtureGenerator.isBodyCompatible` is unchanged, and so is false
+  for an empty body.
 
 ### Removed
 
