@@ -1,5 +1,7 @@
 #!/bin/bash
-# Verify that a proposed release version matches the checked-in release facts.
+# Verify that a proposed release version matches the checked-in release facts: the development line that releases
+# it and its dated changelog section. latestGaVersion is not one of them: it names the latest version on Maven
+# Central, so it still names the previous release, or nothing, until the post-release commit moves it.
 
 set -euo pipefail
 
@@ -30,8 +32,10 @@ fi
 LATEST_GA_VERSION="$(fact latestGaVersion)"
 DEVELOPMENT_VERSION="$(fact developmentVersion)"
 
-[[ "${LATEST_GA_VERSION}" == "${VERSION}" ]] ||
-    fail "latestGaVersion is ${LATEST_GA_VERSION}, expected ${VERSION}"
+# The documentation says that latestGaVersion is released, and GitHub and the site show main at once. So the release
+# commit keeps the previous value, and a resumed run, which checks the same commit, expects the same.
+[[ "${LATEST_GA_VERSION}" != "${VERSION}" ]] ||
+    fail "latestGaVersion is already ${VERSION}: the release commit keeps it at the previous release (empty before the first), and the post-release commit moves it once Maven Central serves ${VERSION} (docs/release-runbook.md)"
 
 if [[ "${MODE}" == "prepare" ]]; then
     [[ "${DEVELOPMENT_VERSION}" == "${VERSION}-SNAPSHOT" ]] ||
