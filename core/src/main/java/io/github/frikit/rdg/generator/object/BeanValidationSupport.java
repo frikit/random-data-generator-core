@@ -621,7 +621,7 @@ final class BeanValidationSupport {
             return () ->
                     randomBigInteger(random, integral.min(), integral.max()).intValueExact();
         }
-        if (rawType == long.class || rawType == Long.class || rawType == Number.class) {
+        if (rawType == long.class || rawType == Long.class || (rawType == Number.class && holdsLong(range))) {
             IntegralRange integral = integralRangeFor(range, rawType);
             return () -> randomLongInclusive(
                     random, integral.min().longValueExact(), integral.max().longValueExact());
@@ -1033,7 +1033,8 @@ final class BeanValidationSupport {
             floatingRangeFor(range, false);
             return;
         }
-        if (rawType != BigDecimal.class && rawType != String.class) {
+        // A Number is a long where its bounds hold one, and otherwise a decimal, as a BigDecimal is.
+        if (rawType != BigDecimal.class && rawType != String.class && rawType != Number.class) {
             throw conflict("numeric constraints require a supported numeric or numeric-string target");
         }
     }
@@ -1047,7 +1048,6 @@ final class BeanValidationSupport {
                 || rawType == Integer.class
                 || rawType == long.class
                 || rawType == Long.class
-                || rawType == Number.class
                 || rawType == BigInteger.class;
     }
 
@@ -1070,7 +1070,25 @@ final class BeanValidationSupport {
         return null;
     }
 
+    /**
+     * Whether a {@code long} lies within the bounds. A member declared as {@code Number} is then a {@code Long};
+     * between bounds that hold no whole number, such as 0.1 and 0.2, or none in the {@code long} range, it is a
+     * {@code BigDecimal}.
+     */
+    private static boolean holdsLong(NumericRange range) {
+        return integralRangeOrNull(range, Long.class) != null;
+    }
+
     private static IntegralRange integralRangeFor(NumericRange range, Class<?> rawType) {
+        IntegralRange integral = integralRangeOrNull(range, rawType);
+        if (integral == null) {
+            throw conflict("numeric constraints have no value in the target integral domain");
+        }
+        return integral;
+    }
+
+    /** The whole numbers of the target type within the bounds, or {@code null} where there is none. */
+    private static @Nullable IntegralRange integralRangeOrNull(NumericRange range, Class<?> rawType) {
         IntegralDomain domain = integralDomainFor(rawType);
         BigInteger min = smallestInteger(range.lower());
         BigInteger max = largestInteger(range.upper());
@@ -1082,10 +1100,7 @@ final class BeanValidationSupport {
         } else if (max == null) {
             max = min.add(DECIMAL_DEFAULT_SPAN.toBigIntegerExact());
         }
-        if (min.compareTo(max) > 0) {
-            throw conflict("numeric constraints have no value in the target integral domain");
-        }
-        return new IntegralRange(min, max);
+        return min.compareTo(max) > 0 ? null : new IntegralRange(min, max);
     }
 
     private static @Nullable BigInteger smallestInteger(@Nullable NumericBound lower) {
@@ -1141,7 +1156,7 @@ final class BeanValidationSupport {
         }
         double candidate =
                 singlePrecision ? lower.value().floatValue() : lower.value().doubleValue();
-        BigDecimal represented = representedFloating(candidate, singlePrecision);
+        BigDecimal represented = representedFloating(candidate);
         if (represented.compareTo(lower.value()) < 0
                 || (!lower.inclusive() && represented.compareTo(lower.value()) == 0)) {
             candidate = singlePrecision ? Math.nextUp((float) candidate) : Math.nextUp(candidate);
@@ -1164,7 +1179,7 @@ final class BeanValidationSupport {
         }
         double candidate =
                 singlePrecision ? upper.value().floatValue() : upper.value().doubleValue();
-        BigDecimal represented = representedFloating(candidate, singlePrecision);
+        BigDecimal represented = representedFloating(candidate);
         if (represented.compareTo(upper.value()) > 0
                 || (!upper.inclusive() && represented.compareTo(upper.value()) == 0)) {
             candidate = singlePrecision ? Math.nextDown((float) candidate) : Math.nextDown(candidate);
@@ -1172,8 +1187,13 @@ final class BeanValidationSupport {
         return candidate;
     }
 
-    private static BigDecimal representedFloating(double value, boolean singlePrecision) {
-        return new BigDecimal(singlePrecision ? Float.toString((float) value) : Double.toString(value));
+    /**
+     * The decimal that a float or a double is compared with a bound as: the double it is, as Hibernate Validator
+     * reads it. For a float that is not its shortest decimal form: {@code 0.1f} is {@code 0.10000000149011612},
+     * which lies above a bound of {@code 0.1}.
+     */
+    private static BigDecimal representedFloating(double value) {
+        return BigDecimal.valueOf(value);
     }
 
     record NumericBound(BigDecimal value, boolean inclusive) {}
@@ -1235,12 +1255,30 @@ final class BeanValidationSupport {
         return min.add(new BigInteger(range.add(BigInteger.ONE).bitLength(), random).mod(range.add(BigInteger.ONE)));
     }
 
+    /**
+     * A long from {@code min} to {@code max}, both included. Up to {@link Long#MAX_VALUE} the exclusive bound of
+     * {@link Random#nextLong(long, long)} cannot be written, so the draw is made another way, chosen so that it
+     * gives the value that a draw below {@code Long.MAX_VALUE} gives, for every draw but the few that reach the
+     * top of the range.
+     */
     private static long randomLongInclusive(Random random, long min, long max) {
         if (min >= max) {
             return min;
         }
-        long bound = max == Long.MAX_VALUE ? Long.MAX_VALUE : max + 1;
-        return random.nextLong(min, bound);
+        if (max < Long.MAX_VALUE) {
+            return random.nextLong(min, max + 1);
+        }
+        if (min > 0) {
+            return random.nextLong(min - 1, max) + 1;
+        }
+        if (min == 0) {
+            return random.nextLong() >>> 1;
+        }
+        long value = random.nextLong();
+        while (value < min) {
+            value = random.nextLong();
+        }
+        return value;
     }
 
     private static double randomDouble(Random random, double min, double max) {

@@ -70,6 +70,13 @@ places: `@DecimalMin("0.01") @DecimalMax("99999.99")` gives values such as `4189
 round onto an exclusive bound, as between `0` and `0.01`, it keeps a third. A numeric `String` drops trailing
 zeros, so a `@Size` on it must fit its bounds written to their scale. `@Digits` is not read.
 
+A `float` or `double` meets `@DecimalMin` and `@DecimalMax` as Hibernate Validator compares them, as the `double`
+that the number is: `0.1f` is `0.10000000149011612`, so under `@DecimalMax("0.1")` the largest `float` is the one
+below it. Bounds that hold no value of the type, such as `@DecimalMin("0.1") @DecimalMax("0.1")` on a `float`,
+fail as a constraint conflict. A `long` that is bounded only from below can be `Long.MAX_VALUE`. A member
+declared as `Number` is a `Long` where its bounds hold a whole number in the `long` range, and otherwise a
+`BigDecimal` within them: `@DecimalMin("0.1") @DecimalMax("0.2") Number` gives values such as `0.14`.
+
 ## Arrays and collection sizes
 
 `@Size` and `@NotEmpty` bound the size of a collection, array, or map, and `collectionSize` chooses

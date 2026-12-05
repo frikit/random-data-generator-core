@@ -120,6 +120,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a value is now free again. A failed `generate()` gives back everything it took; `populate` of an existing
   instance, which holds what it was given, gives back only the values of the nested objects that failed. Objects
   that are generated without a failure keep their seeded values.
+- **Changes generated objects, before 1.0.0:** numbers at the edge of their Bean Validation bounds.
+  - A `float` or `Float` under `@DecimalMin` or `@DecimalMax` is compared with the bound as the `double` it is,
+    as Hibernate Validator compares it, where the bound was compared with the float's shortest decimal form. Under
+    `@DecimalMax("0.1")` a generated `0.1f`, which is `0.10000000149011612`, broke the constraint; the range now
+    ends at the float below. Bounds that hold no `float`, such as `@DecimalMin("0.1") @DecimalMax("0.1")`, fail as
+    a constraint conflict. Seeded values change for a `float` whose decimal bound is not exactly a `float`: the
+    end of its range moves by one float, and the values drawn across the range with it. A bound that is a float,
+    such as `0.5` or a whole number, and every `double`, give the values they gave.
+  - A member declared as `Number` whose bounds hold no whole number, such as `@DecimalMin("0.1")
+    @DecimalMax("0.2")`, or none in the `long` range, is a `BigDecimal` within them; generation failed with a
+    constraint conflict. Where the bounds hold a `long` it is still that `Long`, with the value it had.
+  - A `long`, `Long` or `Number` with a lower bound and no upper one, as under `@Positive`, `@PositiveOrZero` or
+    `@Min`, can be `Long.MAX_VALUE`, which was never drawn, so `@Min(Long.MAX_VALUE - 1)` has its two values.
+    Seeded values stay as they were for a minimum from `Long.MIN_VALUE` up to `-2` and from `0` up, except the
+    draws at the very top of the range, about `min + 1` in 2^63 for a positive minimum; they change for a minimum
+    of exactly `-1` and for the few values of a minimum near `Long.MAX_VALUE`.
 
 ### Removed
 
