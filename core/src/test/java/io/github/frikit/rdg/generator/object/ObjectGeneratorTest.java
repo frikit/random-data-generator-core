@@ -1691,7 +1691,7 @@ class ObjectGeneratorTest {
             GenerationFailureContext context =
                     assertDepthFailure(Top.class, limitedTo(1), "Top.mid.leaf", Mid.class, 1);
 
-            assertEquals(GenerationFailureCategory.UNSUPPORTED_TYPE, context.category());
+            assertEquals(GenerationFailureCategory.CONSTRAINT_CONFLICT, context.category());
             assertEquals(GenerationOperation.GENERATE, context.operation());
             assertEquals(Leaf.class.getTypeName(), context.declaredType());
             assertEquals(-1, context.recordIndex());
@@ -1882,7 +1882,7 @@ class ObjectGeneratorTest {
             GenerationFailureDiagnostic diagnostic = diagnostics.get(0);
             assertEquals("Top.mid.leaf", diagnostic.context().path());
             assertEquals(
-                    GenerationFailureCategory.UNSUPPORTED_TYPE,
+                    GenerationFailureCategory.CONSTRAINT_CONFLICT,
                     diagnostic.context().category());
             assertEquals(Mid.class, diagnostic.context().ownerType());
             assertEquals(1, diagnostic.context().depth());
@@ -3104,7 +3104,7 @@ class ObjectGeneratorTest {
 
             GenerationFailureContext context = error.getContext().orElseThrow();
             assertEquals("OneId.id", context.path());
-            assertEquals(GenerationFailureCategory.UNSUPPORTED_TYPE, context.category());
+            assertEquals(GenerationFailureCategory.UNIQUENESS_EXHAUSTED, context.category());
             assertEquals(GenerationOperation.GENERATE, context.operation());
             assertEquals(OneId.class, context.ownerType());
             assertEquals("int", context.declaredType());

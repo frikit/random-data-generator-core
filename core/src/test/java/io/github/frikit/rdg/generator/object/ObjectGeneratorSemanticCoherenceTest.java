@@ -1169,7 +1169,7 @@ class ObjectGeneratorSemanticCoherenceTest {
 
         GenerationFailureContext context = error.getContext().orElseThrow();
         assertEquals("FixedNamePerson.email", context.path());
-        assertEquals(GenerationFailureCategory.UNSUPPORTED_TYPE, context.category());
+        assertEquals(GenerationFailureCategory.UNIQUENESS_EXHAUSTED, context.category());
         assertEquals(GenerationOperation.ALIGN_SEMANTICS, context.operation());
         assertEquals(FixedNamePerson.class, context.ownerType());
         assertEquals(String.class.getTypeName(), context.declaredType());

@@ -70,7 +70,7 @@ class ObjectGeneratorNestedTypeUseConstraintTest {
                 () -> new ObjectGenerator<>(IncompatibleTypeUseFixture.class, CONFIG).generate());
 
         var context = ex.getContext().orElseThrow();
-        assertEquals(GenerationFailureCategory.UNSUPPORTED_TYPE, context.category());
+        assertEquals(GenerationFailureCategory.CONSTRAINT_CONFLICT, context.category());
         assertEquals("IncompatibleTypeUseFixture.values[]", context.path());
         assertEquals(Integer.class.getTypeName(), context.declaredType());
     }

@@ -945,7 +945,7 @@ final class SemanticCoherenceAdjuster {
         String path = objectPath + "." + slot.fieldName();
         String declaredType = slot.annotatedElement().getGenericType().getTypeName();
         GenerationFailureContext context = new GenerationFailureContext(
-                GenerationFailureCategory.UNSUPPORTED_TYPE,
+                GenerationFailureCategory.UNIQUENESS_EXHAUSTED,
                 GenerationOperation.ALIGN_SEMANTICS,
                 path,
                 slot.ownerType(),

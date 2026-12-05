@@ -82,6 +82,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   names, of which every letter was dropped, now derive an email and a company domain at all
   (`lyubomir.vlasov@…`). A name in a script that is not transliterated, such as Japanese, leaves the generated
   email as it is.
+- **Breaking, before 1.0.0:** `GenerationFailureCategory` has two new reasons, `CONSTRAINT_CONFLICT` and
+  `UNIQUENESS_EXHAUSTED`, and three failures of object generation that reported `UNSUPPORTED_TYPE` report them
+  instead. `CONSTRAINT_CONFLICT` is for constraints that leave no value to generate (`Unsatisfiable constraints
+  at …`) and for a required member that `objectMaxDepth` would leave `null`. `UNIQUENESS_EXHAUSTED` is for a
+  unique field whose values ran out, whether generation, the coherence pass or an `ObjectFaker` rule gave the
+  value. `UNSUPPORTED_TYPE` is left for a declared type that nothing generates. A `generationFailureListener` can
+  now tell the three apart without reading the message; an exhaustive `switch` over the enum needs the two new
+  cases.
 
 ### Removed
 

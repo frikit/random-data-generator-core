@@ -934,7 +934,7 @@ public final class ObjectFaker<T> implements Generator<T> {
                             baseConfig.isIgnoreErrors(),
                             baseConfig.getGeneratorConfig().getGenerationFailureListener())
                     .handle(
-                            fakerFailure(GenerationFailureCategory.UNSUPPORTED_TYPE, path, exhausted),
+                            fakerFailure(GenerationFailureCategory.UNIQUENESS_EXHAUSTED, path, exhausted),
                             defaultValue(leaf.valueType()));
         }
     }

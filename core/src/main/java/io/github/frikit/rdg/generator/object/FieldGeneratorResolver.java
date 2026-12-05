@@ -2676,7 +2676,7 @@ final class FieldGeneratorResolver {
         String path = memberPath(fieldName);
         String declaredTypeName = declaredType.getTypeName();
         GenerationFailureContext context = new GenerationFailureContext(
-                GenerationFailureCategory.UNSUPPORTED_TYPE,
+                GenerationFailureCategory.CONSTRAINT_CONFLICT,
                 GenerationOperation.GENERATE,
                 path,
                 ownerType,
@@ -2708,7 +2708,7 @@ final class FieldGeneratorResolver {
         String path = memberPath(fieldName);
         String declaredTypeName = declaredType.getTypeName();
         GenerationFailureContext context = new GenerationFailureContext(
-                GenerationFailureCategory.UNSUPPORTED_TYPE,
+                GenerationFailureCategory.CONSTRAINT_CONFLICT,
                 GenerationOperation.GENERATE,
                 path,
                 ownerType,
@@ -2741,7 +2741,7 @@ final class FieldGeneratorResolver {
         String path = memberPath(fieldName);
         String declaredTypeName = declaredType.getTypeName();
         GenerationFailureContext context = new GenerationFailureContext(
-                GenerationFailureCategory.UNSUPPORTED_TYPE,
+                GenerationFailureCategory.UNIQUENESS_EXHAUSTED,
                 GenerationOperation.GENERATE,
                 path,
                 ownerType,
