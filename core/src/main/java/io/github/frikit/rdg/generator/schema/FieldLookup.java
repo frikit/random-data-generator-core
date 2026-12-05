@@ -16,12 +16,14 @@ import io.github.frikit.rdg.generator.provider.ProviderSchemaProjection;
 import io.github.frikit.rdg.internal.ConfigAccess;
 import io.github.frikit.rdg.internal.Reseeding;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
@@ -33,12 +35,23 @@ import java.util.function.Function;
  * values do not depend on other columns.
  * Elsewhere, and for a lookup whose configuration uses a caller-owned, factory-made, or secure random
  * source, each reference draws from one generator, in sequence.
+ *
+ * <p>A lookup knows every built-in reference and every reference of an installed module, but builds the
+ * provider behind one only when {@link #resolve(String)} first gives a reference of it, so a lookup needs
+ * the locale data of the references it gives and of no other. A provider that cannot be built, such as one
+ * whose locale has no data in the configuration's registry context, fails that call.
  */
 public final class FieldLookup {
 
     private final GeneratorConfig config;
     private final Map<String, SchemaValueProvider> providers = new LinkedHashMap<>();
     private final Map<String, String> aliases = new LinkedHashMap<>();
+
+    /** The descriptor behind each canonical reference that one backs, and whether it is a built-in. */
+    private final Map<String, Backing<?>> backings = new HashMap<>();
+
+    /** The providers of the descriptors whose references have been resolved, each built on the first. */
+    private final Map<ProviderDescriptor<?>, Shared<?>> shared = new ConcurrentHashMap<>();
 
     /** Whether a value may take a seed of its own, which a caller-owned, factory-made, or secure source may not. */
     private final boolean seedsValues;
@@ -120,6 +133,7 @@ public final class FieldLookup {
             throw new IllegalArgumentException("Field reference already registered: " + key);
         }
         aliases.remove(key);
+        backings.remove(key);
         providers.put(key, value);
     }
 
@@ -273,6 +287,10 @@ public final class FieldLookup {
     /**
      * Resolves a string reference to a provider.
      *
+     * <p>The provider behind a built-in reference, or behind a module's, is built when a reference of it is
+     * first resolved, so this call fails where that provider cannot be built, such as for a locale without
+     * data in the configuration's registry context.
+     *
      * @param reference field reference
      * @return resolved value provider
      */
@@ -282,6 +300,10 @@ public final class FieldLookup {
         if (provider == null) {
             throw new IllegalArgumentException(
                     "Unknown field reference '" + reference + "'. Supported references: " + supportedReferences());
+        }
+        Backing<?> backing = backings.get(canonical);
+        if (backing != null) {
+            shared(backing);
         }
         return provider;
     }
@@ -340,27 +362,52 @@ public final class FieldLookup {
     }
 
     private <T> void registerDescriptorTyped(ProviderDescriptor<T> descriptor, ConflictPolicy policy, boolean builtIn) {
-        T provider = descriptor.create(config);
-        ReseededProviders<T> reseeded = reseededProviders(descriptor, provider, builtIn);
+        Backing<T> backing = new Backing<>(descriptor, builtIn);
         for (ProviderSchemaProjection<T> projection : descriptor.getSchemaProjections()) {
             register(
                     projection.getReference(),
-                    reseeded == null
-                            ? context -> {
-                                GeneratorConfig valueConfig = valueConfig(context);
-                                return valueConfig == null
-                                        ? projection.extract(provider, config)
-                                        : projection.extract(descriptor.create(valueConfig), valueConfig);
-                            }
-                            : context -> context.random() instanceof Schema.FieldStream stream
-                                    ? projection.extract(reseeded.reseededTo(stream.nextLong()), config)
-                                    : projection.extract(provider, config),
+                    context -> {
+                        Shared<T> built = shared(backing);
+                        ReseededProviders<T> reseeded = built.reseeded();
+                        if (reseeded == null) {
+                            GeneratorConfig valueConfig = valueConfig(context);
+                            return valueConfig == null
+                                    ? projection.extract(built.provider(), config)
+                                    : projection.extract(descriptor.create(valueConfig), valueConfig);
+                        }
+                        return context.random() instanceof Schema.FieldStream stream
+                                ? projection.extract(reseeded.reseededTo(stream.nextLong()), config)
+                                : projection.extract(built.provider(), config);
+                    },
                     jsonSchemaFor(projection),
                     policy);
+            backings.put(normalize(projection.getReference()), backing);
             for (String alias : projection.getAliases()) {
                 registerAlias(alias, projection.getReference(), policy);
             }
         }
+    }
+
+    /** A descriptor whose projections back references of this lookup, and whether it is a built-in. */
+    private record Backing<T>(ProviderDescriptor<T> descriptor, boolean builtIn) {}
+
+    /**
+     * A descriptor's provider for the values that take no seed of their own, and its reseeded generators
+     * where it has them: see {@link #reseededProviders}.
+     */
+    private record Shared<T>(
+            T provider, @org.jspecify.annotations.Nullable ReseededProviders<T> reseeded) {}
+
+    /**
+     * The provider that the references of one descriptor share, built when the first of them is resolved and
+     * kept from then on. Building one resolves no reference, so this never reenters the map.
+     */
+    @SuppressWarnings("unchecked")
+    private <T> Shared<T> shared(Backing<T> backing) {
+        return (Shared<T>) shared.computeIfAbsent(backing.descriptor(), descriptor -> {
+            T provider = backing.descriptor().create(config);
+            return new Shared<>(provider, reseededProviders(backing.descriptor(), provider, backing.builtIn()));
+        });
     }
 
     /**

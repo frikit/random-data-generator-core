@@ -136,6 +136,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   document after parsing changed the records. The copies are a `LinkedHashMap`, an `ArrayList`, a `LinkedHashSet`
   or an array of the same type, so a record no longer holds the `TreeMap` or the unmodifiable `List.of` that the
   document held. Other values are given as they are, and an `enum` draws the members it drew.
+- **Breaking, before 1.0.0:** `Field` and `FieldLookup` build the provider behind a built-in reference, or behind
+  a module's, when that reference is first bound or resolved, where the constructor built every one of them. A
+  configuration with an isolated `DataRegistryContext`, or one that holds only some vocabularies, could build no
+  `Field` and so parse no schema, not even one of constants: `new Field(config)` and `SchemaParser.fromJsonSchema`
+  failed with `Locale en_US is not supported`. Now `bind(...)` or `resolve(...)` of a reference whose provider
+  cannot be built fails, with the provider's exception, and the other references work. A module's provider
+  factory is called when its reference is first bound, not for every `Field`. Seeded and unseeded values are
+  unchanged. With a `randomFactory`, the factory is called only for the providers a schema binds, in the order
+  they are first bound, where every `Field` called it for all of them in catalog order; a factory whose sources
+  depend on the order of its calls gives a schema other values.
 
 ### Removed
 

@@ -319,6 +319,13 @@ schemas. `Schema` is still the right API when values must be generated from `Fie
 use `SchemaProjection` when the values already exist. `projection.projectRow(order)` returns one object's
 row as a `Map<String, @Nullable Object>`, whose value is `null` where its extractor returns `null`.
 
+A `Field` or `FieldLookup` knows every built-in reference and every reference of an installed module, but
+builds the provider behind one only when that reference is first bound or resolved. So a configuration
+whose `DataRegistryContext` holds only some vocabularies, or none, serves the references that read them,
+and constants, lists, nested objects and templates without tokens; binding a reference whose data is
+missing fails with the provider's own exception, such as `UnsupportedOperationException: Locale en_US is
+not supported`.
+
 `FieldLookup` is an extensible token registry rather than a fixed table, and `Field` exposes the same registration flow:
 
 ```java
