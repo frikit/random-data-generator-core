@@ -307,7 +307,12 @@ public final class ObjectGenerator<T> implements Generator<T> {
                     uniqueFieldTracker,
                     typeBindings,
                     objectPath);
-            return GenerationReporter.inSession(config, scoped::generateWithPool);
+            int mark = uniqueFieldTracker.takenMark();
+            try {
+                return GenerationReporter.inSession(config, scoped::generateWithPool);
+            } finally {
+                uniqueFieldTracker.keepTakenSince(mark);
+            }
         }
         return generateWithPool();
     }
@@ -336,14 +341,34 @@ public final class ObjectGenerator<T> implements Generator<T> {
                     uniqueFieldTracker,
                     typeBindings,
                     objectPath);
-            return GenerationReporter.inSession(config, () -> scoped.populateWithPool(instance));
+            int mark = uniqueFieldTracker.takenMark();
+            try {
+                return GenerationReporter.inSession(config, () -> scoped.populateWithPool(instance));
+            } finally {
+                uniqueFieldTracker.keepTakenSince(mark);
+            }
         }
         return populateWithPool(instance);
     }
 
     // ── Class population ──────────────────────────────────────────────────────
 
+    /**
+     * Generates the object, and gives back the unique values that it and its members took where it cannot be
+     * built: no object holds them, so they are free for the next one. That covers a root whose generation fails
+     * and a nested object that lenient generation leaves {@code null}.
+     */
     private T generateWithPool() {
+        int mark = uniqueFieldTracker.takenMark();
+        try {
+            return generateObject();
+        } catch (RuntimeException failure) {
+            uniqueFieldTracker.releaseTakenSince(mark);
+            throw failure;
+        }
+    }
+
+    private T generateObject() {
         var contextualFactory = config.getContextualTypeOverride(type);
         if (contextualFactory.isPresent()) {
             return generateFromRootFactory(

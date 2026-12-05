@@ -420,6 +420,11 @@ Each field has its own values, so `orderId` and `customerId` can be equal, and s
 nested `Customer.id`. A field inherited from a superclass is one field, whichever subclass reaches it, and
 a constructor argument shares the values of the field with its name, on its class or nearest superclass.
 
+A value belongs to the object that holds it. Where an object cannot be built, because its constructor
+throws or a later member fails, the values that it and its members took are given back, and a later
+object can take them: after a failed `generate()`, and for a nested object that `objectIgnoreErrors(true)`
+leaves `null`. An existing instance that `populate` fills keeps the values it was given before a failure.
+
 Some values of a requested field are not checked:
 
 - The elements of a list, set or array are checked under the field's name, but the values inside an

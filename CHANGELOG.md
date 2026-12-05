@@ -112,6 +112,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   here is one that the bootstrap class loader defines, as the classes of `java.base` are: a class of another JDK
   module, such as `java.sql.Timestamp`, still gets the `opens` message. Classes that were generated before keep
   their seeded values.
+- **Changes generated objects, before 1.0.0:** a unique value (`objectUniqueField`, or a default name such as
+  `id`) that was taken for an object that could not be built is given back. When a constructor threw, or a later
+  member failed, the values that the object and its members had taken stayed taken although no object held them,
+  so a small domain ran out early: the next `generate()` of the same generator, or the next nested object after
+  one that `objectIgnoreErrors(true)` left `null`, failed with no unique value left or took another value. Such
+  a value is now free again. A failed `generate()` gives back everything it took; `populate` of an existing
+  instance, which holds what it was given, gives back only the values of the nested objects that failed. Objects
+  that are generated without a failure keep their seeded values.
 
 ### Removed
 

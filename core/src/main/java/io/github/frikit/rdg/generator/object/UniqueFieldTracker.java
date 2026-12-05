@@ -9,9 +9,11 @@ import io.github.frikit.rdg.generator.Generator;
 import io.github.frikit.rdg.generator.object.exception.ObjectGenerationException;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -47,6 +49,12 @@ final class UniqueFieldTracker {
     private @org.jspecify.annotations.Nullable String builtRoot;
 
     private String builtPath = "";
+
+    /**
+     * The values taken since the outermost generation in progress began, in the order they were taken, so that
+     * those of an object that could not be built, which no object holds, can be given back.
+     */
+    private final List<Map.Entry<String, Object>> taken = new ArrayList<>();
 
     private @org.jspecify.annotations.Nullable Object lastAdded;
 
@@ -150,6 +158,7 @@ final class UniqueFieldTracker {
                 return candidate;
             }
             if (seen.add(candidate)) {
+                taken.add(Map.entry(fieldKey, candidate));
                 if (takenByObject != null && memberPath != null) {
                     takenByObject
                             .computeIfAbsent(fieldKey, ignored -> new HashMap<>())
@@ -172,6 +181,24 @@ final class UniqueFieldTracker {
         if (seen != null) {
             seen.remove(value);
         }
+    }
+
+    /** How many values have been taken so far: a mark for {@link #releaseTakenSince} and {@link #keepTakenSince}. */
+    int takenMark() {
+        return taken.size();
+    }
+
+    /** Gives back every value taken since the mark: the object that took them could not be built. */
+    void releaseTakenSince(int mark) {
+        while (taken.size() > mark) {
+            Map.Entry<String, Object> last = taken.remove(taken.size() - 1);
+            release(last.getKey(), last.getValue());
+        }
+    }
+
+    /** Stops following the values taken since the mark, which the object that was built keeps. */
+    void keepTakenSince(int mark) {
+        taken.subList(mark, taken.size()).clear();
     }
 
     /** Starts a root object whose rules run after generation: the values it takes from now on are remembered. */
