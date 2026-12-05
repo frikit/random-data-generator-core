@@ -317,17 +317,22 @@ class GenerationReportTest {
     }
 
     @Test
-    @DisplayName("a repeated @Pattern is named, and a root factory's passed-over failure is reported")
+    @DisplayName("a repeated @Pattern is named, and the passed-over failure of a member's class override is reported")
     void repeatedPatternsAndFailedFactoriesAreReported() {
         List<GenerationReportEntry> patterned = generate(Patterned.class, listening(61L));
-        List<GenerationReportEntry> failed =
-                generate(Line.class, listening(61L).objectIgnoreErrors(true).objectOverride(Line.class, () -> null));
+        // The member's class is generated with its own override, which fails; a root that fails so is not passed over.
+        List<GenerationReportEntry> failed = generate(
+                Parcel.class,
+                listening(61L)
+                        .objectIgnoreErrors(true)
+                        .objectSubtype(Content.class, Line.class)
+                        .objectOverride(Line.class, () -> null));
 
         assertEquals(List.of("Pattern"), entry(patterned, "Patterned.code").constraints());
-        GenerationReportEntry root = entry(failed, "Line");
-        assertEquals(GenerationStep.DEFAULT, root.step());
-        assertEquals(List.of(GenerationDecision.FAILURE_FALLBACK), root.decisions());
-        assertRule(root, FixtureRuleKind.TYPE_OVERRIDE, "Line", -1);
+        GenerationReportEntry member = entry(failed, "Parcel.content");
+        assertEquals(GenerationStep.DEFAULT, member.step());
+        assertEquals(List.of(GenerationDecision.FAILURE_FALLBACK), member.decisions());
+        assertRule(member, FixtureRuleKind.TYPE_OVERRIDE, "content", -1);
     }
 
     @Test
@@ -826,7 +831,11 @@ class GenerationReportTest {
 
     record Customer(String name, String email) {}
 
-    record Line(String sku, int quantity) {}
+    interface Content {}
+
+    record Line(String sku, int quantity) implements Content {}
+
+    record Parcel(Content content) {}
 
     record Order(
             Customer customer,

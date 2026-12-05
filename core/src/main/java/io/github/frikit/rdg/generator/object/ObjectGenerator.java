@@ -393,8 +393,13 @@ public final class ObjectGenerator<T> implements Generator<T> {
         }
     }
 
-    // Lenient mode deliberately returns the null fallback of a failed root factory from a
-    // non-null generator contract; that documented behavior is kept rather than widened.
+    /**
+     * Generates the type with its type override. A root whose override fails, fails generation, also in lenient
+     * mode: {@link #generate()} returns no {@code null}, and a root has no member to leave at its default. The
+     * failure listener hears of it first. Below the root, where a member's class is generated with its own
+     * override, lenient mode passes the failure over and the member stays {@code null}.
+     */
+    // The null fallback of a member's failed override, which only lenient mode returns, below the root.
     @SuppressWarnings("NullAway")
     private T generateFromRootFactory(FixtureRuleKind kind, String factoryKind, Supplier<?> factory) {
         try {
@@ -419,7 +424,8 @@ public final class ObjectGenerator<T> implements Generator<T> {
                     depth,
                     -1);
             ObjectGenerationFailurePolicy failurePolicy = new ObjectGenerationFailurePolicy(
-                    config.isIgnoreErrors(), config.getGeneratorConfig().getGenerationFailureListener());
+                    depth > 0 && config.isIgnoreErrors(),
+                    config.getGeneratorConfig().getGenerationFailureListener());
             Object fallback = failurePolicy.handle(
                     new ObjectGenerationException(
                             "Root " + factoryKind + " failed for '" + path + "' (declared type " + type.getTypeName()

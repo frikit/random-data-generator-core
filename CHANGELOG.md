@@ -96,6 +96,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   later values of the sequence shift. Records, final fields and classes that a construction adapter builds were
   never generated twice. `ObjectFaker.followConstructorArguments()` follows the same rule: a `null` argument stays
   in its field, where a nested rule then builds the parent.
+- **Changes generated objects, before 1.0.0:** with `objectIgnoreErrors(true)`, a type override that fails for
+  the root object (it throws, or returns `null` or a value of another type) fails generation with the contextual
+  `ObjectGenerationException`, after the failure listener has been told. `generate()` returned `null` there,
+  against its non-null contract, and `generateList` put the `null` in its list. The setting still passes over a
+  member: one whose own class is generated with a failing type override stays `null`, as before. The generation
+  report has no entry for the failed root, as without the setting.
 
 ### Removed
 

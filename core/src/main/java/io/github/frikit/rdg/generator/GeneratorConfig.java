@@ -1354,6 +1354,11 @@ public final class GeneratorConfig {
          * default and each ignored failure is logged at SLF4J {@code DEBUG} level
          * so it remains diagnosable. Default: {@code false} (errors propagate as
          * {@code ObjectGenerationException}).
+         *
+         * <p>Only a member can be passed over. A failure of the root object itself still
+         * propagates, after the failure listener has been told, since generation never returns
+         * {@code null}: a root type override that throws, returns {@code null} or returns a
+         * value of another type, and a root that cannot be constructed.
          */
         public Builder objectIgnoreErrors(boolean objectIgnoreErrors) {
             this.objectIgnoreErrors = objectIgnoreErrors;

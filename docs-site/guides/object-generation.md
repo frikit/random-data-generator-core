@@ -120,7 +120,11 @@ PaymentMethod payment = new ObjectGenerator<>(PaymentMethod.class, config).gener
 ```
 
 Factories must return a non-null value assignable to the registered type. They are the preferred
-escape hatch for third-party, abstract, or deliberately immutable types.
+escape hatch for third-party, abstract, or deliberately immutable types. A factory that throws, or
+returns `null` or a value of another type, for the root fails generation with a contextual
+`ObjectGenerationException`, also with `objectIgnoreErrors(true)`: that setting passes over a member,
+which is left at its default, and `generate()` never returns `null`. The failure listener is told
+before the exception is thrown.
 
 `UNSAFE_CONSTRUCTOR_BYPASS` opts into Objenesis allocation for classes with no usable constructor;
 prefer a type factory where one is possible:

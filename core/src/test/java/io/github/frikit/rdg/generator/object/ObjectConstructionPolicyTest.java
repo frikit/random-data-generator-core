@@ -592,8 +592,8 @@ class ObjectConstructionPolicyTest {
     }
 
     @Test
-    @DisplayName("lenient root factory failure returns null and emits a diagnostic")
-    void lenientRootFactoryFailureReturnsNullAndEmitsDiagnostic() {
+    @DisplayName("lenient root factory failure emits a diagnostic and fails, since generate() returns no null")
+    void lenientRootFactoryFailureEmitsDiagnosticAndFails() {
         AtomicReference<GenerationFailureDiagnostic> observed = new AtomicReference<>();
         GeneratorConfig config = GeneratorConfig.builder()
                 .objectOverride(FactoryProduct.class, () -> null)
@@ -601,9 +601,10 @@ class ObjectConstructionPolicyTest {
                 .generationFailureListener(observed::set)
                 .build();
 
-        FactoryProduct value = new ObjectGenerator<>(FactoryProduct.class, config).generate();
+        ObjectGenerationException failure = assertThrows(
+                ObjectGenerationException.class, () -> new ObjectGenerator<>(FactoryProduct.class, config).generate());
 
-        assertNull(value);
+        assertEquals(failure.getContext().orElseThrow(), observed.get().context());
         assertEquals(
                 GenerationFailureCategory.CUSTOM_GENERATOR,
                 observed.get().context().category());
