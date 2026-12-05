@@ -87,6 +87,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `generateSequence(4, 14)` gives `[5, 8, 13]`. For a `from` above one it returned `from` alone, a Fibonacci
   number or not (`[5]`, `[4]`), and for a negative `from` it began with that negative number. A range that starts at
   zero or one, and `generateSequence()`, give what they gave. The method draws nothing, so no seeded value changes.
+- **Changes seeded values, before 1.0.0:** `ColorGenerator.generateGrayscale(ColorFormat.HSL)` and
+  `generateGrayscale(ColorFormat.HSLA)` return a gray: for seed 42, `hsl(0,0%,73%)` and `hsla(0,0%,73%,0.055)`, the
+  gray that `RGB` and `RGBA` write as `rgb(186,186,186)` and `rgba(186,186,186,0.055)`. The lightness is the gray
+  level as a share of 255 in whole percent. They returned a random colour, `hsl(3,4%,89%)` and
+  `hsla(3,4%,89%,0.309)` for that seed, from three more draws that the gray did not use. Every seeded value of
+  these two calls changes, and so does each later value of the same generator, which now follows one draw (`HSL`)
+  or two (`HSLA`) where it followed four or five. The other formats, `generateGrayscale()` and
+  `generate(ColorFormat)` keep their values.
 
 ### Removed
 
