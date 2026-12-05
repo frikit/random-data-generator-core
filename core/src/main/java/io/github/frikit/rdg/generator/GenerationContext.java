@@ -19,8 +19,10 @@ import org.jspecify.annotations.Nullable;
  * class, or the current nesting depth.
  *
  * <pre>{@code
- *   config.override(String.class, ctx -> ctx.getFieldName() + "_value");
- *   config.override(Person.class, "name", ctx -> "Alice_" + ctx.getDepth());
+ *   GeneratorConfig config = GeneratorConfig.builder()
+ *       .objectOverride(String.class, ctx -> ctx.getFieldName() + "_value")
+ *       .objectOverride(Person.class, "name", ctx -> "Alice_" + ctx.getDepth())
+ *       .build();
  * }</pre>
  */
 public final class GenerationContext {

@@ -56,3 +56,7 @@ Releases: [random-data-generator-kotlin releases](https://github.com/frikit/rand
 [`examples/`](https://github.com/frikit/random-data-generator-kotlin/tree/main/examples) of
 random-data-generator-kotlin: Gradle and Maven consumers, a Maven consumer that also uses the Java integrations, and
 an Android project whose local unit tests use the DSL.
+
+Showcases: [random-data-generator-kotlin-examples](https://github.com/frikit/random-data-generator-kotlin-examples),
+small projects that use the DSL and the Kotest extensions the way a team would: a hotel-booking domain tested with
+Kotest property tests, and a Ktor customer service.

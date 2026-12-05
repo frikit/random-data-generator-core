@@ -19,6 +19,20 @@ import java.util.function.Consumer;
  * Configuration callbacks should therefore create any stateful field generators inside the
  * callback rather than capture and share them.
  *
+ * <p>{@link #generate()} and {@link #generate(GeneratorConfig)} create a faker for each call too,
+ * so every call starts the faker's own seeded sequence and its uniqueness tracking again: with a
+ * seeded configuration each call draws the same values, and uniqueness is not tracked from one
+ * call to the next. The returned objects are equal only if the type defines {@code equals} by
+ * value, as a record does, and a value that comes from state the caller keeps, such as a rule
+ * that reads a counter, still moves on between calls. For more than one object, take one faker
+ * and generate from it:
+ *
+ * <pre>{@code
+ *   ObjectFaker<UserDto> users = model.faker(config);
+ *   UserDto first = users.generate();
+ *   UserDto second = users.generate(); // the next object of the same seeded sequence
+ * }</pre>
+ *
  * @param <T> modeled object type
  */
 public final class ObjectModel<T> {
@@ -95,7 +109,9 @@ public final class ObjectModel<T> {
     }
 
     /**
-     * Generates one object using a fresh default-configured faker.
+     * Generates one object using a fresh default-configured faker. Each call starts over, so
+     * uniqueness is not tracked from one call to the next; use {@link #faker()} for more than one
+     * object.
      *
      * @return generated object
      */
@@ -104,7 +120,10 @@ public final class ObjectModel<T> {
     }
 
     /**
-     * Generates one object using a fresh explicitly configured faker.
+     * Generates one object using a fresh explicitly configured faker. Each call starts the faker's
+     * seeded sequence again: with a seeded configuration every call draws the same values, those of
+     * the first object of the sequence, apart from values that come from state the caller keeps.
+     * Use {@link #faker(GeneratorConfig)} and generate from that faker for more than one object.
      *
      * @param config root generator configuration
      * @return generated object

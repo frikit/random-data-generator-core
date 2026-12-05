@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run the local quality gate: formatting and license headers, documentation checks, compilation,
+# Run the local quality gate: script syntax, formatting and license headers, documentation checks, compilation,
 # module boundaries, public API compatibility, release SBOMs, Javadoc, tests, critical-path mutation
 # testing, and the exact core coverage gate.
 # Usage: ./scripts/pre_commit_check.sh [--fast]
@@ -57,6 +57,32 @@ if "${REPO_ROOT}/scripts/require_java21.sh"; then
 else
     fail "Java runtime check failed"
     exit 1
+fi
+
+# A script that starts with #!/bin/bash runs under the system Bash when it is called directly, as the release
+# rehearsal calls the fact checks, while the steps below call the Bash on PATH. macOS ships Bash 3.2 as /bin/bash,
+# which reads some text that a newer Bash accepts as a syntax error, such as an apostrophe in a here-document
+# inside $(...). So when /bin/bash is the older of the two, every script must parse under it as well.
+bash_version() {
+    "$1" -c 'printf "%d%03d%03d\n" "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}" "${BASH_VERSINFO[2]}"'
+}
+step "Verify that the scripts parse under the system Bash"
+PATH_BASH="$(command -v bash || true)"
+if [[ ! -x /bin/bash || -z "${PATH_BASH}" ]]; then
+    echo "  Skipped: /bin/bash or a Bash on PATH is missing, so there are no two to compare."
+elif [[ "$(bash_version /bin/bash)" -ge "$(bash_version "${PATH_BASH}")" ]]; then
+    echo "  Skipped: /bin/bash is not older than ${PATH_BASH}, which runs the steps below."
+else
+    SYNTAX_OK=1
+    while IFS= read -r script; do
+        /bin/bash -n "${script}" || SYNTAX_OK=0
+    done < <(find "${REPO_ROOT}/scripts" -type f -name '*.sh' | sort)
+    if [ "${SYNTAX_OK}" -eq 1 ]; then
+        ok "Every script parses under /bin/bash $(/bin/bash -c 'echo "${BASH_VERSION}"')"
+    else
+        fail "A script does not parse under /bin/bash $(/bin/bash -c 'echo "${BASH_VERSION}"') — see the lines above"
+        exit 1
+    fi
 fi
 
 step "Apply code formatting and license headers (spotlessApply)"

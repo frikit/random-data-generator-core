@@ -113,3 +113,7 @@ semantics.
 [`examples/`](https://github.com/frikit/random-data-generator-scala/tree/main/examples) of
 random-data-generator-scala: an sbt build with ScalaTest and a Mill build with MUnit, which also show the replay
 command that a failing test prints.
+
+Showcases: [random-data-generator-scala-examples](https://github.com/frikit/random-data-generator-scala-examples),
+small projects that use the Scala modules the way a team would: an HTTP service on http4s tested with ScalaTest
+(sbt), and a bank ledger tested with MUnit (Mill).

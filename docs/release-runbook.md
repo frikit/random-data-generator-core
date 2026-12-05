@@ -25,6 +25,13 @@ four repository secrets:
 The GPG public key must be uploaded to a public keyserver (for example
 `hkps://keys.openpgp.org`) before Sonatype validation will pass.
 
+### 3. GitHub Pages
+
+The README, its badge and the examples of the other repositories send readers to the documentation
+site, `https://frikit.github.io/random-data-generator-core/`. GitHub Pages must be enabled for the
+repository with "GitHub Actions" as its source (Settings → "Pages"), so that the `github-pages`
+workflow can deploy `docs-site/`. Open the site before the first release.
+
 ## Cutting a release
 
 1. **Decide the version.** SemVer, as [VERSIONING.md](../VERSIONING.md) defines it: a major release
@@ -36,13 +43,18 @@ The GPG public key must be uploaded to a public keyserver (for example
    and `./scripts/verify_examples_local.sh` locally; both must pass. The pre-commit report must show
    zero missed instructions, lines, branches, complexity points, methods, and classes under the
    exact 100% JaCoCo gate; a rounded `100.0%` display is not sufficient by itself.
-3. **Cut the release documentation.** Promote `[Unreleased]` to
-   `[<version>] - <YYYY-MM-DD>`, add a fresh empty `[Unreleased]` heading,
-   update the diff link at the bottom (for the first release the link names
-   the tag, `…/releases/tag/v<version>`), set `latestGaVersion=<version>`, and
-   update concrete public coordinates in `README.md` and `docs-site/`. Run
-   `./scripts/verify_documentation_facts.sh` and commit this release-ready
-   documentation before triggering the workflow.
+3. **Cut the release commit.** In `CHANGELOG.md`, promote `[Unreleased]` to
+   `[<version>] - <YYYY-MM-DD>`, add a fresh empty `[Unreleased]` heading, and
+   update the links at the bottom: `[Unreleased]` compares from `v<version>`, and
+   `[<version>]` compares from the previous release (for the first release it
+   names the tag, `…/releases/tag/v<version>`). Change nothing else.
+   `latestGaVersion`, and every sentence and coordinate that says what is
+   released, keep naming the previous release, or before the first release none:
+   GitHub shows `main` and the site deploys from it at once, and Maven Central
+   does not serve `<version>` yet. Run `./scripts/verify_release_facts.sh <version>`
+   and `./scripts/verify_documentation_facts.sh`, and commit before triggering
+   the workflow. The first fails unless `latestGaVersion` names the release
+   below `<version>` in the changelog, or is empty when there is none.
 4. **Trigger the workflow.**
    GitHub UI → "Actions" → "release-maven-central" → "Run workflow":
    - `version`: the SemVer version, no `v` prefix.
@@ -78,6 +90,9 @@ The GPG public key must be uploaded to a public keyserver (for example
    run kept as [Release rehearsal and recovery](#release-rehearsal-and-recovery) describes, and
    creates the tag and GitHub release with them.
    Releases are immutable once published.
+7. **Announce the release.** Once Maven Central serves the version and the tag exists, land the
+   post-release commit that [Post-release](#post-release) describes. Until then the README and the
+   site name the previous release, which is still the latest one that anyone can resolve.
 
 ## Public API compatibility
 
@@ -248,19 +263,10 @@ rebuild them instead: a new build signs and describes other files than the ones 
 - Run the Central-only consumer gate after the coordinates are visible:
   `RDG_VERSION=<version> ./scripts/verify_examples_central.sh`. It exercises the plain-Java Maven and
   Gradle consumers without Maven-local resolution.
-- Land a follow-up version-facts commit on `main`: set `developmentVersion` to
-  the next `*-SNAPSHOT`, retain `latestGaVersion` at the release just
-  published, and move the public API baseline to it. Set
-  `apiBaselineVersion=<version>`, which the check resolves from Maven Central.
-  The new baseline jars need checksums before strict verification
-  accepts them: run `./scripts/update_verification_metadata.sh` under JDK 21
-  and JDK 25, as [dependency reproducibility](development/dependency-reproducibility.md)
-  describes, check that it added only the `random-data-generator-*` `<version>` jars and
-  module files, and confirm each jar with
-  `gh attestation verify --repo frikit/random-data-generator-core <jar>`. Then run
-  `./scripts/verify_documentation_facts.sh` and
-  `./gradlew checkApiCompatibility`; the published install guidance stays
-  unchanged.
+- Land the post-release commit on `main`, as [The post-release commit](#the-post-release-commit)
+  describes. It is the commit that tells users the version exists, so it comes after the checks
+  above. With `USER_MANAGED` it also comes after the resumed run has created the tag and the GitHub
+  release, because a resumed run refuses a `main` that has moved.
 - After a major release `N.0.0`, the same commit deletes every
   `<module>/api/accepted-breaks-N.0.txt`: against the `N.0.0` baseline each entry would be
   stale, and on the next development line the check rejects the files. When a commit opens a major line by
@@ -268,6 +274,64 @@ rebuild them instead: a new build signs and describes other files than the ones 
   `<module>/api/accepted-breaks-N.0.txt` with a header comment to each module.
 - Confirm the GitHub Pages deployment includes that follow-up documentation
   commit before announcing the release broadly.
+
+### The post-release commit
+
+`latestGaVersion` in `gradle.properties` names the latest version on Maven Central, and the README,
+the version policy and the site say that it is released. So these change together, in one commit,
+once Maven Central serves `<version>`. `./scripts/verify_documentation_facts.sh` checks each item
+and names the sentence or the file that is still missing.
+
+1. **The facts.** In `gradle.properties` set `latestGaVersion=<version>`, `developmentVersion` to
+   the next `*-SNAPSHOT`, and `apiBaselineVersion=<version>`, which moves the public API baseline
+   to the release; the check resolves it from Maven Central. The documentation check fails when
+   `latestGaVersion` is set while `developmentVersion` still is `<version>-SNAPSHOT`, and when the
+   baseline is not the version that `latestGaVersion` names.
+2. **The sentences that say what is released.** The check requires the sentence of the last
+   column, in these words, and after the first release it rejects the sentence before it. A later
+   release changes only the version in each.
+
+   | File | Before the first release | From the first release on |
+   | --- | --- | --- |
+   | `README.md` | No version is released yet; the first release will be `<version>`. | The latest released version is `<version>`. |
+   | `VERSIONING.md` | No stable release exists yet; the first will be `<version>`. | The latest stable release is `<version>`. |
+   | `docs-site/getting-started.md` | The first version will be `<version>`. | The current version is `<version>`. |
+   | `docs-site/index.md` | No version is released yet; the first will be `<version>` | The latest release is `<version>` |
+
+   In `README.md` the sentence continues with "Until then the API and seeded output may change",
+   which goes with it.
+3. **After the first release only**, the other sentences that were true before it, which the check
+   rejects from then on:
+   - `README.md`, "Will be published to Maven Central under `io.github.frikit`": write "Published
+     to Maven Central".
+   - `README.md`, the paragraph above the installation examples that starts "The coordinates below
+     are those of the coming first release": delete it.
+   - `docs-site/index.md`, the API reference that is "published on javadoc.io with the first
+     release": link to javadoc.io without the condition.
+   - `docs-site/java.md`, `kotlin.md` and `scala.md` each say "No version is released yet; the
+     first of each module will be" about the modules of their repositories, which release after
+     core. The check does not read these sentences: reword `java.md`, which covers core too, in
+     this commit, and each page when its own modules are on Maven Central.
+4. **The development line.** The check requires "current repository development line:
+   `<next>-SNAPSHOT`" in `README.md`, "The repository development line is `<next>-SNAPSHOT`" in
+   `VERSIONING.md`, and the new `developmentVersion` in `examples/java-gradle/build.gradle.kts`, the
+   two `examples/java-jpms/*/build.gradle.kts` and `examples/java-maven/pom.xml`. The READMEs under
+   `examples/` name the same version; the check does not read them.
+5. **The coordinates.** Every `random-data-generator-core` and `random-data-generator-bom`
+   coordinate and Maven `<version>` in `README.md`, `docs-site/` and `docs/migration/` names
+   `<version>`. For the first release they already do, because before it the installation examples
+   show the version that the development line will release.
+6. **The baseline's checksums.** The new baseline jars need checksums before strict verification
+   accepts them: run `./scripts/update_verification_metadata.sh` under JDK 21
+   and JDK 25, as [dependency reproducibility](development/dependency-reproducibility.md)
+   describes, check that it added only the `random-data-generator-*` `<version>` jars and
+   module files, and confirm each jar with
+   `gh attestation verify --repo frikit/random-data-generator-core <jar>`.
+7. Run `./scripts/verify_documentation_facts.sh` and `./gradlew checkApiCompatibility`.
+
+The language pages may name a version of their own modules that core has not released. The check
+accepts on `docs-site/java.md`, `kotlin.md` and `scala.md` the one version that the page declares
+for its modules, and fails when a page declares two.
 
 ## Troubleshooting
 
@@ -279,4 +343,5 @@ rebuild them instead: a new build signs and describes other files than the ones 
   <https://central.sonatype.com> → "Namespaces" before retrying.
 - **POM validation errors** — Central Portal requires `name`,
   `description`, `url`, `licenses`, `developers`, and `scm`; all are wired
-  in `build.gradle.kts`. Each module also has a distinct `<description>`.
+  in `buildSrc/src/main/kotlin/rdg-publishing-conventions.gradle.kts`. Each module also has a
+  distinct `<description>`.

@@ -308,6 +308,8 @@ SchemaValueProvider extraWord = field.bind("text.word.provider");
 
 The same token registry powers declarative templates:
 
+{% raw %}
+
 ```java
 Field field = Generators.ofField(Locale.US)
         .register("custom.order_id", ctx -> 1000 + ctx.recordIndex())
@@ -325,6 +327,8 @@ SchemaValueProvider payload = field.template(Map.of(
 ```
 
 String templates always render to strings. Payload templates recurse through maps, lists, and arrays; strings that contain only a single `{{token}}` resolve to the raw generated value, so numbers and nested objects stay typed inside the generated payload.
+
+{% endraw %}
 
 ## Provider hub
 
