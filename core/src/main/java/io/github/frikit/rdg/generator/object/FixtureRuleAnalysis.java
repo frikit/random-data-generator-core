@@ -1046,7 +1046,8 @@ final class FixtureRuleAnalysis {
                     }
                 }
             }
-            for (Class<?> current = type; current != Object.class; current = current.getSuperclass()) {
+            // Up to the first JDK class, whose fields generation leaves as the constructor set them.
+            for (Class<?> current = type; current.getClassLoader() != null; current = current.getSuperclass()) {
                 // In name order, as generation fills them, so that routes are listed the same on every JVM.
                 Field[] declared = current.getDeclaredFields();
                 Arrays.sort(declared, Comparator.comparing(Field::getName));

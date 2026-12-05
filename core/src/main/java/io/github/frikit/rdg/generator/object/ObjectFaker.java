@@ -1133,9 +1133,10 @@ public final class ObjectFaker<T> implements Generator<T> {
             }
             return targets;
         }
-        // An interface has no superclass, and no instance fields either.
+        // An interface has no superclass, and no instance fields either. The fields of a JDK superclass are no
+        // members of the fixture, as generation leaves them as the constructor set them.
         for (Class<?> current = targetType;
-                current != null && current != Object.class;
+                current != null && current.getClassLoader() != null;
                 current = current.getSuperclass()) {
             for (Field field : current.getDeclaredFields()) {
                 if (!Modifier.isStatic(field.getModifiers())) {
@@ -1196,7 +1197,7 @@ public final class ObjectFaker<T> implements Generator<T> {
 
         List<Field> matches = new ArrayList<>();
         for (Class<?> current = ownerType;
-                current != null && current != Object.class;
+                current != null && current.getClassLoader() != null;
                 current = current.getSuperclass()) {
             for (Field field : current.getDeclaredFields()) {
                 if (!Modifier.isStatic(field.getModifiers()) && field.getName().equals(fieldName)) {

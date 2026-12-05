@@ -104,7 +104,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   report has no entry for the failed root, as without the setting.
 - **Changes generated objects, before 1.0.0:** a class that extends a JDK class, such as an exception, a `Thread`
   or an `EventObject`, is generated and populated. Its own fields and those of its other superclasses are filled,
-  and the fields that the JDK class declares are left as the constructor set them. Generation failed with a
+  and the fields that the JDK class declares are left as the constructor set them; an `ObjectFaker` leaves them out
+  of its paths, includes and strict check too, where `include` failed to open them. Generation failed with a
   `REFLECTION` error that asked for `opens java.lang to io.github.frikit.rdg;`, a clause that no module
   descriptor can add; a class that a construction adapter builds was already generated so. A root that is itself
   a JDK class, such as `String`, `LocalDate` or `Thread`, now fails with `UNSUPPORTED_TYPE` context and a message

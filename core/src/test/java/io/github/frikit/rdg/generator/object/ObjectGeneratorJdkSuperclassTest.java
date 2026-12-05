@@ -145,6 +145,31 @@ class ObjectGeneratorJdkSuperclassTest {
         assertEquals("supplied", new ObjectGenerator<>(String.class, config).generate());
     }
 
+    @Test
+    @DisplayName("an ObjectFaker leaves the JDK superclass's fields out of its paths, includes and checks")
+    void objectFakerLeavesJdkFieldsOut() {
+        Changed included =
+                new ObjectFaker<>(Changed.class, CONFIG).include("label").generate();
+        Changed checked = new ObjectFaker<>(Changed.class, CONFIG)
+                .ruleFor("label", () -> "ruled")
+                .ruleFor("revision", () -> 3)
+                .strict()
+                .generate();
+        Changed existing = new Changed();
+        new ObjectFaker<>(Changed.class, CONFIG).populate(existing);
+
+        assertNotNull(included.label);
+        assertEquals(0, included.revision);
+        assertEquals("the source", included.getSource());
+        assertEquals("ruled", checked.label);
+        assertEquals(3, checked.revision);
+        assertNotNull(existing.label);
+        IllegalArgumentException unknown = assertThrows(
+                IllegalArgumentException.class,
+                () -> new ObjectFaker<>(Changed.class, CONFIG).ruleFor("source", () -> "other"));
+        assertTrue(unknown.getMessage().contains("Unknown field 'source'"), unknown.getMessage());
+    }
+
     private static void assertJdkRootFailure(ObjectGenerationException failure, Class<?> type) {
         assertEquals(
                 GenerationFailureCategory.UNSUPPORTED_TYPE,
