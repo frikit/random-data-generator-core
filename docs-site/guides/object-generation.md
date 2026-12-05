@@ -489,9 +489,11 @@ UserDto user = names.and(contact).generate(config);
 Each model creates a fresh `ObjectFaker`; stateful field generators should be constructed inside
 the model configuration callback rather than captured and shared.
 
-`model.generate(config)` creates a faker for every call, so every call starts over: with a seeded
-configuration each call returns an equal object, and uniqueness is not tracked from one call to the next.
-For more than one object, take one faker from the model and generate from it:
+`model.generate(config)` creates a faker for every call, so every call starts the faker's own seeded sequence
+and its uniqueness tracking again: with a seeded configuration each call draws the same values, and uniqueness
+is not tracked from one call to the next. The objects are equal only if the type defines `equals` by value, as a
+record does; and a value that comes from state you keep yourself, such as a rule that reads a counter, still
+moves on between calls. For more than one object, take one faker from the model and generate from it:
 
 ```java
 ObjectFaker<UserDto> users = names.and(contact).faker(config);
