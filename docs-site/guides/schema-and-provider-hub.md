@@ -279,8 +279,14 @@ For stream-based output, `writeTo(OutputStream, OutputFormat, count)` writes UTF
 `JSON` is an array document; `JSONL` stays one object per line. YAML renders an ordinary sequence
 and TOML renders an array of `records` tables. YAML quotes a field name that a parser would read as a
 boolean, null, number, or date, such as `true`, `null`, `123`, or `2024-01-05`, so every name reads back
-as the same string. TOML has no `null` value, so its writer rejects a null field instead of silently
-changing data.
+as the same string. YAML writes a number with an exponent with a fraction and a signed exponent: the
+`double` that the other formats write as `1.0E7` is `1.0E+7`, and a `BigDecimal` of `1E+3` is `1.0E+3`,
+because a YAML 1.1 parser reads the forms without them as strings and both YAML versions read the forms
+with them as numbers. TOML has no `null` value and writes an absent value by leaving its key out, so its
+writer leaves out a field, or a member of a nested object, whose value is `null`: a record of
+`finance.payment_info`, some of whose members are `null` for some seeds, is written without them. A
+`null` inside an array cannot be left out without moving the items after it, so it is rejected with
+`IllegalArgumentException`.
 
 Every format writes text that UTF-8 can encode. An unpaired surrogate, half of a UTF-16 surrogate pair
 without its other half, is written as U+FFFD wherever it is, in a value, a key, a CSV header, or a table

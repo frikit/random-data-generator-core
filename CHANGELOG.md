@@ -153,6 +153,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   exports items of any type (`{}`), where it exported `{"type": "integer"}`: a `List<Object>` of strings is a
   value of that type, and the exported schema rejected it. An upper bound, as in `List<? extends Number>`, still
   gives the items' type. This is the schema of a module's `ProviderSchemaProjection.Builder.record(...)`.
+- The YAML writer writes a number with an exponent with a fraction and a signed exponent: `1.0E+7` for the
+  `double` it wrote as `1.0E7`, and `1.0E+3` for the `BigDecimal` it wrote as `1E+3`. A YAML 1.1 parser, such as
+  Ruby's, read the old forms as strings; both YAML versions read the new ones as numbers. Numbers without an
+  exponent, strings, and the other formats are written as before.
+- **Breaking, before 1.0.0:** the TOML writer of `Schema` and of `SchemaProjection` leaves out a field, and a
+  member of a nested object, whose value is `null` (or an empty `Optional`), which is how TOML writes an absent
+  value. It rejected every `null` with `IllegalArgumentException`, so `toToml` failed for a record of
+  `finance.payment_info` with about four seeds in ten. A `null` inside an array is still rejected, now with
+  `TOML does not support null values in arrays; a null field or member is left out`.
 
 ### Removed
 

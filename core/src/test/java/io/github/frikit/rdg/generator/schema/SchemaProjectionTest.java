@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.io.ByteArrayOutputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -69,9 +70,14 @@ class SchemaProjectionTest {
         SchemaProjection<Person> projection = SchemaProjection.of(Map.of("name", Person::name));
         assertThrows(NullPointerException.class, () -> projection.projectRow(null));
         assertThrows(NullPointerException.class, () -> projection.toJson(null));
+        // TOML leaves out a column without a value, and rejects a null inside an array.
+        assertEquals(
+                "[[records]]\n",
+                SchemaProjection.of(Map.of("name", person -> null)).toToml(List.of(new Person("Ada", 36))));
         assertThrows(
                 IllegalArgumentException.class,
-                () -> SchemaProjection.of(Map.of("name", person -> null)).toToml(List.of(new Person("Ada", 36))));
+                () -> SchemaProjection.of(Map.of("names", person -> Arrays.asList("Ada", null)))
+                        .toToml(List.of(new Person("Ada", 36))));
     }
 
     @Test

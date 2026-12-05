@@ -391,6 +391,11 @@ public final class Schema implements Generator<Map<String, @Nullable Object>> {
     /**
      * Writes generated records as a YAML sequence without materializing a batch list.
      *
+     * <p>A number with an exponent is written with a fraction and a signed exponent, such as
+     * {@code 1.0E+7} for the double that Java writes as {@code 1.0E7} and {@code 1.0E+3} for the
+     * {@code BigDecimal} it writes as {@code 1E+3}: a YAML 1.1 parser reads the Java forms as strings, and
+     * both YAML versions read these as numbers.
+     *
      * @param out   appendable destination
      * @param count record count
      * @throws IOException if the appendable fails
@@ -419,11 +424,14 @@ public final class Schema implements Generator<Map<String, @Nullable Object>> {
 
     /**
      * Writes generated records as a TOML array of {@code records} tables without materializing a
-     * batch list. TOML has no representation for {@code null}, so null values are rejected.
+     * batch list. TOML has no representation for {@code null}, and writes an absent value by leaving its
+     * key out, so a field whose value is null, and a member of a nested object whose value is null, are
+     * left out. A null in an array is rejected, as an array cannot leave an item out.
      *
      * @param out   appendable destination
      * @param count record count
-     * @throws IOException if the appendable fails
+     * @throws IOException              if the appendable fails
+     * @throws IllegalArgumentException if an array holds a null
      */
     public void writeToml(Appendable out, int count) throws IOException {
         Objects.requireNonNull(out, "out must not be null");
@@ -1177,11 +1185,35 @@ public final class Schema implements Generator<Map<String, @Nullable Object>> {
 
     /** Writes a value that is not a map or a list, after {@link #normalizeStructuredValue(Object)}. */
     private static void appendYamlScalar(Appendable out, @Nullable Object value) throws IOException {
-        if (value == null || value instanceof Number || value instanceof Boolean) {
+        if (value instanceof Number number) {
+            StringBuilder json = new StringBuilder();
+            appendJsonNumber(json, number);
+            out.append(yamlNumber(json.toString()));
+        } else if (value == null || value instanceof Boolean) {
             appendJsonValue(out, value);
         } else {
             appendYamlString(out, String.valueOf(value));
         }
+    }
+
+    /**
+     * A number as both YAML versions read it. Java writes a large or small double as {@code 1.0E7} and a
+     * BigDecimal as {@code 1E+3}; YAML 1.1 reads a number with an exponent only where it has a fraction and
+     * its exponent a sign, and either form as a string otherwise, so the fraction {@code .0} and the sign
+     * {@code +} are added where they are missing. A number without an exponent is written as JSON writes it.
+     */
+    private static String yamlNumber(String json) {
+        int exponent = json.indexOf('E');
+        if (exponent < 0) {
+            return json;
+        }
+        String mantissa = json.substring(0, exponent);
+        String power = json.substring(exponent + 1);
+        return mantissa
+                + (mantissa.indexOf('.') < 0 ? ".0" : "")
+                + 'E'
+                + (power.startsWith("-") || power.startsWith("+") ? "" : "+")
+                + power;
     }
 
     private static void appendYamlMapAfterListMarker(Appendable out, Map<?, ?> map, int listIndent) throws IOException {
@@ -1268,17 +1300,22 @@ public final class Schema implements Generator<Map<String, @Nullable Object>> {
     static void appendTomlRecord(Appendable out, Map<String, @Nullable Object> record) throws IOException {
         out.append("[[records]]").append(NEWLINE);
         for (Map.Entry<String, @Nullable Object> entry : record.entrySet()) {
-            appendTomlKey(out, entry.getKey());
-            out.append(" = ");
-            appendTomlValue(out, entry.getValue());
-            out.append(NEWLINE);
+            // TOML writes an absent value by leaving its key out.
+            Object value = normalizeStructuredValue(entry.getValue());
+            if (value != null) {
+                appendTomlKey(out, entry.getKey());
+                out.append(" = ");
+                appendTomlValue(out, value);
+                out.append(NEWLINE);
+            }
         }
     }
 
     private static void appendTomlValue(Appendable out, @Nullable Object value) throws IOException {
         Object normalized = normalizeStructuredValue(value);
         if (normalized == null) {
-            throw new IllegalArgumentException("TOML does not support null values");
+            throw new IllegalArgumentException(
+                    "TOML does not support null values in arrays; a null field or member is left out");
         }
         if (normalized instanceof CharSequence text) {
             appendTomlString(out, text.toString());
@@ -1294,20 +1331,18 @@ public final class Schema implements Generator<Map<String, @Nullable Object>> {
         }
         if (normalized instanceof Map<?, ?> map) {
             out.append('{');
-            if (!map.isEmpty()) {
-                out.append(' ');
-            }
             boolean first = true;
             for (Map.Entry<?, ?> entry : map.entrySet()) {
-                if (!first) {
-                    out.append(", ");
+                // A member without a value is left out, as a field is; the map is normalized already.
+                if (entry.getValue() != null) {
+                    out.append(first ? " " : ", ");
+                    appendTomlKey(out, String.valueOf(entry.getKey()));
+                    out.append(" = ");
+                    appendTomlValue(out, entry.getValue());
+                    first = false;
                 }
-                appendTomlKey(out, String.valueOf(entry.getKey()));
-                out.append(" = ");
-                appendTomlValue(out, entry.getValue());
-                first = false;
             }
-            if (!map.isEmpty()) {
+            if (!first) {
                 out.append(' ');
             }
             out.append('}');
