@@ -15,10 +15,11 @@ Map<String, SchemaValueProvider> fields = new LinkedHashMap<>();
 fields.put("name", f.bind("person.full_name"));
 fields.put("email", f.bind("person.email"));
 fields.put("tags", f.list(f.bind("text.word"), 2, 4));
-fields.put("address", f.nested(Map.of(
-        "city", f.bind("address.city"),
-        "country", f.bind("address.country")
-)));
+
+Map<String, SchemaValueProvider> address = new LinkedHashMap<>();
+address.put("city", f.bind("address.city"));
+address.put("country", f.bind("address.country"));
+fields.put("address", f.nested(address));
 
 Schema schema = Generators.ofSchema(Locale.US, fields);
 List<Map<String, @Nullable Object>> batch = schema.nextRecords(10);
@@ -41,17 +42,30 @@ half of the time. So `nextRecord()` and `nextRecords(count)` type a record as
 the other inherited methods give the same type. Every one of these methods draws the schema's next
 records from one sequence.
 
-With a portable seeded configuration, one that has a `GenerationRecipe`, every value draws from its own
-stream, named by its record index and column, so adding a column leaves the values of the others as they
-were, and a recipe replays each column. A `Field` reference, a reference that `registerProvider(...)`
-adds, and the `#` and `?` of a template then take each value from a generator seeded from that stream.
+With a seeded configuration, every value draws from its own stream, derived from the seed and named by its
+record index and column, so adding a column leaves the values of the others as they were. That holds
+whether or not the configuration has a portable `GenerationRecipe`: an object rule or an exclusion, which
+leave it without one, moves no schema value, and a module moves only the values that read what it
+registers. Where the configuration has a recipe, the recipe replays each column. With modules
+installed, each value builds its own configuration, which runs every module's `configure` again, so such a
+schema is slower than one without modules. A `Field` reference, a reference that `registerProvider(...)` adds, and the `#` and `?` of a
+template then take each value from a generator seeded from that stream.
+
+Each member of a nested object, which `Field.nested(...)`, a map in a payload template, or an object
+property of a parsed schema gives, draws from a stream of its own in a seeded schema, derived from its
+object's stream and its name. So a member's value depends neither on the order of the members nor on which
+others there are, and the objects of a list still differ. The object keeps its members in the order of
+the map you pass, so pass a `LinkedHashMap` where the order of the keys matters: `Map.of(...)` iterates in
+an order that changes from one JVM run to the next. Without a seed, or with a caller-owned `Random`, there
+is nothing to derive from, and the members draw from the object's source in that order.
+
 The common built-in references, such as names, email addresses, street addresses, cities,
 dates, money and sentences, reuse one generator for each column and thread and reseed it for each value,
 with the same values as a new generator, so they cost little more than one shared generator. Other
 references make a generator for each value, which takes longer, as does every reference of a `Field` whose
 configuration installs modules or has its own `DataRegistryContext`. A `Field` whose configuration uses a
-caller-owned, factory-made, or secure random source keeps that source, and other schemas draw from one
-generator for each reference, in sequence.
+caller-owned, factory-made, or secure random source keeps that source, and schemas without a seed draw
+from one generator for each reference, in sequence.
 
 `Field.bind(...)` covers both scalar tokens and composite provider payloads. Composite records are
 kept as nested JSON objects in JSONL, JSON, YAML, TOML, and JSON Schema, and as JSON cell/literal
@@ -127,6 +141,11 @@ Constraints apply together, and a keyword constrains only values of its own JSON
   are not JSON numbers, and an object with two keys written under one name, such as `1` and `"1"`, is
   not a JSON object, so a `const` or `enum` that holds either, at any depth, is rejected with the schema
   path.
+- A `const` or `enum` value that is a map, list, set or array is copied when the schema is parsed and
+  again for every record, at every depth. So a change to the schema document after parsing changes no
+  record, and a change to a generated record, such as clearing a list, reaches neither the schema nor a
+  later record. The copies are a `LinkedHashMap`, an `ArrayList`, a `LinkedHashSet` or an array of the same
+  type; any other value, such as a string, a number or a date, is given as it is.
 - Numeric bounds intersect, so `minimum` 100 with `exclusiveMinimum` 0 starts at 100. OpenAPI 3.0's
   boolean `exclusiveMinimum` and `exclusiveMaximum` work as flags on the inclusive bound. An `integer`
   rounds a fractional bound inward and stays within the range of a `long`. OpenAPI's `int32` and `int64`
@@ -207,10 +226,18 @@ that is more than their usual 10 times, up to 10,000, so `^[a-z]+$` with `minLen
 `then`, `else`), `contains`, `prefixItems`, `patternProperties`, `propertyNames`, `dependentRequired`,
 `dependentSchemas`, schema dependencies, and the `unevaluated` keywords are unsupported. They fail
 during parsing with the nested schema path. Malformed `type`, `format`, `enum`, `items`, `required`,
-`additionalProperties`, and `dependencies` values, counts such as `maxLength`, and a malformed
-`additionalItems` beside a list of items, also fail during parsing with that path; they never silently
-become an unconstrained field. A Java map that recursively contains itself is rejected for the same
-reason: the importer has no document-ID or reference-resolution model.
+`additionalProperties`, and `dependencies` values, counts such as `maxLength`, a `minimum` or `maximum`
+that is no finite number, an `exclusiveMinimum` or `exclusiveMaximum` that is neither one nor a boolean, a
+`pattern` that is no string, a `nullable` that is no boolean, and a malformed `additionalItems` beside a
+list of items, also fail during parsing with that path; they never silently become an unconstrained
+field. A JSON `null` is no value for any of them, so `"type": null` fails too. A Java map that
+recursively contains itself is rejected for the same reason: the importer has no document-ID or
+reference-resolution model.
+
+A document may nest 100 schemas one inside another, the root among them, and a `const` or `enum` value
+100 arrays and objects. One nested deeper, or a `const` that holds itself, fails with the path where it
+passes the limit, as an `IllegalArgumentException` like any other malformed document, so a document from
+outside cannot overflow the stack.
 
 Schema export is metadata-driven and side-effect free. Built-in `Field` providers carry an exact
 fragment; a custom lambda with no metadata deliberately exports `{}` to mean **unknown**, not an
@@ -252,8 +279,14 @@ For stream-based output, `writeTo(OutputStream, OutputFormat, count)` writes UTF
 `JSON` is an array document; `JSONL` stays one object per line. YAML renders an ordinary sequence
 and TOML renders an array of `records` tables. YAML quotes a field name that a parser would read as a
 boolean, null, number, or date, such as `true`, `null`, `123`, or `2024-01-05`, so every name reads back
-as the same string. TOML has no `null` value, so its writer rejects a null field instead of silently
-changing data.
+as the same string. YAML writes a number with an exponent with a fraction and a signed exponent: the
+`double` that the other formats write as `1.0E7` is `1.0E+7`, and a `BigDecimal` of `1E+3` is `1.0E+3`,
+because a YAML 1.1 parser reads the forms without them as strings and both YAML versions read the forms
+with them as numbers. TOML has no `null` value and writes an absent value by leaving its key out, so its
+writer leaves out a field, or a member of a nested object, whose value is `null`: a record of
+`finance.payment_info`, some of whose members are `null` for some seeds, is written without them. A
+`null` inside an array cannot be left out without moving the items after it, so it is rejected with
+`IllegalArgumentException`.
 
 Every format writes text that UTF-8 can encode. An unpaired surrogate, half of a UTF-16 surrogate pair
 without its other half, is written as U+FFFD wherever it is, in a value, a key, a CSV header, or a table
@@ -262,7 +295,8 @@ TOML has no escape for a surrogate, and strict JSON parsers reject a lone one. `
 each field name the same way, so its `properties` and `required` name the columns as the data does. Two
 field names that would be written as one, as they differ only in unpaired surrogates, such as `"a\ud800"`
 and `"a\udc00"`, are rejected with `IllegalArgumentException` when the schema or projection is built, as no
-document may hold a name twice. XML also writes U+FFFD
+document may hold a name twice. A schema's field name that holds a line break (`\n` or `\r`) is rejected
+the same way, with or without a seed, because a seeded value's stream is named by its field. XML also writes U+FFFD
 for any other character that XML 1.0 cannot represent. YAML writes DEL, the C1 controls U+0080 to U+009F,
 U+2028, U+2029, U+FFFE, and U+FFFF as escapes such as `\u0085`, in names and values, as a YAML parser
 rejects them raw, or reads U+0085, U+2028, and U+2029 as line breaks, so every string reads back as written.
@@ -291,6 +325,13 @@ schemas. `Schema` is still the right API when values must be generated from `Fie
 use `SchemaProjection` when the values already exist. `projection.projectRow(order)` returns one object's
 row as a `Map<String, @Nullable Object>`, whose value is `null` where its extractor returns `null`.
 
+A `Field` or `FieldLookup` knows every built-in reference and every reference of an installed module, but
+builds the provider behind one only when that reference is first bound or resolved. So a configuration
+whose `DataRegistryContext` holds only some vocabularies, or none, serves the references that read them,
+and constants, lists, nested objects and templates without tokens; binding a reference whose data is
+missing fails with the provider's own exception, such as `UnsupportedOperationException: Locale en_US is
+not supported`.
+
 `FieldLookup` is an extensible token registry rather than a fixed table, and `Field` exposes the same registration flow:
 
 ```java
@@ -317,13 +358,13 @@ Field field = Generators.ofField(Locale.US)
 
 SchemaValueProvider subject = field.template("Order {{custom.order}} for {{person.full_name}} (??-##)");
 
-SchemaValueProvider payload = field.template(Map.of(
-        "orderId", "{{custom.order}}",
-        "customer", "{{person.full_name}}",
-        "email", "{{person.email}}",
-        "reference", "ORD-##",
-        "tags", List.of("{{text.word}}", "{{text.word}}")
-));
+Map<String, Object> shell = new LinkedHashMap<>();
+shell.put("orderId", "{{custom.order}}");
+shell.put("customer", "{{person.full_name}}");
+shell.put("email", "{{person.email}}");
+shell.put("reference", "ORD-##");
+shell.put("tags", List.of("{{text.word}}", "{{text.word}}"));
+SchemaValueProvider payload = field.template(shell);
 ```
 
 String templates always render to strings. Payload templates recurse through maps, lists, and arrays; strings that contain only a single `{{token}}` resolve to the raw generated value, so numbers and nested objects stay typed inside the generated payload.

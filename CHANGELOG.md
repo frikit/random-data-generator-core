@@ -121,6 +121,89 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   where the configuration has no source, so a seeded configuration gives the values of its own seed with the
   profile's ranges. `createConfig()` and `applyToBuilder(builder)` set the profile's seed as before, which now
   replaces a source set earlier on the builder. `GeneratorProfile` constants no longer have class bodies.
+- **Breaking, before 1.0.0, changes seeded schemas:** a seeded `Schema` derives every value's stream from the
+  seed, the record index and the column, whether or not its configuration has a portable recipe. A configuration
+  with an object rule, an exclusion, a subtype mapping, a module or its own `DataRegistryContext` has no recipe,
+  and its schemas drew every column from one shared sequence: a setting that has nothing to do with schemas moved
+  every value, and a column more moved the others. Such a schema now gives the values its seed gives without
+  those settings, from the same data: `seed(42)` with `objectExcludeField("ghost")` gives a `person.first_name`
+  column named `name` the value `Grace` where it gave `Victor`. Schemas of a configuration with a recipe keep
+  their values, apart from nested objects (next entry). With modules installed, each value of a seeded schema now
+  builds its own configuration, which runs every module's `configure` again, as each derived configuration does,
+  so such a schema is much slower than it was on one shared sequence.
+- **Breaking, before 1.0.0, changes seeded schemas:** each member of a nested object in a seeded schema draws from
+  a stream of its own, derived from one draw of its object's stream and the member's name. That covers the members
+  of `Field.nested(...)`, the keys of a map in a `Field.template(...)` payload, and the properties of an object
+  that `SchemaParser` reads. The members shared their object's stream and drew in the order of their map, so
+  `Field.nested(Map.of(...))` gave other values on each JVM run, and another order or a member more moved the
+  others. Seeded values inside such objects change: `seed(42)` gives the nested `address.city` column `Birmingham`
+  where it gave `Sunnyvale`. Columns that are no object keep their values, and so do schemas without a seed or
+  with a caller-owned `Random`, whose members still draw in the order of their map. An object keeps its members in
+  that order, so pass a `LinkedHashMap` where the order of the keys matters.
+- **Breaking, before 1.0.0:** `Schema` rejects a field name that holds a line break (`\n` or `\r`) with
+  `IllegalArgumentException` when it is built, with or without a seed, and `SchemaParser` rejects such a root
+  property. The name worked in an unseeded schema and failed in a seeded one on its first record, with a
+  `SchemaGenerationException` about a stream identity. `SchemaProjection` columns, which name no stream, are
+  unchanged.
+- **Breaking, before 1.0.0:** `GenerationRecipe.parse` rejects a `locale` that is no well-formed BCP 47 language
+  tag, such as `en_US` for `en-US`, with an `IllegalArgumentException` that names the key. It read such a tag as
+  far as it could, which for `en_US` is the root locale, so the recipe replayed in another locale than it named. A
+  `clock-instant`, a `clock-zone`, or an `object.date-min` or `object.date-max` setting that cannot be read fails
+  the same way, from `parse` or from `toGeneratorConfig`; each failed with a `DateTimeException`, which neither
+  method documents. A recipe whose lines end with a carriage return and a line feed, as an editor or a checkout on
+  Windows leaves them, is now read; it was rejected with `Unsupported format: rdg-recipe`.
+- **Breaking, before 1.0.0:** `getGenerationRecipe()` returns no recipe for a seeded configuration whose locale its
+  language tag, which a recipe records, does not read back as an equal `Locale`: `new Locale("no", "NO", "NY")`,
+  whose tag is `nn-NO`, or a locale whose language or region is no well-formed subtag, such as
+  `new Locale("en_US")` or `new Locale("en", "USA")`. Its recipe replayed in another locale. The configuration
+  generates the values it did, and a failure report of it prints no recipe.
+- **Breaking, before 1.0.0:** `SchemaParser` rejects, with the schema path, a supported keyword whose value has
+  the wrong type, where it ignored the keyword and generated unconstrained values: a `minimum` or `maximum` that
+  is no number (`"minimum": "1000"`), an `exclusiveMinimum` or `exclusiveMaximum` that is neither a number nor a
+  boolean, a `pattern` that is no string, a `nullable` that is no boolean, and a JSON `null` for the `type`
+  (`"type": null` generated a string). A bound that is `NaN` or infinite fails with the same message and path; it
+  failed with a `NumberFormatException` that named neither.
+- **Breaking, before 1.0.0:** `SchemaParser` rejects a document that nests more than 100 schemas one inside
+  another, the root among them, and a `const` or `enum` value nested more than 100 maps, lists, sets, arrays or
+  Optionals deep, or that holds itself, with an `IllegalArgumentException` that gives the path. A document nested
+  without end, as one from outside can be, ended in a `StackOverflowError`, at a depth that follows the thread's
+  stack size (about 3,000 schemas on a default main thread, about 300 with a 256 KB stack).
+- A schema that `SchemaParser` reads gives every record its own copy of a `const` or `enum` value that is a map,
+  a list, a set or an array, copied at every depth, and keeps a copy of its own from the time it is parsed. It
+  gave every record the value of the schema document itself, so clearing a generated list emptied the `const` of
+  the document and of every later record, past the `minItems` it was checked against, and a change to the
+  document after parsing changed the records. The copies are a `LinkedHashMap`, an `ArrayList`, a `LinkedHashSet`
+  or an array of the same type, so a record no longer holds the `TreeMap` or the unmodifiable `List.of` that the
+  document held. Other values are given as they are, and an `enum` draws the members it drew.
+- **Breaking, before 1.0.0:** `Field` and `FieldLookup` build the provider behind a built-in reference, or behind
+  a module's, when that reference is first bound or resolved, where the constructor built every one of them. A
+  configuration with an isolated `DataRegistryContext`, or one that holds only some vocabularies, could build no
+  `Field` and so parse no schema, not even one of constants: `new Field(config)` and `SchemaParser.fromJsonSchema`
+  failed with `Locale en_US is not supported`. Now `bind(...)` or `resolve(...)` of a reference whose provider
+  cannot be built fails, with the provider's exception, and the other references work. A module's provider
+  factory is called when its reference is first bound, not for every `Field`. Seeded and unseeded values are
+  unchanged. With a `randomFactory`, the factory is called only for the providers a schema binds, in the order
+  they are first bound, where every `Field` called it for all of them in catalog order; a factory whose sources
+  depend on the order of its calls gives a schema other values.
+- `Schema.toJsonSchema()` writes the `policy` of a reference's `x-rdg-safety` metadata with `setting` before
+  `selected` on every run. The two keys came out in an order that changed from one JVM run to the next, so an
+  exported schema document did not compare equal to a stored one.
+- The JSON Schema of a record member whose type has a lower-bounded wildcard, such as `List<? super Integer>`,
+  exports items of any type (`{}`), where it exported `{"type": "integer"}`: a `List<Object>` of strings is a
+  value of that type, and the exported schema rejected it. An upper bound, as in `List<? extends Number>`, still
+  gives the items' type. This is the schema of a module's `ProviderSchemaProjection.Builder.record(...)`.
+- The YAML writer writes a number with an exponent with a fraction and a signed exponent: `1.0E+7` for the
+  `double` it wrote as `1.0E7`, and `1.0E+3` for the `BigDecimal` it wrote as `1E+3`. A YAML 1.1 parser, such as
+  Ruby's, read the old forms as strings; both YAML versions read the new ones as numbers. Numbers without an
+  exponent, strings, and the other formats are written as before.
+- **Breaking, before 1.0.0:** the TOML writer of `Schema` and of `SchemaProjection` leaves out a field, and a
+  member of a nested object, whose value is `null` (or an empty `Optional`), which is how TOML writes an absent
+  value. It rejected every `null` with `IllegalArgumentException`, so `toToml` failed for a record of
+  `finance.payment_info` with about four seeds in ten. A `null` inside an array is still rejected, now with
+  `TOML does not support null values in arrays; a null field or member is left out`.
+- `SchemaValueProvider.withSample(provider, sample)` and `Field.constant(value)` declare their value
+  `@Nullable`. Both always took `null`, whose schema is `{"type": "null"}`, but the null-marked package declared
+  them non-null, so a Kotlin caller, or a Java caller checked by NullAway, could not pass it.
 
 ### Removed
 

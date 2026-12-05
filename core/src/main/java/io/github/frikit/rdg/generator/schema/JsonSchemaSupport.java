@@ -173,7 +173,7 @@ final class JsonSchemaSupport {
         }
     }
 
-    static Map<String, Object> infer(Object value) {
+    static Map<String, Object> infer(@org.jspecify.annotations.Nullable Object value) {
         value = normalizeStructuredValue(value);
         if (value == null) {
             return nullType();
@@ -333,10 +333,8 @@ final class JsonSchemaSupport {
             return array(fromType(genericArray.getGenericComponentType(), bindings, visiting));
         }
         if (type instanceof WildcardType wildcard) {
-            Type[] lowerBounds = wildcard.getLowerBounds();
-            if (lowerBounds.length == 1) {
-                return fromType(lowerBounds[0], bindings, visiting);
-            }
+            // Only an upper bound says what a value read from the type is. A lower bound, as in
+            // "? super Integer", allows a list of any supertype, such as a List<Object> of strings.
             Type[] upperBounds = wildcard.getUpperBounds();
             if (upperBounds[0] != Object.class) {
                 return fromType(upperBounds[0], bindings, visiting);

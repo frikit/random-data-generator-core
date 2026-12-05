@@ -75,7 +75,8 @@ String recipe = session.getGenerationRecipe().orElseThrow().serializeForDiagnost
 `snapshotClock()` captures the configured instant and zone. The original configuration keeps its
 live clock. Reuse the snapshot across the generation session; taking a new snapshot after failure
 cannot recover an earlier clock. Custom callbacks and registries still do not yield a portable
-recipe. Changes made to an injected builder must be included in the actual configuration you use
+recipe. Neither does a locale that its BCP 47 language tag, which the recipe records, does not read back
+as an equal `Locale`, such as `new Locale("no", "NO", "NY")`, whose tag is `nn-NO`. Changes made to an injected builder must be included in the actual configuration you use
 for generation and diagnostics.
 
 ## Object member streams
@@ -169,4 +170,7 @@ method's name.
 A recipe is `rdg-recipe/v3`. It records none of these, because none of them can be turned off. A
 recipe that carries a setting this release does not read, such as `setting.child-stream-policy`, is
 rejected at replay with `Unsupported recipe setting: child-stream-policy`, rather than replayed with
-other values.
+other values. `GenerationRecipe.parse` reads lines that end with a line feed or with a carriage return and
+a line feed, so a recipe file that an editor or a checkout on Windows rewrote still replays. A value it
+cannot read, such as `locale=en_US` for `en-US`, or a `clock-zone` that is no zone ID, fails with an
+`IllegalArgumentException` that names its key.

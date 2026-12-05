@@ -49,6 +49,11 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A recipe does not record the Java runtime's time-zone database or locale data, so values that
  * follow them, such as zone IDs, zone offsets and formatted money amounts, can differ on another JDK.
+ *
+ * <p>A recipe records its locale as a BCP 47 language tag, so it holds only a locale that its tag reads
+ * back as an equal {@link Locale}. {@code new Locale("no", "NO", "NY")}, whose tag is {@code nn-NO}, is not
+ * one, and neither is a locale whose language or region is no well-formed subtag, such as
+ * {@code new Locale("en_US")}: a configuration with such a locale has no recipe.
  */
 public final class GenerationRecipe {
 
@@ -117,7 +122,7 @@ public final class GenerationRecipe {
         if (seedText != null && GeneratorConfig.deriveSeed(seedText) != seed) {
             throw new IllegalArgumentException("seedText must derive the configured seed");
         }
-        this.locale = Objects.requireNonNull(builder.locale, "locale must not be null");
+        this.locale = requirePortableLocale(builder.locale);
         this.clockInstant = Objects.requireNonNull(builder.clockInstant, "clockInstant must not be null");
         this.clockZone = Objects.requireNonNull(builder.clockZone, "clockZone must not be null");
         this.profile = requireToken("profile", builder.profile);
@@ -139,6 +144,12 @@ public final class GenerationRecipe {
     /**
      * Parses the stable line-oriented recipe representation.
      *
+     * <p>Lines end with a line feed, as {@link #serialize()} writes them, or with a carriage return and a
+     * line feed, as an editor or a checkout on Windows leaves them. A value that cannot be read, such as a
+     * {@code locale} that is no well-formed language tag ({@code en_US} for {@code en-US}), a
+     * {@code clock-instant} that is no ISO-8601 instant or a {@code clock-zone} that is no zone ID, fails
+     * with a message that names its key.
+     *
      * @param serialized serialized recipe text
      * @return parsed recipe
      * @throws IllegalArgumentException if the form is malformed, incomplete, or unsupported, such as a
@@ -152,7 +163,7 @@ public final class GenerationRecipe {
         }
 
         Map<String, String> entries = new LinkedHashMap<>();
-        String[] lines = serialized.split("\\n", -1);
+        String[] lines = serialized.split("\\r?\\n", -1);
         for (int lineNumber = 0; lineNumber < lines.length; lineNumber++) {
             String line = lines[lineNumber];
             if (line.isEmpty() && lineNumber == lines.length - 1) {
@@ -182,10 +193,13 @@ public final class GenerationRecipe {
                 .libraryVersion(required(entries, LIBRARY_VERSION_KEY))
                 .algorithm(algorithm)
                 .seed(parseLong(entries, SEED_KEY))
-                .locale(Locale.forLanguageTag(required(entries, LOCALE_KEY)))
+                .locale(parseLocale(required(entries, LOCALE_KEY)))
                 .clock(
-                        Instant.parse(required(entries, CLOCK_INSTANT_KEY)),
-                        ZoneId.of(required(entries, CLOCK_ZONE_KEY)))
+                        parseValue(
+                                "key '" + CLOCK_INSTANT_KEY + "'",
+                                required(entries, CLOCK_INSTANT_KEY),
+                                Instant::parse),
+                        parseValue("key '" + CLOCK_ZONE_KEY + "'", required(entries, CLOCK_ZONE_KEY), ZoneId::of))
                 .profile(required(entries, PROFILE_KEY))
                 .constructionPolicy(parseConstructionPolicy(required(entries, CONSTRUCTION_POLICY_KEY)))
                 .providerDatasetVersion(required(entries, PROVIDER_DATASET_VERSION_KEY));
@@ -311,8 +325,9 @@ public final class GenerationRecipe {
      * than ignored, so a recipe never replays with other values than it describes.
      *
      * @return replay configuration
-     * @throws IllegalArgumentException if this library does not recognize a recorded setting, or a
-     *                                  required setting is missing or incomplete
+     * @throws IllegalArgumentException if this library does not recognize a recorded setting, a required
+     *                                  setting is missing or incomplete, or a setting's value cannot be
+     *                                  read, such as an {@code object.date-min} that is no ISO-8601 date
      */
     public GeneratorConfig toGeneratorConfig() {
         GeneratorConfig.Builder builder = GeneratorConfig.builder()
@@ -477,8 +492,14 @@ public final class GenerationRecipe {
         String max = settings.get("object.date-max");
         if (min != null || max != null) {
             builder.objectDateRange(
-                    java.time.LocalDate.parse(requirePair("object.date-min", min)),
-                    java.time.LocalDate.parse(requirePair("object.date-max", max)));
+                    parseValue(
+                            "setting 'object.date-min'",
+                            requirePair("object.date-min", min),
+                            java.time.LocalDate::parse),
+                    parseValue(
+                            "setting 'object.date-max'",
+                            requirePair("object.date-max", max),
+                            java.time.LocalDate::parse));
         }
     }
 
@@ -568,6 +589,38 @@ public final class GenerationRecipe {
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException("Recipe key '" + key + "' must be a long", ex);
         }
+    }
+
+    /**
+     * The locale a recipe's language tag names. The tag must be well formed: {@link Locale#forLanguageTag}
+     * reads one that is not, such as {@code en_US}, as far as it can, which is the root locale there.
+     */
+    private static Locale parseLocale(String tag) {
+        parseValue("key '" + LOCALE_KEY + "'", tag, new Locale.Builder()::setLanguageTag);
+        return Locale.forLanguageTag(tag);
+    }
+
+    /** A value read by a parser of the JDK, whose failure becomes one that names the key or setting. */
+    private static <T> T parseValue(String name, String value, java.util.function.Function<String, T> parser) {
+        try {
+            return parser.apply(value);
+        } catch (java.time.DateTimeException | java.util.IllformedLocaleException ex) {
+            throw new IllegalArgumentException("Recipe " + name + " holds a value that cannot be read: " + value, ex);
+        }
+    }
+
+    /** Whether a locale's language tag reads back as an equal locale, as a recipe's locale must. */
+    static boolean isPortableLocale(Locale locale) {
+        return Locale.forLanguageTag(locale.toLanguageTag()).equals(locale);
+    }
+
+    private static Locale requirePortableLocale(Locale locale) {
+        Objects.requireNonNull(locale, "locale must not be null");
+        if (!isPortableLocale(locale)) {
+            throw new IllegalArgumentException("locale " + locale + " does not read back from its language tag, "
+                    + locale.toLanguageTag() + ", so a recipe cannot record it");
+        }
+        return locale;
     }
 
     private static void requireExact(Map<String, String> entries, String key, String expected) {

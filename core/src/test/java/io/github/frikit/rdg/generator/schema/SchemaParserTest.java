@@ -5,6 +5,7 @@
  */
 package io.github.frikit.rdg.generator.schema;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -2136,8 +2137,11 @@ class SchemaParserTest {
                             "d",
                             Map.of("e", new BigInteger("4"))));
             assertSameJson(List.of(List.of(1), List.of(List.of(2))), List.of(List.of(1.0), List.of(List.of(2.0f))));
-            // An array is written as a list.
-            assertSameJson(Map.of("ids", new long[] {1L, 2L}), Map.of("ids", List.of(1.0, 2.0)));
+            // An array is written as a list. Every record has its own copy of it, which equals no other array.
+            for (Object value : CombinedConstraints.values(Map.of(
+                    "const", Map.of("ids", new long[] {1L, 2L}), "enum", List.of(Map.of("ids", List.of(1.0, 2.0)))))) {
+                assertArrayEquals(new long[] {1L, 2L}, (long[]) ((Map<?, ?>) value).get("ids"));
+            }
             // So is the content of a nested schema's const or enum.
             List<Object> arrays = List.of(List.of(Map.of("id", 1.0)));
             assertEquals(

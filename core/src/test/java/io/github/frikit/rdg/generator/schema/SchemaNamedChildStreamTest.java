@@ -20,11 +20,16 @@ import io.github.frikit.rdg.generator.text.WordGenerator;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.function.Function;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -131,18 +136,72 @@ class SchemaNamedChildStreamTest {
     }
 
     @Test
-    @DisplayName("schemas without named streams, and fields with a source of their own, keep their values")
+    @DisplayName("a seeded schema keeps its named streams when its configuration has no portable recipe")
+    void seededSchemaWithoutRecipeKeepsNamedStreams() {
+        GeneratorConfig portable = GeneratorConfig.builder().seed(42L).build();
+        ExtensionModule module = new ExtensionModule() {
+            @Override
+            public String id() {
+                return "test.empty";
+            }
+
+            @Override
+            public void configure(ExtensionModuleContext context) {
+                // Installs nothing: the module only leaves the configuration without a recipe.
+            }
+        };
+        List<Map<String, Object>> expected = List.of(
+                pinnedRecord("Grace", "62-ls", "droushsuldchassiest", "smierdclou"),
+                pinnedRecord("Ivy", "02-us", "chogreasnermean", "glaeldstae"),
+                pinnedRecord("Benjamin", "86-rw", "fasgrourkpreert", "croandnund"));
+        assertEquals(expected, new Schema(portable, pinned(new Field(portable))).nextRecords(3));
+        // An object rule, an exclusion or a module has nothing to do with a schema, so none of them moves a
+        // value; they used to leave every column on one shared sequence.
+        for (GeneratorConfig other : List.of(
+                portable.toBuilder().objectExcludeField("ghost").build(),
+                portable.toBuilder().objectOverride(String.class, () -> "fixed").build(),
+                portable.toBuilder().install(module).build())) {
+            assertTrue(other.getGenerationRecipe().isEmpty());
+            assertEquals(expected, new Schema(other, pinned(new Field(other))).nextRecords(3));
+            // A column more leaves the others' values, as with a recipe.
+            Field field = new Field(other);
+            Map<String, SchemaValueProvider> wider = new LinkedHashMap<>();
+            wider.put("before", field.bind("person.first_name"));
+            wider.putAll(pinned(field));
+            List<Map<String, Object>> records = new Schema(other, wider).nextRecords(3);
+            for (int i = 0; i < 3; i++) {
+                assertEquals("before", records.get(i).keySet().iterator().next());
+                Map<String, Object> others = new LinkedHashMap<>(records.get(i));
+                others.remove("before");
+                assertEquals(expected.get(i), others);
+            }
+            // A parsed schema too.
+            Map<String, Object> properties = new LinkedHashMap<>();
+            properties.put("firstName", Map.of("type", "string"));
+            properties.put("email", Map.of());
+            assertEquals(
+                    List.of(
+                            Map.of("firstName", "Stella", "email", "landonhill@example.net"),
+                            Map.of("firstName", "Dennis", "email", "savannah_edwards@example.com")),
+                    SchemaParser.fromJsonSchema(Map.of("type", "object", "properties", properties), other)
+                            .nextRecords(2));
+        }
+        // A failure of such a schema has no recipe to print.
+        Schema broken =
+                new Schema(portable.toBuilder().objectExcludeField("ghost").build(), Map.of("broken", context -> {
+                    throw new IllegalStateException("fixture failure");
+                }));
+        assertTrue(assertThrows(SchemaGenerationException.class, broken::nextRecord)
+                .getReplayRecipe()
+                .isEmpty());
+    }
+
+    @Test
+    @DisplayName("schemas without a seed, and fields with a source of their own, keep their values")
     void otherSourcesKeepTheirValues() {
         GeneratorConfig portable = GeneratorConfig.builder().seed(42L).build();
-        // Seeded, but with no portable recipe, so the schema's columns share one sequential stream.
-        GeneratorConfig sequential =
-                portable.toBuilder().objectExcludeField("ghost").build();
-        assertEquals(
-                List.of(
-                        pinnedRecord("Victor", "84-ah", "vaerksmoondmeestsweeld", "fompfoo"),
-                        pinnedRecord("Kenneth", "58-ar", "slungproold", "theangrinsturtduit"),
-                        pinnedRecord("Mia", "22-dp", "dreerdzump", "trochemptoand")),
-                new Schema(sequential, pinned(new Field(sequential))).nextRecords(3));
+        // Without a seed there are no named streams: the schema's columns share one source.
+        GeneratorConfig unseeded = GeneratorConfig.defaults();
         // A field whose configuration owns its random source keeps it, even in a schema with named streams.
         Field owned = new Field(GeneratorConfig.builder().random(new Random(5L)).build());
         assertEquals(
@@ -157,7 +216,7 @@ class SchemaNamedChildStreamTest {
         GeneratorConfig factory =
                 GeneratorConfig.builder().randomFactory(() -> new Random(5L)).build();
         assertEquals(
-                new Schema(sequential, pinned(new Field(factory))).nextRecords(3),
+                new Schema(unseeded, pinned(new Field(factory))).nextRecords(3),
                 new Schema(portable, pinned(new Field(factory))).nextRecords(3));
         GeneratorConfig secure = GeneratorConfig.builder().secureRandom().build();
         assertNotEquals(
@@ -167,15 +226,149 @@ class SchemaNamedChildStreamTest {
         ProviderTemplateGenerator template = new ProviderTemplateGenerator("{firstname} ##-?? {word}", portable);
         assertEquals("Victor 84-ah vaerksmoondmeestsweeld", template.generate());
         assertEquals("Kenneth 58-ar fompfoo", template.generate());
-        // A parsed schema without a portable recipe.
+        // A caller-owned source has no seed to derive streams from: the schema's columns, and the members
+        // of a nested object, draw from it in turn.
+        Map<String, SchemaValueProvider> members = new LinkedHashMap<>();
+        members.put("first", context -> context.random().nextInt(1000));
+        members.put("second", context -> context.random().nextInt(1000));
+        Map<String, SchemaValueProvider> columns = new LinkedHashMap<>();
+        columns.put("before", context -> context.random().nextInt(1000));
+        columns.put("nested", new Field(portable).nested(members));
+        Random expected = new Random(9L);
+        Map<String, Object> record =
+                new Schema(GeneratorConfig.builder().random(new Random(9L)).build(), columns).nextRecord();
+        assertEquals(expected.nextInt(1000), record.get("before"));
+        assertEquals(Map.of("first", expected.nextInt(1000), "second", expected.nextInt(1000)), record.get("nested"));
+    }
+
+    @Test
+    @DisplayName("the members of a nested object draw from streams of their own, whatever their order")
+    void nestedMembersDrawFromTheirOwnStreams() {
+        Field field = new Field(CONFIG);
+        Map<String, SchemaValueProvider> members = new LinkedHashMap<>();
+        members.put("city", field.bind("address.city"));
+        members.put("zip", field.bind("address.postal_code"));
+        members.put("draw", context -> context.random().nextLong());
+        List<Map<String, Object>> records = nestedRecords(field.nested(members));
+
+        // The same members in the other order: the same values, in that order.
+        List<Map<String, Object>> reversed = nestedRecords(field.nested(reversed(members)));
+        assertEquals(records, reversed);
+        assertEquals(
+                List.of("draw", "zip", "city"),
+                List.copyOf(nested(reversed.get(0)).keySet()));
+        // A member more leaves the others' values.
+        Map<String, SchemaValueProvider> wider = new LinkedHashMap<>();
+        wider.put("extra", field.bind("address.city"));
+        wider.putAll(members);
+        List<Map<String, Object>> widened = nestedRecords(field.nested(wider));
+        for (int i = 0; i < records.size(); i++) {
+            Map<String, Object> others = new LinkedHashMap<>(nested(widened.get(i)));
+            others.remove("extra");
+            assertEquals(nested(records.get(i)), others);
+        }
+        // Members of one name in two objects differ, as do the objects of a list, and equal members differ.
+        Map<String, SchemaValueProvider> draws = new LinkedHashMap<>();
+        draws.put("a", context -> context.random().nextLong());
+        draws.put("b", context -> context.random().nextLong());
+        Map<String, SchemaValueProvider> columns = new LinkedHashMap<>();
+        columns.put("one", field.nested(draws));
+        columns.put("two", field.nested(draws));
+        columns.put("list", field.list(field.nested(draws), 3, 3));
+        Map<String, Object> record = new Schema(CONFIG, columns).nextRecord();
+        Set<Object> distinct = new HashSet<>();
+        distinct.addAll(((Map<?, ?>) record.get("one")).values());
+        distinct.addAll(((Map<?, ?>) record.get("two")).values());
+        for (Object item : (List<?>) record.get("list")) {
+            distinct.addAll(((Map<?, ?>) item).values());
+        }
+        assertEquals(10, distinct.size(), record.toString());
+        // A recipe replays them.
+        GeneratorConfig replay = CONFIG.getGenerationRecipe().orElseThrow().toGeneratorConfig();
+        assertEquals(record, new Schema(replay, columns).nextRecord());
+    }
+
+    @Test
+    @DisplayName("the properties of a parsed object and the keys of a payload template draw from streams of their own")
+    void parsedPropertiesAndTemplateKeysDrawFromTheirOwnStreams() {
         Map<String, Object> properties = new LinkedHashMap<>();
-        properties.put("firstName", Map.of("type", "string"));
-        properties.put("email", Map.of());
+        properties.put("city", Map.of("type", "string"));
+        properties.put("count", Map.of("type", "integer", "minimum", 0, "maximum", 1_000_000));
+        properties.put("code", Map.of("type", "string", "pattern", "^[A-Z]{8}$"));
+        Function<Map<String, ?>, List<Map<String, Object>>> parsed = nestedProperties -> SchemaParser.fromJsonSchema(
+                        Map.of(
+                                "type",
+                                "object",
+                                "properties",
+                                Map.of("address", Map.of("type", "object", "properties", nestedProperties))),
+                        CONFIG)
+                .nextRecords(3);
+        List<Map<String, Object>> records = parsed.apply(properties);
+        assertEquals(records, parsed.apply(reversed(properties)));
+        Map<String, Object> wider = new LinkedHashMap<>();
+        wider.put("extra", Map.of("type", "integer"));
+        wider.putAll(properties);
+        List<Map<String, Object>> widened = parsed.apply(wider);
+        for (int i = 0; i < records.size(); i++) {
+            Map<String, Object> others = new LinkedHashMap<>(nested(widened.get(i)));
+            others.remove("extra");
+            assertEquals(nested(records.get(i)), others);
+        }
+
+        Field field = new Field(CONFIG);
+        Map<Object, Object> payload = new LinkedHashMap<>();
+        payload.put("customer", "{{person.full_name}}");
+        payload.put("reference", "ORD-####");
+        payload.put(7, List.of("{{text.word}}", "{{text.word}}"));
+        List<Map<String, Object>> templated = nestedRecords(field.template(payload));
+        assertEquals(templated, nestedRecords(field.template(reversed(payload))));
+        payload.put("extra", "{{person.email}}");
+        List<Map<String, Object>> widenedPayload = nestedRecords(field.template(payload));
+        for (int i = 0; i < templated.size(); i++) {
+            Map<Object, Object> others = new LinkedHashMap<>(nested(widenedPayload.get(i)));
+            others.remove("extra");
+            assertEquals(nested(templated.get(i)), others);
+        }
+    }
+
+    @Test
+    @DisplayName("the members of nested objects keep the values their streams first gave")
+    void nestedMemberValuesArePinned() {
+        GeneratorConfig portable = GeneratorConfig.builder().seed(42L).build();
+        Field field = new Field(portable);
+        Map<String, SchemaValueProvider> members = new LinkedHashMap<>();
+        members.put("city", field.bind("address.city"));
+        members.put("zip", field.bind("address.postal_code"));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("customer", "{{person.full_name}}");
+        payload.put("reference", "ORD-####");
+        Map<String, SchemaValueProvider> columns = new LinkedHashMap<>();
+        columns.put("address", field.nested(members));
+        columns.put("payload", field.template(payload));
         assertEquals(
                 List.of(
-                        Map.of("firstName", "Victor", "email", "caroline.tran@example.com"),
-                        Map.of("firstName", "Kenneth", "email", "steven_mitchell@example.net")),
-                SchemaParser.fromJsonSchema(Map.of("type", "object", "properties", properties), sequential)
+                        Map.of(
+                                "address", Map.of("city", "Birmingham", "zip", "76475"),
+                                "payload", Map.of("customer", "Maxwell Sanchez", "reference", "ORD-5950")),
+                        Map.of(
+                                "address", Map.of("city", "Honolulu", "zip", "47528"),
+                                "payload", Map.of("customer", "Sofia Wilson", "reference", "ORD-1160"))),
+                new Schema(portable, columns).nextRecords(2));
+
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("city", Map.of("type", "string"));
+        properties.put("count", Map.of("type", "integer", "minimum", 0, "maximum", 1000));
+        assertEquals(
+                List.of(
+                        Map.of("address", Map.of("city", "Birmingham", "count", 990)),
+                        Map.of("address", Map.of("city", "Honolulu", "count", 706))),
+                SchemaParser.fromJsonSchema(
+                                Map.of(
+                                        "type",
+                                        "object",
+                                        "properties",
+                                        Map.of("address", Map.of("type", "object", "properties", properties))),
+                                portable)
                         .nextRecords(2));
     }
 
@@ -313,19 +506,53 @@ class SchemaNamedChildStreamTest {
     }
 
     @Test
-    @DisplayName("a seeded column whose name holds a line break is rejected as a stream identity, as before")
-    void seededColumnNameWithLineBreakIsRejected() {
-        for (String name : List.of("line\nbreak", "carriage\rreturn")) {
-            Schema schema = new Schema(CONFIG, orderedFields("first", name));
+    @DisplayName("a column whose name holds a line break is rejected when the schema is built, seeded or not")
+    void columnNameWithLineBreakIsRejected() {
+        Map<String, String> escaped = Map.of("line\nbreak", "line\\nbreak", "carriage\rreturn", "carriage\\rreturn");
+        for (Map.Entry<String, String> name : escaped.entrySet()) {
+            for (GeneratorConfig config : List.of(CONFIG, GeneratorConfig.defaults())) {
+                IllegalArgumentException error = assertThrows(
+                        IllegalArgumentException.class,
+                        () -> new Schema(config, orderedFields("first", name.getKey())));
 
-            SchemaGenerationException error = assertThrows(SchemaGenerationException.class, schema::nextRecord);
-
-            assertTrue(error.getCause() instanceof IllegalArgumentException, name);
-            assertEquals(
-                    "streamIdentity must be a non-blank single-line value",
-                    error.getCause().getMessage(),
-                    name);
+                assertEquals(
+                        "field names must not hold a line break, got: \"" + name.getValue() + "\"", error.getMessage());
+            }
+            // A parsed schema is one too, and so fails while it is parsed.
+            Map<String, Object> properties = Map.of(name.getKey(), Map.of("type", "string"));
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> SchemaParser.fromJsonSchema(Map.of("type", "object", "properties", properties)));
         }
+        // A tab or a line separator is no line break of a stream's name.
+        assertEquals(
+                List.of("tab\tbed", "separated\u2028"),
+                List.copyOf(new Schema(CONFIG, orderedFields("tab\tbed", "separated\u2028"))
+                        .nextRecord()
+                        .keySet()));
+    }
+
+    /** The first three records of a seeded schema whose one column is a nested object. */
+    private static List<Map<String, Object>> nestedRecords(SchemaValueProvider nested) {
+        Map<String, SchemaValueProvider> columns = new LinkedHashMap<>();
+        columns.put("address", nested);
+        return new Schema(CONFIG, columns).nextRecords(3);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <K> Map<K, Object> nested(Map<String, Object> record) {
+        return (Map<K, Object>) record.get("address");
+    }
+
+    /** The same entries in the opposite order. */
+    private static <K, V> Map<K, V> reversed(Map<K, V> map) {
+        List<K> keys = new ArrayList<>(map.keySet());
+        Collections.reverse(keys);
+        Map<K, V> reversed = new LinkedHashMap<>();
+        for (K key : keys) {
+            reversed.put(key, map.get(key));
+        }
+        return reversed;
     }
 
     /** A record of the benchmark's columns, in their order. */

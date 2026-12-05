@@ -995,7 +995,10 @@ public final class GeneratorConfig {
      *
      * <p>Unseeded, secure, caller-owned, callback-backed, or custom-registry configurations have
      * state that cannot be replayed safely, so they return an empty result rather than a partial
-     * recipe that would misrepresent the generated fixture.
+     * recipe that would misrepresent the generated fixture. So does a configuration whose locale its
+     * language tag, which a recipe records, does not read back as an equal {@link Locale}, such as
+     * {@code new Locale("no", "NO", "NY")}, whose tag is {@code nn-NO}: its recipe would replay in another
+     * locale.
      */
     public Optional<GenerationRecipe> getGenerationRecipe() {
         if (!isPortableRecipeConfiguration()) {
@@ -1060,6 +1063,7 @@ public final class GeneratorConfig {
         // Each random-source setter of the builder clears the others, so a present seed excludes a
         // caller-owned or secure source, and seed ownership is the only random-source condition here.
         return seed.isPresent()
+                && GenerationRecipe.isPortableLocale(locale)
                 && registryContext == DataRegistryContext.globalDefault()
                 && extensionRegistry.getModuleIds().isEmpty()
                 && objectSemanticRegistry == SemanticFieldRegistry.defaults()

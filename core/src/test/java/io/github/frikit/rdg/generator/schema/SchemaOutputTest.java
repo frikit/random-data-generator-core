@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -97,13 +98,93 @@ class SchemaOutputTest {
     }
 
     @Test
-    @DisplayName("TOML rejects null values while JSON and YAML preserve them")
-    void tomlRejectsNullValues() {
+    @DisplayName("TOML leaves out a null field or member, which JSON and YAML write, and rejects a null array item")
+    void tomlLeavesOutNullValues() {
         Schema schema = new Schema(Map.of("missing", ctx -> null));
 
         assertEquals("[{\"missing\":null}]\n", schema.toJson(1));
         assertEquals("- missing: null\n", schema.toYaml(1));
-        assertThrows(IllegalArgumentException.class, () -> schema.toToml(1));
+        // TOML has no null, and writes an absent value by leaving its key out; this record was rejected.
+        assertEquals("[[records]]\n", schema.toToml(1));
+
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("first", null);
+        meta.put("count", 1);
+        meta.put("absent", Optional.empty());
+        meta.put("text", "x");
+        Map<String, Object> none = new LinkedHashMap<>();
+        none.put("only", null);
+        Map<String, SchemaValueProvider> fields = new LinkedHashMap<>();
+        fields.put("name", ctx -> "Ada");
+        fields.put("missing", ctx -> null);
+        fields.put("absent", ctx -> Optional.empty());
+        fields.put("meta", ctx -> meta);
+        fields.put("none", ctx -> none);
+        fields.put("rows", ctx -> List.of(meta, none));
+        fields.put("last", ctx -> 2);
+
+        assertEquals(
+                "[[records]]\n"
+                        + "name = \"Ada\"\n"
+                        + "meta = { count = 1, text = \"x\" }\n"
+                        + "none = {}\n"
+                        + "rows = [{ count = 1, text = \"x\" }, {}]\n"
+                        + "last = 2\n",
+                new Schema(fields).toToml(1));
+
+        // An array cannot leave an item out without moving the ones after it.
+        for (SchemaValueProvider items : List.<SchemaValueProvider>of(
+                ctx -> Arrays.asList(1, null), ctx -> Map.of("inner", Arrays.asList(Optional.empty())))) {
+            IllegalArgumentException error =
+                    assertThrows(IllegalArgumentException.class, () -> new Schema(Map.of("items", items)).toToml(1));
+            assertEquals(
+                    "TOML does not support null values in arrays; a null field or member is left out",
+                    error.getMessage());
+        }
+    }
+
+    @Test
+    @DisplayName("YAML writes a number with an exponent with a fraction and a signed exponent")
+    void yamlWritesExponentsAsBothVersionsReadThem() {
+        Map<String, SchemaValueProvider> fields = new LinkedHashMap<>();
+        fields.put("big", ctx -> 1.0E7);
+        fields.put("small", ctx -> 1.0E-5);
+        fields.put("negative", ctx -> -1.2345678901234567E19);
+        fields.put("decimal", ctx -> new BigDecimal("1E+3"));
+        fields.put("tiny", ctx -> new BigDecimal("1.5E-7"));
+        fields.put("single", ctx -> 1.0E10f);
+        fields.put("plain", ctx -> 12.5);
+        fields.put("whole", ctx -> 7);
+        fields.put("text", ctx -> "1.0E7");
+        fields.put("list", ctx -> List.of(3.0E8, Map.of("inner", new BigDecimal("2E+2"))));
+
+        // A YAML 1.1 parser reads 1.0E7 and 1E+3, as Java writes them, as strings.
+        assertEquals(
+                "- big: 1.0E+7\n"
+                        + "  small: 1.0E-5\n"
+                        + "  negative: -1.2345678901234567E+19\n"
+                        + "  decimal: 1.0E+3\n"
+                        + "  tiny: 1.5E-7\n"
+                        + "  single: 1.0E+10\n"
+                        + "  plain: 12.5\n"
+                        + "  whole: 7\n"
+                        + "  text: \"1.0E7\"\n"
+                        + "  list:\n"
+                        + "    - 3.0E+8\n"
+                        + "    - inner: 2.0E+2\n",
+                new Schema(fields).toYaml(1));
+        // The other formats keep the form Java writes, which their parsers read.
+        assertEquals(
+                "[{\"big\":1.0E7,\"small\":1.0E-5,\"negative\":-1.2345678901234567E19,\"decimal\":1E+3,"
+                        + "\"tiny\":1.5E-7,\"single\":1.0E10,\"plain\":12.5,\"whole\":7,\"text\":\"1.0E7\","
+                        + "\"list\":[3.0E8,{\"inner\":2E+2}]}]\n",
+                new Schema(fields).toJson(1));
+        assertEquals(
+                "JSON does not support non-finite numbers: NaN",
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> new Schema(Map.of("value", ctx -> Double.NaN)).toYaml(1))
+                        .getMessage());
     }
 
     @Test

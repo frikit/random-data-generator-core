@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.frikit.rdg.generator.Generator;
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.Generators;
+import io.github.frikit.rdg.generator.schema.Field;
 import io.github.frikit.rdg.generator.schema.Schema;
 import io.github.frikit.rdg.generator.schema.SchemaParser;
 import io.github.frikit.rdg.generator.schema.SchemaProjection;
@@ -111,6 +112,26 @@ class NullableSchemaRecordsTest {
         assertEquals("Ada", record.get("name"));
         assertTrue(record.containsKey("gone"));
         assertNull(record.get("gone"));
+    }
+
+    @Test
+    @DisplayName("withSample and Field.constant take a null, whose schema is the type null")
+    void nullSampleAndConstant() {
+        SchemaValueProvider sampled = SchemaValueProvider.withSample(context -> null, null);
+        SchemaValueProvider constant = new Field().constant(null);
+        Map<String, SchemaValueProvider> fields = new LinkedHashMap<>();
+        fields.put("sampled", sampled);
+        fields.put("constant", constant);
+        Schema schema = Generators.ofSchema(GeneratorConfig.builder().seed(42L).build(), fields);
+
+        Map<String, @Nullable Object> record = schema.nextRecord();
+
+        assertEquals(Map.of("type", "null"), sampled.jsonSchema());
+        assertEquals(Map.of("type", "null"), constant.jsonSchema());
+        assertTrue(record.containsKey("sampled"));
+        assertNull(record.get("sampled"));
+        assertTrue(record.containsKey("constant"));
+        assertNull(record.get("constant"));
     }
 
     @Test

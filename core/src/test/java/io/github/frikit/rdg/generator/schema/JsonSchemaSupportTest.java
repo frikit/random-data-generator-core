@@ -183,8 +183,7 @@ class JsonSchemaSupportTest {
                         .get("type"));
         assertEquals(
                 "number", nestedSchema(schema, "properties", "upper", "items").get("type"));
-        assertEquals(
-                "integer", nestedSchema(schema, "properties", "lower", "items").get("type"));
+        assertEquals(Map.of(), nestedSchema(schema, "properties", "lower", "items"));
         assertEquals(Map.of(), nestedSchema(schema, "properties", "unbounded", "items"));
         assertEquals("string", nestedSchema(schema, "properties", "state").get("type"));
         assertEquals(

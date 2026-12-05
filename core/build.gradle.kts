@@ -131,6 +131,7 @@ pitest {
             "io.github.frikit.rdg.generator.color.ColorGenerator",
             "io.github.frikit.rdg.generator.finance.CryptoAddressGenerator",
             "io.github.frikit.rdg.generator.identifier.UuidGenerator",
+            "io.github.frikit.rdg.generator.schema.MemberStreams",
             "io.github.frikit.rdg.generator.schema.Schema",
             "io.github.frikit.rdg.generator.schema.SchemaParser",
             "io.github.frikit.rdg.generator.schema.SchemaValueProvider",

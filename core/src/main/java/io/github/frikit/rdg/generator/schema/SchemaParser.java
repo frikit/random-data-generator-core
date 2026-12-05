@@ -19,14 +19,17 @@ import io.github.frikit.rdg.generator.network.HostnameGenerator;
 import io.github.frikit.rdg.generator.network.IPv4Generator;
 import io.github.frikit.rdg.generator.network.IPv6Generator;
 import io.github.frikit.rdg.generator.network.UrlGenerator;
+import java.lang.reflect.Array;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -35,6 +38,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Function;
@@ -57,7 +61,9 @@ import org.jspecify.annotations.Nullable;
  *       int32 and int64 as integers and float and double as ranges for numbers. No standard validator checks
  *       any other format, so it gets the same values as no format</li>
  *   <li>{@code enum} — random selection from enumerated values</li>
- *   <li>{@code const} — constant value</li>
+ *   <li>{@code const} — constant value; a {@code const} or {@code enum} value that is a map, list, set or
+ *       array is copied when the schema is parsed and again for every record, at every depth, so a change
+ *       to the document afterwards, or to a generated record, reaches no other record</li>
  *   <li>{@code minimum}/{@code maximum}/{@code exclusiveMinimum}/{@code exclusiveMaximum} — bounded
  *       numeric generation, including OpenAPI 3.0's boolean exclusive flags</li>
  *   <li>{@code multipleOf} — exact multiples: an integer stays an {@code Integer} or {@code Long}, and a
@@ -82,8 +88,11 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A type list may contain one concrete supported type plus {@code null}. Empty, malformed, and
  * unsupported type declarations, non-string formats, empty or malformed enums, an {@code items} that is no
- * schema, boolean, or list of them, and malformed {@code required}, {@code additionalProperties}, and
- * {@code dependencies} values and counts are rejected with their schema path. A count is read exactly, and
+ * schema, boolean, or list of them, a {@code minimum} or {@code maximum} that is no finite number, an
+ * {@code exclusiveMinimum} or {@code exclusiveMaximum} that is neither one nor a boolean, a {@code pattern}
+ * that is no string, a {@code nullable} that is no boolean, and malformed {@code required},
+ * {@code additionalProperties}, and {@code dependencies} values and counts are rejected with their schema
+ * path, a JSON null for any of them included. A count is read exactly, and
  * a generated value holds at most 1,000,000 characters, items, or members, so a minimum above that fails
  * with its keyword, value, and path, a larger maximum, declared or configured, draws no more, and an object
  * that would hold more properties fails with its path. A list of items holds the whole tuple by default, and {@code additionalItems} is read only
@@ -95,6 +104,11 @@ import org.jspecify.annotations.Nullable;
  * composition ({@code $ref}, {@code allOf}, {@code anyOf}, {@code oneOf}, schema dependencies, and related
  * conditional keywords) are rejected with a schema path because this parser has no resolver or composition
  * semantics.
+ *
+ * <p>A document may nest 100 schemas one inside another, the root among them, and a {@code const} or
+ * {@code enum} value 100 maps, lists, sets, arrays or Optionals. One nested deeper, or a value that holds
+ * itself, is rejected with the path where it passes the limit, as an {@link IllegalArgumentException} like
+ * any other malformed document, so a document from outside cannot overflow the stack.
  *
  * <p>Constraints apply together, and a keyword constrains only values of its own JSON type. A
  * {@code const} or {@code enum} value must meet the other constraints, and an {@code enum} keeps only
@@ -171,6 +185,14 @@ public final class SchemaParser {
      * draws no more than it.
      */
     private static final int SIZE_LIMIT = 1_000_000;
+
+    /**
+     * The most schemas one inside another, the root among them, and the most values one inside another in a
+     * {@code const} or an {@code enum} value. Parsing, generating and writing each recurse for every one, so
+     * a document nested deeper, as one from outside can be, fails with its path, where it would overflow the
+     * stack of a thread with a small one.
+     */
+    private static final int DEPTH_LIMIT = 100;
 
     /** The keywords that constrain a number, an integer among them. */
     private static final List<String> NUMERIC_KEYWORDS =
@@ -441,6 +463,10 @@ public final class SchemaParser {
             throw new IllegalArgumentException("Recursive JSON Schema map is unsupported at " + path);
         }
         try {
+            if (visiting.size() > DEPTH_LIMIT) {
+                throw new IllegalArgumentException(
+                        "JSON Schema is nested more than " + DEPTH_LIMIT + " schemas deep at " + path);
+            }
             for (String keyword : UNSUPPORTED_KEYWORDS) {
                 if (schema.containsKey(keyword)) {
                     throw new IllegalArgumentException("Unsupported JSON Schema keyword '" + keyword + "' at " + path);
@@ -515,6 +541,34 @@ public final class SchemaParser {
             if (!(enumValues instanceof List<?> values) || values.isEmpty()) {
                 throw new IllegalArgumentException("JSON Schema enum must be a non-empty list at " + path);
             }
+            for (Object value : values) {
+                if (deeperThan(value, DEPTH_LIMIT)) {
+                    throw tooDeep("enum value", path);
+                }
+            }
+        }
+        if (deeperThan(schema.get("const"), DEPTH_LIMIT)) {
+            throw tooDeep("const", path);
+        }
+
+        for (String keyword : List.of("minimum", "maximum")) {
+            if (schema.containsKey(keyword) && !isFinite(schema.get(keyword))) {
+                throw new IllegalArgumentException("JSON Schema " + keyword + " must be a finite number at " + path);
+            }
+        }
+        for (String keyword : List.of("exclusiveMinimum", "exclusiveMaximum")) {
+            if (schema.containsKey(keyword)
+                    && !(schema.get(keyword) instanceof Boolean)
+                    && !isFinite(schema.get(keyword))) {
+                throw new IllegalArgumentException(
+                        "JSON Schema " + keyword + " must be a finite number or a boolean at " + path);
+            }
+        }
+        if (schema.containsKey("pattern") && !(schema.get("pattern") instanceof String)) {
+            throw new IllegalArgumentException("JSON Schema pattern must be a string at " + path);
+        }
+        if (schema.containsKey("nullable") && !(schema.get("nullable") instanceof Boolean)) {
+            throw new IllegalArgumentException("JSON Schema nullable must be a boolean at " + path);
         }
 
         if (schema.containsKey("format") && !(schema.get("format") instanceof String)) {
@@ -551,9 +605,56 @@ public final class SchemaParser {
                 throw new IllegalArgumentException(
                         "JSON Schema type lists may contain one concrete type plus null at " + path);
             }
-        } else if (type != null) {
+        } else if (schema.containsKey("type")) {
             throw new IllegalArgumentException("JSON Schema type must be a string or list at " + path);
         }
+    }
+
+    /** Whether a value is a number that is neither NaN nor infinite, as a bound must be. */
+    private static boolean isFinite(@Nullable Object value) {
+        if (!(value instanceof Number number)) {
+            return false;
+        }
+        try {
+            decimal(number);
+            return true;
+        } catch (NumberFormatException notFinite) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether a value holds values more than {@code depth} deep: the members of a map, the items of a list,
+     * set or array, and the content of an Optional, which are what the writers and the comparison of JSON
+     * values go into. A value that holds itself is deeper than any depth.
+     */
+    private static boolean deeperThan(@Nullable Object value, int depth) {
+        Iterable<?> held;
+        if (value instanceof Map<?, ?> map) {
+            held = map.values();
+        } else if (value instanceof Optional<?> optional) {
+            held = Collections.singletonList(optional.orElse(null));
+        } else if (value instanceof Iterable<?> items) {
+            held = items;
+        } else if (value instanceof Object[] array) {
+            held = Arrays.asList(array);
+        } else {
+            return false;
+        }
+        if (depth == 0) {
+            return true;
+        }
+        for (Object inner : held) {
+            if (deeperThan(inner, depth - 1)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static IllegalArgumentException tooDeep(String holder, String path) {
+        return new IllegalArgumentException(
+                "JSON Schema " + holder + " is nested more than " + DEPTH_LIMIT + " values deep at " + path);
     }
 
     /** Whether a value is a schema: an object, or true or false, which allow any value or none. */
@@ -718,16 +819,21 @@ public final class SchemaParser {
     private static SchemaValueProvider resolveProvider(
             String fieldName, String path, Map<String, Object> fieldSchema, Field field, GeneratorConfig config) {
         // const and enum name their values outright, but the other constraints still apply to them.
+        // Each is copied here, and again for every record: see snapshot.
         if (fieldSchema.containsKey("const")) {
             Object constValue = fieldSchema.get("const");
             allowedValues(Collections.singletonList(constValue), fieldSchema, path);
-            return ctx -> constValue;
+            Object named = snapshot(constValue);
+            return ctx -> snapshot(named);
         }
 
         // enum: random selection
         if (fieldSchema.containsKey("enum")) {
-            List<?> values = allowedValues((List<?>) fieldSchema.get("enum"), fieldSchema, path);
-            return ctx -> values.get(ctx.random().nextInt(values.size()));
+            List<@Nullable Object> values = new ArrayList<>();
+            for (Object value : allowedValues((List<?>) fieldSchema.get("enum"), fieldSchema, path)) {
+                values.add(snapshot(value));
+            }
+            return ctx -> snapshot(values.get(ctx.random().nextInt(values.size())));
         }
 
         String schemaType = typeOf(fieldSchema);
@@ -748,6 +854,55 @@ public final class SchemaParser {
             // another type, so string constraints apply to it too.
             default -> resolveString(fieldName, path, fieldSchema, format, field, config);
         };
+    }
+
+    /**
+     * A copy of a const or enum value that shares no map, list, set or array with it, at any depth. The
+     * parser keeps one, so that a later change to the schema document changes no record, and every record
+     * gets one of its own, so that a change to a generated record reaches neither the schema nor a later
+     * record. Any other value, such as a string, a number or a date, is given as it is.
+     */
+    private static @Nullable Object snapshot(@Nullable Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<@Nullable Object, @Nullable Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> member : map.entrySet()) {
+                copy.put(member.getKey(), snapshot(member.getValue()));
+            }
+            return copy;
+        }
+        if (value instanceof List<?> list) {
+            List<@Nullable Object> copy = new ArrayList<>(list.size());
+            for (Object item : list) {
+                copy.add(snapshot(item));
+            }
+            return copy;
+        }
+        if (value instanceof Set<?> set) {
+            Set<@Nullable Object> copy = new LinkedHashSet<>();
+            for (Object item : set) {
+                copy.add(snapshot(item));
+            }
+            return copy;
+        }
+        if (value instanceof Object[] array) {
+            Object[] copy = array.clone();
+            Class<?> itemType = copy.getClass().getComponentType();
+            for (int i = 0; i < copy.length; i++) {
+                // An array of a narrower type keeps an item whose copy it cannot hold, such as a TreeMap.
+                Object item = snapshot(copy[i]);
+                if (itemType.isInstance(item)) {
+                    copy[i] = item;
+                }
+            }
+            return copy;
+        }
+        if (value != null && value.getClass().isArray()) {
+            int length = Array.getLength(value);
+            Object copy = Array.newInstance(value.getClass().getComponentType(), length);
+            System.arraycopy(value, 0, copy, 0, length);
+            return copy;
+        }
+        return value;
     }
 
     private static List<?> allowedValues(List<?> values, Map<?, ?> schema, String path) {
@@ -1756,7 +1911,14 @@ public final class SchemaParser {
             taken.add(name);
             taken.addAll(needed);
         });
+        Map<String, byte[]> identities = new HashMap<>();
+        for (String name : members) {
+            identities.put(name, MemberStreams.identity(name));
+        }
         return ctx -> {
+            // Each member draws from a stream of its own where the schema has a seed, so its value depends
+            // neither on the order of the properties nor on which others there are.
+            MemberStreams streams = new MemberStreams(ctx);
             Set<String> kept = new HashSet<>(members);
             while (kept.size() > most) {
                 // Only a group that no other kept property depends on can be left out.
@@ -1771,13 +1933,16 @@ public final class SchemaParser {
             Map<String, Object> object = new LinkedHashMap<>();
             for (Map.Entry<String, SchemaValueProvider> member : memberProviders.entrySet()) {
                 if (kept.contains(member.getKey())) {
-                    object.put(member.getKey(), member.getValue().generate(ctx));
+                    object.put(
+                            member.getKey(),
+                            member.getValue()
+                                    .generate(streams.member(Objects.requireNonNull(identities.get(member.getKey())))));
                 }
             }
             for (int next = 1; object.size() < fewest; next++) {
                 String name = "property" + next;
                 if (!taken.contains(name)) {
-                    object.put(name, additionalValue.generate(ctx));
+                    object.put(name, additionalValue.generate(streams.member(MemberStreams.identity(name))));
                 }
             }
             return object;
