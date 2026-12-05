@@ -193,6 +193,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `CONSTRAINT_CONFLICT` instead of being left `null`. A concrete sorted set, such as a `ConcurrentSkipListSet`,
   whose order treats two generated elements as equal is topped up in that order, so it holds its size and its
   `@Size(min)`, or fails as a `CONSTRAINT_CONFLICT`; it held fewer elements before. Other sets draw as before.
+- A generic member whose type argument uses a type variable of its owner inside a parameterized type, such as
+  `Grow<List<T>> inner` in a `record Grow<T>`, now takes the owner's binding there too, so inside a `Grow<String>`
+  it is a `Grow<List<String>>`. It failed below the first level before, with `Could not generate nested value` for
+  the variable.
 
 ### Removed
 

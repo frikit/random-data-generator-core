@@ -99,6 +99,7 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.Stack;
+import java.util.StringJoiner;
 import java.util.TimeZone;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -3138,22 +3139,78 @@ final class FieldGeneratorResolver {
         Map<TypeVariable<?>, Type> declaredBindings =
                 new LinkedHashMap<>(ResolvedType.bindingsFor(generationType.declaredType()));
         // The declared type's own arguments are written in this object's type variables, so one that names
-        // a variable is read as this object binds it. A recursive generic member, such as Node<T> next inside
-        // a Node<String>, or Pair<B, A> inside a Pair<A, B>, rebinds the same variables in the nested object,
-        // where they would name themselves. The bindings of the declared class's superclasses are written in
-        // the nested object's own variables, and are left as they are.
+        // a variable, or holds one, is read as this object binds it. A recursive generic member, such as
+        // Node<T> next inside a Node<String>, Pair<B, A> inside a Pair<A, B>, or Grow<List<T>> inside a
+        // Grow<String>, rebinds the same variables in the nested object, where they would name themselves.
+        // The bindings of the declared class's superclasses are written in the nested object's own
+        // variables, and are left as they are.
         Class<?> declaredClass = Objects.requireNonNull(generationType.rawClass(), "a nested type is resolved");
         for (TypeVariable<?> parameter : declaredClass.getTypeParameters()) {
-            declaredBindings.computeIfPresent(
-                    parameter,
-                    (ignored, argument) -> argument instanceof TypeVariable<?> outer
-                            ? typeBindings.getOrDefault(outer, argument)
-                            : argument);
+            declaredBindings.computeIfPresent(parameter, (ignored, argument) -> substitute(argument, typeBindings));
         }
         bindings.putAll(declaredBindings);
         // A mapped or sealed subclass of a generic declared type takes its arguments.
         bindings.putAll(ResolvedType.subtypeArguments(nestedBindings, declaredBindings));
         return Map.copyOf(bindings);
+    }
+
+    /**
+     * A type with the variables that {@code bindings} binds replaced by their types, also inside the
+     * arguments of a parameterized type, as {@code List<T>} reads as {@code List<String>} where {@code T} is
+     * bound to {@code String}. A wildcard and an array are left as they are.
+     */
+    static Type substitute(Type type, Map<TypeVariable<?>, Type> bindings) {
+        if (type instanceof TypeVariable<?> variable) {
+            return bindings.getOrDefault(variable, type);
+        }
+        if (type instanceof ParameterizedType parameterized) {
+            Type[] arguments = parameterized.getActualTypeArguments();
+            for (int i = 0; i < arguments.length; i++) {
+                arguments[i] = substitute(arguments[i], bindings);
+            }
+            return new SubstitutedType((Class<?>) parameterized.getRawType(), arguments, parameterized.getOwnerType());
+        }
+        return type;
+    }
+
+    /** A parameterized type whose arguments {@link #substitute} has replaced. */
+    private static final class SubstitutedType implements ParameterizedType {
+
+        private final Class<?> rawType;
+
+        private final Type[] arguments;
+
+        private final @Nullable Type ownerType;
+
+        private SubstitutedType(Class<?> rawType, Type[] arguments, @Nullable Type ownerType) {
+            this.rawType = rawType;
+            this.arguments = arguments;
+            this.ownerType = ownerType;
+        }
+
+        @Override
+        public Type[] getActualTypeArguments() {
+            return arguments.clone();
+        }
+
+        @Override
+        public Type getRawType() {
+            return rawType;
+        }
+
+        @Override
+        public @Nullable Type getOwnerType() {
+            return ownerType;
+        }
+
+        @Override
+        public String toString() {
+            StringJoiner joined = new StringJoiner(", ", rawType.getTypeName() + "<", ">");
+            for (Type argument : arguments) {
+                joined.add(argument.getTypeName());
+            }
+            return joined.toString();
+        }
     }
 
     /**

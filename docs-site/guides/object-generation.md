@@ -83,6 +83,10 @@ enums, arrays, `Optional`, nested objects and sealed types, a member may be a co
   generated, with a cause that says how to give it an order.
 - A `Locale` is one of the locales the library supports (`SupportedLocale`), and a `java.util.Currency` a
   currency of the configured locale.
+- A generic member takes the type arguments it declares, read through those of the object that holds it,
+  also inside a parameterized argument: in a `record Grow<T>(T value, Grow<List<T>> inner)` generated as a
+  `Grow<String>`, `inner` is a `Grow<List<String>>`, its own `inner` a `Grow<List<List<String>>>`, and so on
+  until `objectMaxDepth`.
 
 Any other type that the engine cannot build, such as `Object`, `File` or an interface with no mapped
 implementation, fails with `Unsupported type at` the member's path, category `UNSUPPORTED_TYPE`, whose cause
