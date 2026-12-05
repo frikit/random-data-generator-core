@@ -19,6 +19,7 @@ import io.github.frikit.rdg.generator.network.HostnameGenerator;
 import io.github.frikit.rdg.generator.network.IPv4Generator;
 import io.github.frikit.rdg.generator.network.IPv6Generator;
 import io.github.frikit.rdg.generator.network.UrlGenerator;
+import java.lang.reflect.Array;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
@@ -60,7 +61,9 @@ import org.jspecify.annotations.Nullable;
  *       int32 and int64 as integers and float and double as ranges for numbers. No standard validator checks
  *       any other format, so it gets the same values as no format</li>
  *   <li>{@code enum} — random selection from enumerated values</li>
- *   <li>{@code const} — constant value</li>
+ *   <li>{@code const} — constant value; a {@code const} or {@code enum} value that is a map, list, set or
+ *       array is copied when the schema is parsed and again for every record, at every depth, so a change
+ *       to the document afterwards, or to a generated record, reaches no other record</li>
  *   <li>{@code minimum}/{@code maximum}/{@code exclusiveMinimum}/{@code exclusiveMaximum} — bounded
  *       numeric generation, including OpenAPI 3.0's boolean exclusive flags</li>
  *   <li>{@code multipleOf} — exact multiples: an integer stays an {@code Integer} or {@code Long}, and a
@@ -816,16 +819,21 @@ public final class SchemaParser {
     private static SchemaValueProvider resolveProvider(
             String fieldName, String path, Map<String, Object> fieldSchema, Field field, GeneratorConfig config) {
         // const and enum name their values outright, but the other constraints still apply to them.
+        // Each is copied here, and again for every record: see snapshot.
         if (fieldSchema.containsKey("const")) {
             Object constValue = fieldSchema.get("const");
             allowedValues(Collections.singletonList(constValue), fieldSchema, path);
-            return ctx -> constValue;
+            Object named = snapshot(constValue);
+            return ctx -> snapshot(named);
         }
 
         // enum: random selection
         if (fieldSchema.containsKey("enum")) {
-            List<?> values = allowedValues((List<?>) fieldSchema.get("enum"), fieldSchema, path);
-            return ctx -> values.get(ctx.random().nextInt(values.size()));
+            List<@Nullable Object> values = new ArrayList<>();
+            for (Object value : allowedValues((List<?>) fieldSchema.get("enum"), fieldSchema, path)) {
+                values.add(snapshot(value));
+            }
+            return ctx -> snapshot(values.get(ctx.random().nextInt(values.size())));
         }
 
         String schemaType = typeOf(fieldSchema);
@@ -846,6 +854,55 @@ public final class SchemaParser {
             // another type, so string constraints apply to it too.
             default -> resolveString(fieldName, path, fieldSchema, format, field, config);
         };
+    }
+
+    /**
+     * A copy of a const or enum value that shares no map, list, set or array with it, at any depth. The
+     * parser keeps one, so that a later change to the schema document changes no record, and every record
+     * gets one of its own, so that a change to a generated record reaches neither the schema nor a later
+     * record. Any other value, such as a string, a number or a date, is given as it is.
+     */
+    private static @Nullable Object snapshot(@Nullable Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<@Nullable Object, @Nullable Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> member : map.entrySet()) {
+                copy.put(member.getKey(), snapshot(member.getValue()));
+            }
+            return copy;
+        }
+        if (value instanceof List<?> list) {
+            List<@Nullable Object> copy = new ArrayList<>(list.size());
+            for (Object item : list) {
+                copy.add(snapshot(item));
+            }
+            return copy;
+        }
+        if (value instanceof Set<?> set) {
+            Set<@Nullable Object> copy = new LinkedHashSet<>();
+            for (Object item : set) {
+                copy.add(snapshot(item));
+            }
+            return copy;
+        }
+        if (value instanceof Object[] array) {
+            Object[] copy = array.clone();
+            Class<?> itemType = copy.getClass().getComponentType();
+            for (int i = 0; i < copy.length; i++) {
+                // An array of a narrower type keeps an item whose copy it cannot hold, such as a TreeMap.
+                Object item = snapshot(copy[i]);
+                if (itemType.isInstance(item)) {
+                    copy[i] = item;
+                }
+            }
+            return copy;
+        }
+        if (value != null && value.getClass().isArray()) {
+            int length = Array.getLength(value);
+            Object copy = Array.newInstance(value.getClass().getComponentType(), length);
+            System.arraycopy(value, 0, copy, 0, length);
+            return copy;
+        }
+        return value;
     }
 
     private static List<?> allowedValues(List<?> values, Map<?, ?> schema, String path) {

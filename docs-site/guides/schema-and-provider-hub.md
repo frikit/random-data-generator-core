@@ -141,6 +141,11 @@ Constraints apply together, and a keyword constrains only values of its own JSON
   are not JSON numbers, and an object with two keys written under one name, such as `1` and `"1"`, is
   not a JSON object, so a `const` or `enum` that holds either, at any depth, is rejected with the schema
   path.
+- A `const` or `enum` value that is a map, list, set or array is copied when the schema is parsed and
+  again for every record, at every depth. So a change to the schema document after parsing changes no
+  record, and a change to a generated record, such as clearing a list, reaches neither the schema nor a
+  later record. The copies are a `LinkedHashMap`, an `ArrayList`, a `LinkedHashSet` or an array of the same
+  type; any other value, such as a string, a number or a date, is given as it is.
 - Numeric bounds intersect, so `minimum` 100 with `exclusiveMinimum` 0 starts at 100. OpenAPI 3.0's
   boolean `exclusiveMinimum` and `exclusiveMaximum` work as flags on the inclusive bound. An `integer`
   rounds a fractional bound inward and stays within the range of a `long`. OpenAPI's `int32` and `int64`

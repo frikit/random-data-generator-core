@@ -129,6 +129,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Optionals deep, or that holds itself, with an `IllegalArgumentException` that gives the path. A document nested
   without end, as one from outside can be, ended in a `StackOverflowError`, at a depth that follows the thread's
   stack size (about 3,000 schemas on a default main thread, about 300 with a 256 KB stack).
+- A schema that `SchemaParser` reads gives every record its own copy of a `const` or `enum` value that is a map,
+  a list, a set or an array, copied at every depth, and keeps a copy of its own from the time it is parsed. It
+  gave every record the value of the schema document itself, so clearing a generated list emptied the `const` of
+  the document and of every later record, past the `minItems` it was checked against, and a change to the
+  document after parsing changed the records. The copies are a `LinkedHashMap`, an `ArrayList`, a `LinkedHashSet`
+  or an array of the same type, so a record no longer holds the `TreeMap` or the unmodifiable `List.of` that the
+  document held. Other values are given as they are, and an `enum` draws the members it drew.
 
 ### Removed
 
