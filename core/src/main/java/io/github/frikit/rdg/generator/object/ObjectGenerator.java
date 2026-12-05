@@ -361,7 +361,8 @@ public final class ObjectGenerator<T> implements Generator<T> {
     private T generateWithPool() {
         int mark = uniqueFieldTracker.takenMark();
         try {
-            return generateObject();
+            // The constraint lookups read the getters of the class being generated, a subclass's too.
+            return BeanValidationSupport.whileGenerating(type, this::generateObject);
         } catch (RuntimeException failure) {
             uniqueFieldTracker.releaseTakenSince(mark);
             throw failure;
@@ -626,6 +627,10 @@ public final class ObjectGenerator<T> implements Generator<T> {
     }
 
     private T populateWithPool(T instance) {
+        return BeanValidationSupport.whileGenerating(type, () -> populateObject(instance));
+    }
+
+    private T populateObject(T instance) {
         requireFillableType();
         FieldGeneratorResolver resolver = new FieldGeneratorResolver(
                 config,

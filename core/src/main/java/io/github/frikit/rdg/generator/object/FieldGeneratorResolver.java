@@ -2943,7 +2943,8 @@ final class FieldGeneratorResolver {
             return annotatedType;
         }
         if (element instanceof java.lang.reflect.Field field) {
-            return field.getAnnotatedType();
+            // The field's own, or that of a getter or canonical constructor parameter that constrains its elements.
+            return BeanValidationSupport.annotatedTypeOf(field);
         }
         if (element instanceof RecordComponent recordComponent) {
             return recordComponent.getAnnotatedType();
@@ -2954,7 +2955,7 @@ final class FieldGeneratorResolver {
             AnnotatedType declared = parameter.getAnnotatedType();
             java.lang.reflect.Field field = BeanValidationSupport.initializedField(parameter);
             return field != null && !BeanValidationSupport.constrainsTypeArguments(declared)
-                    ? field.getAnnotatedType()
+                    ? BeanValidationSupport.annotatedTypeOf(field)
                     : declared;
         }
         return null;

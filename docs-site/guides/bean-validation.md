@@ -14,6 +14,18 @@ reaches the value that fills it: see the
 Supported constraints form one contract: compatible annotations are intersected, and an impossible
 contract fails before a fixture is returned.
 
+A field, its getters and, in a record, the canonical constructor parameter of its component are one
+member, as they are one property to a validator, so the constraints declared on each of them apply
+together: `@Size(min = 2)` on a field and `@Size(max = 3)` on its getter give two or three characters,
+and a constraint that is repeated on one declaration counts each time. A getter that a subclass declares
+for a field it inherits constrains that field in objects of the subclass. A record's explicit canonical
+constructor declares its parameters' constraints apart from the components', and they apply as well.
+A constraint on a type argument is read from the field's type or, where that declares none, from a
+getter's return type or the canonical constructor parameter's type, when it is the same type:
+`List<@Email String> getContacts()` constrains the elements of `List<String> contacts`. The constructor
+parameter of a class is the exception: where it declares a constraint of one type, that constraint
+applies in place of the field's of that type.
+
 ## Dependency
 
 The Jakarta Validation API is a compile-only dependency of `random-data-generator-core`, so it is not pulled in

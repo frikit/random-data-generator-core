@@ -136,6 +136,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     Seeded values stay as they were for a minimum from `Long.MIN_VALUE` up to `-2` and from `0` up, except the
     draws at the very top of the range, about `min + 1` in 2^63 for a positive minimum; they change for a minimum
     of exactly `-1` and for the few values of a minimum near `Long.MAX_VALUE`.
+- **Changes generated objects, before 1.0.0:** Bean Validation constraints that one member declares in more than
+  one place, or in a place that was not read, all apply, as a validator checks them.
+  - A field and its getter that both declare a constraint of the same type are both met: `@Size(min = 2)` on the
+    field and `@Size(max = 3)` on the getter give two or three characters, where only the field's was read. The
+    same holds for `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`, `@Email` and `@Pattern`, for the getters of a
+    class and of the interfaces it implements, and for a constraint repeated on one declaration, such as two
+    `@Size`, of which none was read.
+  - A getter that a subclass declares for a field it inherits constrains that field in objects of the subclass.
+  - A constraint on a type argument of a getter's return type, as in `List<@Email String> getContacts()`,
+    constrains the elements of the field, where the field's own type declares none.
+  - The constraints on the parameters of a record's explicit canonical constructor are met, and those on their
+    type arguments.
+
+  Only members with such declarations change, and their seeded values with them. A constructor parameter of a
+  class still keeps its own constraint of a type in place of the field's.
 
 ### Removed
 

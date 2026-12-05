@@ -60,17 +60,20 @@ import java.time.Year;
 import java.time.YearMonth;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.GregorianCalendar;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.BiPredicate;
@@ -129,6 +132,22 @@ final class BeanValidationSupport {
     };
     /** The parameter whose argument a construction adapter is generating on this thread, as it names it. */
     private static final ThreadLocal<@Nullable NamedParameter> NAMED_PARAMETER = new ThreadLocal<>();
+    /** The class whose object is being generated or filled on this thread, see {@link #whileGenerating}. */
+    private static final ThreadLocal<@Nullable Class<?>> GENERATED_TYPE = new ThreadLocal<>();
+
+    private static final ClassValue<Map<String, Parameter>> CANONICAL_PARAMETERS = new ClassValue<>() {
+        @Override
+        protected Map<String, Parameter> computeValue(Class<?> type) {
+            return canonicalParameters(type);
+        }
+    };
+    /** The annotated type of each field, as {@link #annotatedTypeOf} finds it for objects of the class. */
+    private static final ClassValue<ConcurrentMap<Field, AnnotatedType>> ANNOTATED_TYPES = new ClassValue<>() {
+        @Override
+        protected ConcurrentMap<Field, AnnotatedType> computeValue(Class<?> type) {
+            return new ConcurrentHashMap<>();
+        }
+    };
     /** Read by name, so that no constraint class is loaded when the API is absent. */
     private static final String CONSTRAINT_PACKAGE = "jakarta.validation.constraints";
 
@@ -249,7 +268,8 @@ final class BeanValidationSupport {
         }
         Objects.requireNonNull(rawType, "rawType must not be null");
         if (element instanceof Field field) {
-            return cachedConstraintModel(field.getDeclaringClass(), field, element, rawType);
+            // Under the class whose getters count for the field, which a subclass being generated may be.
+            return cachedConstraintModel(accessorOwner(field), field, element, rawType);
         }
         if (element instanceof RecordComponent component) {
             return cachedConstraintModel(component.getDeclaringRecord(), component.getAccessor(), element, rawType);
@@ -320,15 +340,19 @@ final class BeanValidationSupport {
         if (!AVAILABLE) {
             return null;
         }
-        Size size = annotation(element, Size.class);
+        List<Size> sizes = annotations(element, Size.class);
         boolean requiresContent =
                 annotation(element, NotEmpty.class) != null || annotation(element, NotBlank.class) != null;
-        if (size == null && !requiresContent) {
+        if (sizes.isEmpty() && !requiresContent) {
             return null;
         }
-        int declaredMin = size == null ? 0 : Math.max(0, size.min());
-        int min = requiresContent ? Math.max(1, declaredMin) : declaredMin;
-        int max = size == null ? Integer.MAX_VALUE : size.max();
+        // Every @Size that applies, a field's and its getter's, holds at once.
+        int min = requiresContent ? 1 : 0;
+        int max = Integer.MAX_VALUE;
+        for (Size size : sizes) {
+            min = Math.max(min, size.min());
+            max = Math.min(max, size.max());
+        }
         if (max < min) {
             throw conflict("size constraints have an empty intersection: min " + min + " exceeds max " + max);
         }
@@ -352,9 +376,9 @@ final class BeanValidationSupport {
             @Nullable SizeRange size,
             boolean nonBlank,
             @Nullable NumericRange numeric) {
-        Email email = annotation(element, Email.class);
+        List<Email> emails = annotations(element, Email.class);
         List<Pattern> patternAnnotations = annotations(element, Pattern.class);
-        boolean hasTextAnnotation = email != null || !patternAnnotations.isEmpty();
+        boolean hasTextAnnotation = !emails.isEmpty() || !patternAnnotations.isEmpty();
         if (rawType != String.class) {
             if (hasTextAnnotation) {
                 throw conflict("text constraints require a supported string target");
@@ -375,7 +399,7 @@ final class BeanValidationSupport {
             }
             patterns.add(compileTextPattern(pattern.regexp(), compiledFlags, true));
         }
-        if (email != null) {
+        for (Email email : emails) {
             int compiledFlags = 0;
             for (Pattern.Flag flag : email.flags()) {
                 compiledFlags |= flag.getValue();
@@ -383,7 +407,7 @@ final class BeanValidationSupport {
             boolean usefulSource = !".*".equals(email.regexp());
             patterns.add(compileTextPattern(email.regexp(), compiledFlags, usefulSource));
         }
-        return new TextConstraint(email != null, List.copyOf(patterns), size, nonBlank, numeric);
+        return new TextConstraint(!emails.isEmpty(), List.copyOf(patterns), size, nonBlank, numeric);
     }
 
     private static TextPattern compileTextPattern(String expression, int compiledFlags, boolean source) {
@@ -893,21 +917,25 @@ final class BeanValidationSupport {
      * and a sign by comparison with zero, so that {@code -0.0} is negative. An infinity lies beyond every bound.
      */
     private static boolean floatingAccepts(AnnotatedElement element, double value, boolean singlePrecision) {
-        Min min = annotation(element, Min.class);
-        if (min != null && floatingCompare(value, min.value(), singlePrecision) < 0) {
-            return false;
+        for (Min min : annotations(element, Min.class)) {
+            if (floatingCompare(value, min.value(), singlePrecision) < 0) {
+                return false;
+            }
         }
-        Max max = annotation(element, Max.class);
-        if (max != null && floatingCompare(value, max.value(), singlePrecision) > 0) {
-            return false;
+        for (Max max : annotations(element, Max.class)) {
+            if (floatingCompare(value, max.value(), singlePrecision) > 0) {
+                return false;
+            }
         }
-        DecimalMin decimalMin = annotation(element, DecimalMin.class);
-        if (decimalMin != null && !meetsLower(decimalCompare(value, decimalMin.value()), decimalMin.inclusive())) {
-            return false;
+        for (DecimalMin decimalMin : annotations(element, DecimalMin.class)) {
+            if (!meetsLower(decimalCompare(value, decimalMin.value()), decimalMin.inclusive())) {
+                return false;
+            }
         }
-        DecimalMax decimalMax = annotation(element, DecimalMax.class);
-        if (decimalMax != null && !meetsUpper(decimalCompare(value, decimalMax.value()), decimalMax.inclusive())) {
-            return false;
+        for (DecimalMax decimalMax : annotations(element, DecimalMax.class)) {
+            if (!meetsUpper(decimalCompare(value, decimalMax.value()), decimalMax.inclusive())) {
+                return false;
+            }
         }
         int sign = Double.compare(value, 0.0);
         boolean signAllowed = (annotation(element, Positive.class) == null || sign > 0)
@@ -967,21 +995,20 @@ final class BeanValidationSupport {
         }
         List<NumericBound> lowerBounds = new ArrayList<>();
         List<NumericBound> upperBounds = new ArrayList<>();
-        Min integralMin = annotation(element, Min.class);
-        if (integralMin != null) {
+        // Every bound that applies, a field's and its getter's, holds at once.
+        for (Min integralMin : annotations(element, Min.class)) {
             lowerBounds.add(new NumericBound(BigDecimal.valueOf(integralMin.value()), true));
         }
-        Max integralMax = annotation(element, Max.class);
-        if (integralMax != null) {
+        for (Max integralMax : annotations(element, Max.class)) {
             upperBounds.add(new NumericBound(BigDecimal.valueOf(integralMax.value()), true));
         }
-        DecimalMin decimalMin = annotation(element, DecimalMin.class);
-        DecimalMax decimalMax = annotation(element, DecimalMax.class);
+        List<DecimalMin> decimalMins = annotations(element, DecimalMin.class);
+        List<DecimalMax> decimalMaxes = annotations(element, DecimalMax.class);
         try {
-            if (decimalMin != null) {
+            for (DecimalMin decimalMin : decimalMins) {
                 lowerBounds.add(new NumericBound(new BigDecimal(decimalMin.value()), decimalMin.inclusive()));
             }
-            if (decimalMax != null) {
+            for (DecimalMax decimalMax : decimalMaxes) {
                 upperBounds.add(new NumericBound(new BigDecimal(decimalMax.value()), decimalMax.inclusive()));
             }
         } catch (NumberFormatException invalidBound) {
@@ -1002,7 +1029,7 @@ final class BeanValidationSupport {
 
         NumericBound lower = lowerBounds.stream().max(LOWER_BOUND_ORDER).orElse(null);
         NumericBound upper = upperBounds.stream().min(UPPER_BOUND_ORDER).orElse(null);
-        NumericRange range = new NumericRange(lower, upper, decimalMin != null || decimalMax != null);
+        NumericRange range = new NumericRange(lower, upper, !decimalMins.isEmpty() || !decimalMaxes.isEmpty());
         validateContinuousRange(range);
         validateNumericTarget(range, rawType);
         return range;
@@ -1493,42 +1520,158 @@ final class BeanValidationSupport {
         return names;
     }
 
+    /** The first of {@link #annotations}, or {@code null}: enough for a constraint that has no attribute to read. */
     private static <A extends java.lang.annotation.Annotation> @Nullable A annotation(
             AnnotatedElement element, Class<A> type) {
-        if (element instanceof RecordComponent component) {
-            return component.getAccessor().getAnnotation(type);
-        }
-        A direct = element.getAnnotation(type);
-        if (direct != null) {
-            return direct;
-        }
-        if (element instanceof Field field) {
-            return accessorAnnotation(field, type);
-        }
-        if (element instanceof Parameter parameter) {
-            Field field = initializedField(parameter);
-            return field != null ? annotation(field, type) : null;
-        }
-        return null;
+        List<A> all = annotations(element, type);
+        return all.isEmpty() ? null : all.get(0);
     }
 
+    /**
+     * Every constraint of one type that applies to an element, each once, a repeated one included. A field's are
+     * its own, those of its getters and, for a record's backing field, those of the canonical constructor
+     * parameter that fills it: a validator checks all of them, so a value meets them together. A record
+     * component's are its accessor's and that parameter's. A constructor parameter that declares none of the
+     * type takes those of the field it initializes; one that declares some keeps its own.
+     */
     private static <A extends java.lang.annotation.Annotation> List<A> annotations(
             AnnotatedElement element, Class<A> type) {
         if (element instanceof RecordComponent component) {
-            return List.of(component.getAccessor().getAnnotationsByType(type));
+            Set<A> all = new LinkedHashSet<>(List.of(component.getAccessor().getAnnotationsByType(type)));
+            addCanonicalParameterAnnotations(component.getDeclaringRecord(), component.getName(), type, all);
+            return List.copyOf(all);
         }
         List<A> direct = List.of(element.getAnnotationsByType(type));
-        if (!direct.isEmpty()) {
-            return direct;
-        }
         if (element instanceof Field field) {
-            return accessorAnnotations(field, type);
+            Set<A> all = new LinkedHashSet<>(direct);
+            for (Method accessor : accessorsOf(field)) {
+                all.addAll(List.of(accessor.getAnnotationsByType(type)));
+            }
+            addCanonicalParameterAnnotations(field.getDeclaringClass(), field.getName(), type, all);
+            return List.copyOf(all);
         }
-        if (element instanceof Parameter parameter) {
+        if (direct.isEmpty() && element instanceof Parameter parameter) {
             Field field = initializedField(parameter);
             return field != null ? annotations(field, type) : List.of();
         }
-        return List.of();
+        return direct;
+    }
+
+    private static <A extends java.lang.annotation.Annotation> void addCanonicalParameterAnnotations(
+            Class<?> owner, String componentName, Class<A> type, Set<A> all) {
+        Parameter parameter = CANONICAL_PARAMETERS.get(owner).get(componentName);
+        if (parameter != null) {
+            all.addAll(List.of(parameter.getAnnotationsByType(type)));
+        }
+    }
+
+    /**
+     * The canonical constructor parameter of each component of a record, by the component's name. A constraint
+     * on a component reaches the parameter of an implicit or compact canonical constructor by itself; an explicit
+     * canonical constructor declares its parameters' constraints apart, and they bind the value as well.
+     */
+    private static Map<String, Parameter> canonicalParameters(Class<?> type) {
+        RecordComponent[] components = type.getRecordComponents();
+        if (components == null) {
+            return Map.of();
+        }
+        Class<?>[] componentTypes = new Class<?>[components.length];
+        for (int i = 0; i < components.length; i++) {
+            componentTypes[i] = components[i].getType();
+        }
+        Map<String, Parameter> parameters = new LinkedHashMap<>();
+        for (Constructor<?> constructor : type.getDeclaredConstructors()) {
+            if (Arrays.equals(constructor.getParameterTypes(), componentTypes)) {
+                Parameter[] canonical = constructor.getParameters();
+                for (int i = 0; i < components.length; i++) {
+                    parameters.put(components[i].getName(), canonical[i]);
+                }
+            }
+        }
+        return Map.copyOf(parameters);
+    }
+
+    /**
+     * The annotated type whose type-argument constraints the elements of a field's value meet: the field's own,
+     * or where that declares none, that of a getter, or of a record's canonical constructor parameter, which
+     * declares some for the same type, as {@code List<@Email String> getContacts()} does for a
+     * {@code List<String> contacts}.
+     *
+     * @param field a field that is generated
+     * @return the annotated type to read container-element constraints from
+     */
+    static AnnotatedType annotatedTypeOf(Field field) {
+        if (!AVAILABLE) {
+            return field.getAnnotatedType();
+        }
+        return ANNOTATED_TYPES
+                .get(accessorOwner(field))
+                .computeIfAbsent(field, BeanValidationSupport::findAnnotatedType);
+    }
+
+    private static AnnotatedType findAnnotatedType(Field field) {
+        AnnotatedType declared = field.getAnnotatedType();
+        if (constrainsTypeArguments(declared)) {
+            return declared;
+        }
+        for (Method accessor : accessorsOf(field)) {
+            AnnotatedType returned = accessor.getAnnotatedReturnType();
+            if (accessor.getGenericReturnType().equals(field.getGenericType()) && constrainsTypeArguments(returned)) {
+                return returned;
+            }
+        }
+        Parameter parameter =
+                CANONICAL_PARAMETERS.get(field.getDeclaringClass()).get(field.getName());
+        return parameter != null && constrainsTypeArguments(parameter.getAnnotatedType())
+                ? parameter.getAnnotatedType()
+                : declared;
+    }
+
+    /**
+     * Generates an object of {@code type}, or fills one, with the type known to the constraint lookups on this
+     * thread: a getter that the type declares, or inherits from a class between it and the one that declares the
+     * field, constrains that field in objects of this type, as it does for a validator.
+     *
+     * @param type the class being generated
+     * @param generation generates or fills the object
+     * @return what {@code generation} returns
+     */
+    static <V extends @Nullable Object> V whileGenerating(Class<?> type, Supplier<V> generation) {
+        Class<?> enclosing = GENERATED_TYPE.get();
+        GENERATED_TYPE.set(type);
+        try {
+            return generation.get();
+        } finally {
+            GENERATED_TYPE.set(enclosing);
+        }
+    }
+
+    /**
+     * The class whose getters are the field's: the class being generated on this thread, where the field is
+     * the nearest one of its name from that class, and otherwise the class that declares the field.
+     */
+    private static Class<?> accessorOwner(Field field) {
+        Class<?> declaring = field.getDeclaringClass();
+        Class<?> generated = GENERATED_TYPE.get();
+        if (generated == null) {
+            return declaring;
+        }
+        for (Class<?> current = generated; current != declaring; current = current.getSuperclass()) {
+            // A class that is no subclass of the field's, or one that hides the field with its own of that name.
+            if (current == null || declaresInstanceField(current, field.getName())) {
+                return declaring;
+            }
+        }
+        return generated;
+    }
+
+    private static boolean declaresInstanceField(Class<?> type, String name) {
+        for (Field field : type.getDeclaredFields()) {
+            if (field.getName().equals(name) && !Modifier.isStatic(field.getModifiers())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -1558,87 +1701,29 @@ final class BeanValidationSupport {
         return false;
     }
 
-    private static <A extends java.lang.annotation.Annotation> List<A> accessorAnnotations(Field field, Class<A> type) {
+    /**
+     * The accessors of a field: the methods without parameters that have its name, or its name after
+     * {@code get}, or {@code is} for a boolean, which its class declares or inherits, and then those of the
+     * interfaces its class implements. Where the class being generated is a subclass, see {@link #accessorOwner},
+     * its accessors come first.
+     */
+    private static List<Method> accessorsOf(Field field) {
         String capitalized = Character.toUpperCase(field.getName().charAt(0))
                 + field.getName().substring(1);
         String[] names = field.getType() == boolean.class || field.getType() == Boolean.class
                 ? new String[] {field.getName(), "is" + capitalized, "get" + capitalized}
                 : new String[] {field.getName(), "get" + capitalized};
-        for (String name : names) {
-            List<A> declared = declaredMethodAnnotations(field.getDeclaringClass(), name, type);
-            if (!declared.isEmpty()) {
-                return declared;
-            }
-            List<A> inherited = interfaceMethodAnnotations(field.getDeclaringClass(), name, type);
-            if (!inherited.isEmpty()) {
-                return inherited;
-            }
-        }
-        return List.of();
-    }
-
-    private static <A extends java.lang.annotation.Annotation> List<A> interfaceMethodAnnotations(
-            Class<?> owner, String name, Class<A> type) {
-        for (Method method : ACCESSOR_METHODS.get(owner).interfaces().getOrDefault(name, List.of())) {
-            List<A> found = List.of(method.getAnnotationsByType(type));
-            if (!found.isEmpty()) {
-                return found;
+        Class<?> declaring = field.getDeclaringClass();
+        Class<?> owner = accessorOwner(field);
+        Set<Method> accessors = new LinkedHashSet<>();
+        for (Class<?> type : owner == declaring ? List.of(declaring) : List.of(owner, declaring)) {
+            AccessorMethods methods = ACCESSOR_METHODS.get(type);
+            for (String name : names) {
+                accessors.addAll(methods.declared().getOrDefault(name, List.of()));
+                accessors.addAll(methods.interfaces().getOrDefault(name, List.of()));
             }
         }
-        return List.of();
-    }
-
-    private static <A extends java.lang.annotation.Annotation> List<A> declaredMethodAnnotations(
-            Class<?> owner, String name, Class<A> type) {
-        for (Method method : ACCESSOR_METHODS.get(owner).declared().getOrDefault(name, List.of())) {
-            List<A> found = List.of(method.getAnnotationsByType(type));
-            if (!found.isEmpty()) {
-                return found;
-            }
-        }
-        return List.of();
-    }
-
-    private static <A extends java.lang.annotation.Annotation> @Nullable A accessorAnnotation(
-            Field field, Class<A> type) {
-        String capitalized = Character.toUpperCase(field.getName().charAt(0))
-                + field.getName().substring(1);
-        String[] names = field.getType() == boolean.class || field.getType() == Boolean.class
-                ? new String[] {field.getName(), "is" + capitalized, "get" + capitalized}
-                : new String[] {field.getName(), "get" + capitalized};
-        for (String name : names) {
-            A annotation = declaredMethodAnnotation(field.getDeclaringClass(), name, type);
-            if (annotation != null) {
-                return annotation;
-            }
-            annotation = interfaceMethodAnnotation(field.getDeclaringClass(), name, type);
-            if (annotation != null) {
-                return annotation;
-            }
-        }
-        return null;
-    }
-
-    private static <A extends java.lang.annotation.Annotation> @Nullable A interfaceMethodAnnotation(
-            Class<?> owner, String name, Class<A> type) {
-        for (Method method : ACCESSOR_METHODS.get(owner).interfaces().getOrDefault(name, List.of())) {
-            A annotation = method.getAnnotation(type);
-            if (annotation != null) {
-                return annotation;
-            }
-        }
-        return null;
-    }
-
-    private static <A extends java.lang.annotation.Annotation> @Nullable A declaredMethodAnnotation(
-            Class<?> owner, String name, Class<A> type) {
-        for (Method method : ACCESSOR_METHODS.get(owner).declared().getOrDefault(name, List.of())) {
-            A annotation = method.getAnnotation(type);
-            if (annotation != null) {
-                return annotation;
-            }
-        }
-        return null;
+        return List.copyOf(accessors);
     }
 
     private static AccessorMethods buildAccessorMethods(Class<?> owner) {
