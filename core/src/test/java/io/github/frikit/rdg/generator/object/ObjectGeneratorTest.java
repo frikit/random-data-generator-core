@@ -2316,6 +2316,25 @@ class ObjectGeneratorTest {
             assertTrue(error.getMessage().contains("unique value at '" + path + "'"), error.getMessage());
         }
 
+        /**
+         * Draws the domain's size, which must give every value once, then twice as many again, which must
+         * repeat the domain's values with no failure.
+         */
+        private <T> void assertDistinctThenRepeats(
+                Class<T> type, GeneratorConfig config, Function<T, Object> field, Set<?> domain) {
+            ObjectGenerator<T> generator = new ObjectGenerator<>(type, config);
+            Set<Object> values = new HashSet<>();
+            for (int i = 0; i < domain.size(); i++) {
+                values.add(field.apply(generator.generate()));
+            }
+            assertEquals(domain, values);
+            List<Object> repeated = generator.generateList(domain.size() * 2).stream()
+                    .map(field)
+                    .toList();
+            assertEquals(domain.size() * 2, repeated.size());
+            assertTrue(domain.containsAll(repeated), repeated.toString());
+        }
+
         /** Draws more than the domain holds, so the field must repeat its values with no failure. */
         private <T> void assertRepeats(
                 Class<T> type, GeneratorConfig config, Function<T, Object> field, Set<?> domain) {
@@ -2725,16 +2744,20 @@ class ObjectGeneratorTest {
         @Test
         @DisplayName("a default name keeps a constructor argument's value when its field is generated again")
         void defaultNameKeepsAConstructorArgumentsValue() {
-            ObjectGenerator<BooleanConstructorId> own = new ObjectGenerator<>(
-                    BooleanConstructorId.class,
-                    GeneratorConfig.builder().seed(1L).build());
-            own.generate();
-            assertThrows(ObjectGenerationException.class, own::generate);
+            for (long seed = 0; seed < 20; seed++) {
+                GeneratorConfig defaults = GeneratorConfig.builder().seed(seed).build();
 
-            ObjectGenerator<InheritedFlagChild> inherited = new ObjectGenerator<>(
-                    InheritedFlagChild.class, GeneratorConfig.builder().seed(1L).build());
-            inherited.generate();
-            assertThrows(ObjectGenerationException.class, inherited::generate);
+                // An argument of false leaves the field at its default, so the field is generated again; the
+                // argument's false stays taken, so the field can only be true. An argument of true is kept.
+                ObjectGenerator<BooleanConstructorId> own = new ObjectGenerator<>(BooleanConstructorId.class, defaults);
+                assertTrue(own.generate().id, "seed " + seed);
+                assertEquals(5, own.generateList(5).size(), "both values are taken, so the name repeats");
+
+                ObjectGenerator<InheritedFlagChild> inherited =
+                        new ObjectGenerator<>(InheritedFlagChild.class, defaults);
+                assertTrue(inherited.generate().id, "seed " + seed);
+                assertEquals(5, inherited.generateList(5).size());
+            }
         }
 
         @Test
@@ -2768,12 +2791,12 @@ class ObjectGeneratorTest {
         }
 
         @Test
-        @DisplayName("a default name stays tracked on the built-in and enum routes, and fails when it runs out")
-        void defaultNameStaysTrackedOnTheBuiltInAndEnumRoutes() {
+        @DisplayName("a default name stays unique on the built-in and enum routes while it can, and then repeats")
+        void defaultNameStaysUniqueOnTheBuiltInAndEnumRoutesWhileItCan() {
             GeneratorConfig defaults = GeneratorConfig.builder().seed(42L).build();
 
-            assertDistinctThenFails(BooleanId.class, defaults, BooleanId::id, Set.of(true, false), "BooleanId.id");
-            assertDistinctThenFails(TierId.class, defaults, TierId::id, Set.of(Tier.values()), "TierId.id");
+            assertDistinctThenRepeats(BooleanId.class, defaults, BooleanId::id, Set.of(true, false));
+            assertDistinctThenRepeats(TierId.class, defaults, TierId::id, Set.of(Tier.values()));
         }
 
         @Test
@@ -2812,10 +2835,9 @@ class ObjectGeneratorTest {
         }
 
         @Test
-        @DisplayName("a semantic alias of a requested name stays tracked on the semantic route")
-        void semanticAliasStaysTrackedOnTheSemanticRoute() {
-            assertDistinctThenFails(
-                    Enabled.class, unique("active").build(), Enabled::enabled, Set.of(true, false), "Enabled.enabled");
+        @DisplayName("a semantic alias of a requested name stays unique on the semantic route while it can")
+        void semanticAliasStaysUniqueOnTheSemanticRouteWhileItCan() {
+            assertDistinctThenRepeats(Enabled.class, unique("active").build(), Enabled::enabled, Set.of(true, false));
         }
 
         @Test
@@ -2827,7 +2849,7 @@ class ObjectGeneratorTest {
 
             assertEquals(10, values.stream().map(CodeAndId::code).distinct().count());
             assertEquals(Set.of(1, 2), values.stream().map(CodeAndId::id).collect(Collectors.toSet()));
-            assertDistinctThenFails(BooleanId.class, config, BooleanId::id, Set.of(true, false), "BooleanId.id");
+            assertDistinctThenRepeats(BooleanId.class, config, BooleanId::id, Set.of(true, false));
         }
 
         @Test
@@ -2861,12 +2883,8 @@ class ObjectGeneratorTest {
         void toBuilderKeepsWhichNamesWereRequested() {
             GeneratorConfig defaults = GeneratorConfig.builder().seed(42L).build();
             assertRepeats(BoundedId.class, defaults.toBuilder().seed(7L).build(), BoundedId::id, Set.of(1, 2, 3));
-            assertDistinctThenFails(
-                    BooleanId.class,
-                    defaults.toBuilder().seed(7L).build(),
-                    BooleanId::id,
-                    Set.of(true, false),
-                    "BooleanId.id");
+            assertDistinctThenRepeats(
+                    BooleanId.class, defaults.toBuilder().seed(7L).build(), BooleanId::id, Set.of(true, false));
 
             GeneratorConfig requested = unique("id").build();
             assertDistinctThenFails(
@@ -2893,7 +2911,7 @@ class ObjectGeneratorTest {
             assertEquals(
                     new ObjectGenerator<>(BoundedId.class, original).generateList(10),
                     new ObjectGenerator<>(BoundedId.class, replay).generateList(10));
-            assertDistinctThenFails(BooleanId.class, replay, BooleanId::id, Set.of(true, false), "BooleanId.id");
+            assertDistinctThenRepeats(BooleanId.class, replay, BooleanId::id, Set.of(true, false));
         }
 
         @Test
@@ -3087,7 +3105,7 @@ class ObjectGeneratorTest {
                     .build();
             assertRepeats(BoundedId.class, defaults, BoundedId::id, Set.of(1, 2, 3));
             assertRepeats(BooleanRef.class, defaults, BooleanRef::accountId, Set.of(true, false));
-            assertDistinctThenFails(BooleanId.class, defaults, BooleanId::id, Set.of(true, false), "BooleanId.id");
+            assertDistinctThenRepeats(BooleanId.class, defaults, BooleanId::id, Set.of(true, false));
         }
 
         @Test

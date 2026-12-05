@@ -415,12 +415,19 @@ Some values of a requested field are not checked:
 ### Names unique by default
 
 `email`, `emailAddress`, `username`, `userHandle`, `uuid`, `guid` and `id` are unique by default, so that
-generated test data looks plausible. This is not a guarantee, and it covers fewer values than a request:
+generated test data looks plausible. This is not a guarantee, it never fails generation, and it covers
+fewer values than a request:
 
 - A semantic value is checked under these names and their semantic aliases, so a generated `String email`
-  or `long customerId` does not repeat.
-- A built-in or enum value is checked under these names alone. `boolean id` fails on the object after its
-  two values run out, while `boolean accountId` repeats them.
+  or `long customerId` does not repeat while it has values left.
+- A built-in or enum value is checked under these names alone. `boolean id` gives its two values on the
+  first two objects, while `boolean accountId` repeats them from the start.
+- When `objectUniquenessMaxAttempts` draws give a field no new value, its values have run out, or nearly:
+  the field takes the last value drawn, and from then on that generator no longer checks it, so it repeats
+  like any other field. An email that the coherence pass derives from the names beside it takes numbers,
+  as in `alice.smith1@example.com`, and when those run out it is the derived email without a number. A long
+  run of generated users therefore ends up with repeated emails rather than a failure; request the name
+  where a repeat must fail instead.
 - A value from an override, `@Randomizer`, `@Fake`, `@FakeRange` or a Bean Validation constraint is not
   checked. `objectOverride(User.class, "email", () -> "owner@example.test")`, a rule that gives `email` a
   constant, and `record Order(@Min(1) @Max(100) int customerId)` all repeat their values with no failure.
@@ -428,7 +435,8 @@ generated test data looks plausible. This is not a guarantee, and it covers fewe
 `objectUniqueField` keeps these names, and only the name it adds gets the guarantee above.
 `objectUniqueFields` requests the names you give it and replaces the rest, and `objectUniqueFields()`,
 with no names, makes nothing unique. A name's aliases are still checked on semantic values whether you
-requested the name or not, so `objectUniqueField("id")` leaves a generated `long customerId` as it was.
+requested the name or not, so `objectUniqueField("id")` leaves a generated `long customerId` as it was:
+unique while it has values left, and repeating after that, since only `id` itself was requested.
 
 The coherence pass numbers a derived `email`, `fullName`, `domain`, `url` or address field on a repeat,
 as in `alice.smith1@example.com` and `n1.acme.test`. This applies to any of these unique names, requested

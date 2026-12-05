@@ -926,6 +926,12 @@ final class SemanticCoherenceAdjuster {
 
         AtomicInteger attempt = new AtomicInteger();
         String fieldKey = UniqueFieldTracker.fieldKey(slot.annotatedElement().getDeclaringClass(), slot.fieldName());
+        // Only the member's own requested name fails when its numbered values run out. A name that is unique
+        // only by default then takes the derived value as it is, and repeats from then on.
+        boolean requested = config.isRequestedUniqueField(slot.fieldName());
+        if (!requested && uniqueFieldTracker.repeats(fieldKey)) {
+            return candidate;
+        }
         try {
             return uniqueFieldTracker.nextUnique(
                     fieldKey,
@@ -933,7 +939,11 @@ final class SemanticCoherenceAdjuster {
                     () -> uniquify(semanticKey, candidate, attempt.getAndIncrement()),
                     config.getUniquenessMaxAttempts());
         } catch (UniqueFieldTracker.ExhaustedException exhausted) {
-            return handleExhaustedUniqueField(slot, exhausted);
+            if (requested) {
+                return handleExhaustedUniqueField(slot, exhausted);
+            }
+            uniqueFieldTracker.startRepeating(fieldKey);
+            return candidate;
         }
     }
 

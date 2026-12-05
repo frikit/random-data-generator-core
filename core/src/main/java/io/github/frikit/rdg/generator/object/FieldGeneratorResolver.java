@@ -1209,13 +1209,14 @@ final class FieldGeneratorResolver {
             String fieldName,
             int depth) {
         return config.isRequestedUniqueField(fieldName)
-                ? generateUnique(generator, rawType, declaredType, ownerType, fieldName, depth)
+                ? generateUnique(generator, true, rawType, declaredType, ownerType, fieldName, depth)
                 : generator.generate();
     }
 
     /**
      * A value that is checked under every unique name, not just a requested one. The semantic route
-     * passes its key, so that its aliases count too.
+     * passes its key, so that its aliases count too. Only the member's own requested name fails when its
+     * values run out; a default name or an alias then repeats.
      */
     private @Nullable Object generateWithUniqueness(
             Generator<?> generator,
@@ -1227,7 +1228,14 @@ final class FieldGeneratorResolver {
             int depth) {
         try {
             return isUniqueField(normalizeSemanticFieldName(fieldName), semanticKey)
-                    ? generateUnique(generator, rawType, declaredType, ownerType, fieldName, depth)
+                    ? generateUnique(
+                            generator,
+                            config.isRequestedUniqueField(fieldName),
+                            rawType,
+                            declaredType,
+                            ownerType,
+                            fieldName,
+                            depth)
                     : generator.generate();
         } catch (BeanValidationSupport.ConstraintConflictException conflict) {
             // A configured range that no value of the member's type meets, such as an objectDateRange in the year 0
@@ -1236,21 +1244,36 @@ final class FieldGeneratorResolver {
         }
     }
 
+    /**
+     * A value the field has not had yet. When no draw gives one, a {@code requested} name fails. A name
+     * that is unique only by default takes the last value drawn, and repeats from then on: its values
+     * ran out, and a plausible default must not fail a long run.
+     */
     private @Nullable Object generateUnique(
             Generator<?> generator,
+            boolean requested,
             Class<?> rawType,
             Type declaredType,
             Class<?> ownerType,
             String fieldName,
             int depth) {
+        String fieldKey = UniqueFieldTracker.fieldKey(ownerType, fieldName);
+        if (!requested && uniqueFieldTracker.repeats(fieldKey)) {
+            return generator.generate();
+        }
+        @Nullable Object[] lastDrawn = new Object[1];
         try {
             return uniqueFieldTracker.nextUnique(
-                    UniqueFieldTracker.fieldKey(ownerType, fieldName),
+                    fieldKey,
                     memberPath(fieldName),
-                    generator::generate,
+                    () -> lastDrawn[0] = generator.generate(),
                     config.getUniquenessMaxAttempts());
         } catch (UniqueFieldTracker.ExhaustedException exhausted) {
-            return handleExhaustedUniqueField(rawType, declaredType, ownerType, fieldName, depth, exhausted);
+            if (requested) {
+                return handleExhaustedUniqueField(rawType, declaredType, ownerType, fieldName, depth, exhausted);
+            }
+            uniqueFieldTracker.startRepeating(fieldKey);
+            return lastDrawn[0];
         }
     }
 

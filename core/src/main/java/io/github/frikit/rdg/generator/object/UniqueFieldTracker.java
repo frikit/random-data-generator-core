@@ -31,6 +31,9 @@ final class UniqueFieldTracker {
 
     private final Map<String, Set<Object>> valuesByField = new HashMap<>();
 
+    /** The fields, unique only by default, whose values ran out: they repeat from then on. */
+    private final Set<String> repeatingFields = new HashSet<>();
+
     /**
      * The values each field took for the root object that an {@link ObjectFaker} is generating, from
      * {@link #startObject} on, with the path of the member that took each, so that a rule that replaces that
@@ -164,6 +167,23 @@ final class UniqueFieldTracker {
         throw new ExhaustedException("Could not generate a unique value for field '" + fieldKey + "' after "
                 + maxAttempts + " attempts; its values may have run out, so generate more distinct values, raise "
                 + "objectUniquenessMaxAttempts, or leave the field out of objectUniqueFields");
+    }
+
+    /**
+     * Whether a field that is unique only by default has run out of values. Such a field is no longer
+     * checked: it takes whatever its generator gives, for as long as this generator lives.
+     */
+    boolean repeats(String fieldKey) {
+        return repeatingFields.contains(fieldKey);
+    }
+
+    /**
+     * Ends the uniqueness of a field that is unique only by default, once {@link #nextUnique} found no new
+     * value for it. Its values are no longer remembered.
+     */
+    void startRepeating(String fieldKey) {
+        repeatingFields.add(fieldKey);
+        valuesByField.remove(fieldKey);
     }
 
     /** Gives back a value that no object ended up with. */

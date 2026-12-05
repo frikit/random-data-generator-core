@@ -1504,8 +1504,10 @@ public final class GeneratorConfig {
 
         /**
          * Maximum attempts used when generating a unique object field value. When every attempt repeats
-         * a value, generation fails, or with {@link #objectIgnoreErrors(boolean)} the field gets its
-         * default.
+         * a value, a name requested with {@link #objectUniqueField(String)} or
+         * {@link #objectUniqueFields(String...)} fails generation, or with
+         * {@link #objectIgnoreErrors(boolean)} the field gets its default. A name that is unique only by
+         * default takes the last value drawn instead, and repeats from then on.
          */
         public Builder objectUniquenessMaxAttempts(int objectUniquenessMaxAttempts) {
             if (objectUniquenessMaxAttempts < 1) {

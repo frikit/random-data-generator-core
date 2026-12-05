@@ -105,6 +105,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in `ObjectFaker.assertConfigurationIsValid()` too. Objects without a cycle keep their values. An `ObjectFaker`
   root rule no longer reaches a nested object of the root's own type, since generation builds none; it still
   reaches one that a nested rule builds.
+- **Changes generated objects, before 1.0.0:** a field name that is unique only by default (`id`, `email`,
+  `emailAddress`, `username`, `userHandle`, `uuid`, `guid` and their semantic aliases) no longer fails generation
+  when its values run out. It stays unique while `objectUniquenessMaxAttempts` draws still find a new value; then
+  it takes the last value drawn, and that generator stops checking the field, so it repeats from then on. An
+  email that the coherence pass derives takes numbers while they last and then the derived email without one. A
+  long run, such as some hundred thousand generated users, or the fourth object of a class with an enum `id` of
+  three constants, now finishes with repeated values where it threw `Could not generate a unique value`. A name
+  requested with `objectUniqueField` or `objectUniqueFields` still fails when its values run out, but a semantic
+  alias of a requested name, such as `enabled` for `objectUniqueField("active")`, now repeats as a default name
+  does: only the requested name itself fails. Values generated before a field runs out are unchanged.
 
 ### Removed
 

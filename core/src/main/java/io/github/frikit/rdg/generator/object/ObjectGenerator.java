@@ -99,9 +99,10 @@ import org.objenesis.ObjenesisStd;
  * an override that returns a constant fails on the next object. Unless replaced, {@code id},
  * {@code email} and a few other names are unique by default, but only as a plausible default: semantic,
  * built-in and enum values are checked, while an override, annotation or constraint may repeat its
- * values. The generator remembers each value it hands out, so memory grows with the number of generated
- * unique values: create a new generator to start a fresh uniqueness scope, or configure no unique fields
- * ({@code objectUniqueFields()}) for unbounded streams.
+ * values, and a default name never fails generation. When no draw gives it a new value, it takes the
+ * last value drawn and repeats from then on. The generator remembers each value it hands out, so memory
+ * grows with the number of generated unique values: create a new generator to start a fresh uniqueness
+ * scope, or configure no unique fields ({@code objectUniqueFields()}) for unbounded streams.
  *
  * <p><b>Usage</b>
  * <pre>{@code
