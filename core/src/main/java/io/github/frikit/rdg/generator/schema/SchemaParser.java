@@ -25,6 +25,7 @@ import java.math.RoundingMode;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
@@ -36,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Function;
@@ -83,8 +85,11 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>A type list may contain one concrete supported type plus {@code null}. Empty, malformed, and
  * unsupported type declarations, non-string formats, empty or malformed enums, an {@code items} that is no
- * schema, boolean, or list of them, and malformed {@code required}, {@code additionalProperties}, and
- * {@code dependencies} values and counts are rejected with their schema path. A count is read exactly, and
+ * schema, boolean, or list of them, a {@code minimum} or {@code maximum} that is no finite number, an
+ * {@code exclusiveMinimum} or {@code exclusiveMaximum} that is neither one nor a boolean, a {@code pattern}
+ * that is no string, a {@code nullable} that is no boolean, and malformed {@code required},
+ * {@code additionalProperties}, and {@code dependencies} values and counts are rejected with their schema
+ * path, a JSON null for any of them included. A count is read exactly, and
  * a generated value holds at most 1,000,000 characters, items, or members, so a minimum above that fails
  * with its keyword, value, and path, a larger maximum, declared or configured, draws no more, and an object
  * that would hold more properties fails with its path. A list of items holds the whole tuple by default, and {@code additionalItems} is read only
@@ -96,6 +101,11 @@ import org.jspecify.annotations.Nullable;
  * composition ({@code $ref}, {@code allOf}, {@code anyOf}, {@code oneOf}, schema dependencies, and related
  * conditional keywords) are rejected with a schema path because this parser has no resolver or composition
  * semantics.
+ *
+ * <p>A document may nest 100 schemas one inside another, the root among them, and a {@code const} or
+ * {@code enum} value 100 maps, lists, sets, arrays or Optionals. One nested deeper, or a value that holds
+ * itself, is rejected with the path where it passes the limit, as an {@link IllegalArgumentException} like
+ * any other malformed document, so a document from outside cannot overflow the stack.
  *
  * <p>Constraints apply together, and a keyword constrains only values of its own JSON type. A
  * {@code const} or {@code enum} value must meet the other constraints, and an {@code enum} keeps only
@@ -172,6 +182,14 @@ public final class SchemaParser {
      * draws no more than it.
      */
     private static final int SIZE_LIMIT = 1_000_000;
+
+    /**
+     * The most schemas one inside another, the root among them, and the most values one inside another in a
+     * {@code const} or an {@code enum} value. Parsing, generating and writing each recurse for every one, so
+     * a document nested deeper, as one from outside can be, fails with its path, where it would overflow the
+     * stack of a thread with a small one.
+     */
+    private static final int DEPTH_LIMIT = 100;
 
     /** The keywords that constrain a number, an integer among them. */
     private static final List<String> NUMERIC_KEYWORDS =
@@ -442,6 +460,10 @@ public final class SchemaParser {
             throw new IllegalArgumentException("Recursive JSON Schema map is unsupported at " + path);
         }
         try {
+            if (visiting.size() > DEPTH_LIMIT) {
+                throw new IllegalArgumentException(
+                        "JSON Schema is nested more than " + DEPTH_LIMIT + " schemas deep at " + path);
+            }
             for (String keyword : UNSUPPORTED_KEYWORDS) {
                 if (schema.containsKey(keyword)) {
                     throw new IllegalArgumentException("Unsupported JSON Schema keyword '" + keyword + "' at " + path);
@@ -516,6 +538,34 @@ public final class SchemaParser {
             if (!(enumValues instanceof List<?> values) || values.isEmpty()) {
                 throw new IllegalArgumentException("JSON Schema enum must be a non-empty list at " + path);
             }
+            for (Object value : values) {
+                if (deeperThan(value, DEPTH_LIMIT)) {
+                    throw tooDeep("enum value", path);
+                }
+            }
+        }
+        if (deeperThan(schema.get("const"), DEPTH_LIMIT)) {
+            throw tooDeep("const", path);
+        }
+
+        for (String keyword : List.of("minimum", "maximum")) {
+            if (schema.containsKey(keyword) && !isFinite(schema.get(keyword))) {
+                throw new IllegalArgumentException("JSON Schema " + keyword + " must be a finite number at " + path);
+            }
+        }
+        for (String keyword : List.of("exclusiveMinimum", "exclusiveMaximum")) {
+            if (schema.containsKey(keyword)
+                    && !(schema.get(keyword) instanceof Boolean)
+                    && !isFinite(schema.get(keyword))) {
+                throw new IllegalArgumentException(
+                        "JSON Schema " + keyword + " must be a finite number or a boolean at " + path);
+            }
+        }
+        if (schema.containsKey("pattern") && !(schema.get("pattern") instanceof String)) {
+            throw new IllegalArgumentException("JSON Schema pattern must be a string at " + path);
+        }
+        if (schema.containsKey("nullable") && !(schema.get("nullable") instanceof Boolean)) {
+            throw new IllegalArgumentException("JSON Schema nullable must be a boolean at " + path);
         }
 
         if (schema.containsKey("format") && !(schema.get("format") instanceof String)) {
@@ -552,9 +602,56 @@ public final class SchemaParser {
                 throw new IllegalArgumentException(
                         "JSON Schema type lists may contain one concrete type plus null at " + path);
             }
-        } else if (type != null) {
+        } else if (schema.containsKey("type")) {
             throw new IllegalArgumentException("JSON Schema type must be a string or list at " + path);
         }
+    }
+
+    /** Whether a value is a number that is neither NaN nor infinite, as a bound must be. */
+    private static boolean isFinite(@Nullable Object value) {
+        if (!(value instanceof Number number)) {
+            return false;
+        }
+        try {
+            decimal(number);
+            return true;
+        } catch (NumberFormatException notFinite) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether a value holds values more than {@code depth} deep: the members of a map, the items of a list,
+     * set or array, and the content of an Optional, which are what the writers and the comparison of JSON
+     * values go into. A value that holds itself is deeper than any depth.
+     */
+    private static boolean deeperThan(@Nullable Object value, int depth) {
+        Iterable<?> held;
+        if (value instanceof Map<?, ?> map) {
+            held = map.values();
+        } else if (value instanceof Optional<?> optional) {
+            held = Collections.singletonList(optional.orElse(null));
+        } else if (value instanceof Iterable<?> items) {
+            held = items;
+        } else if (value instanceof Object[] array) {
+            held = Arrays.asList(array);
+        } else {
+            return false;
+        }
+        if (depth == 0) {
+            return true;
+        }
+        for (Object inner : held) {
+            if (deeperThan(inner, depth - 1)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static IllegalArgumentException tooDeep(String holder, String path) {
+        return new IllegalArgumentException(
+                "JSON Schema " + holder + " is nested more than " + DEPTH_LIMIT + " values deep at " + path);
     }
 
     /** Whether a value is a schema: an object, or true or false, which allow any value or none. */

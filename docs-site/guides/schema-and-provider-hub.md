@@ -221,10 +221,18 @@ that is more than their usual 10 times, up to 10,000, so `^[a-z]+$` with `minLen
 `then`, `else`), `contains`, `prefixItems`, `patternProperties`, `propertyNames`, `dependentRequired`,
 `dependentSchemas`, schema dependencies, and the `unevaluated` keywords are unsupported. They fail
 during parsing with the nested schema path. Malformed `type`, `format`, `enum`, `items`, `required`,
-`additionalProperties`, and `dependencies` values, counts such as `maxLength`, and a malformed
-`additionalItems` beside a list of items, also fail during parsing with that path; they never silently
-become an unconstrained field. A Java map that recursively contains itself is rejected for the same
-reason: the importer has no document-ID or reference-resolution model.
+`additionalProperties`, and `dependencies` values, counts such as `maxLength`, a `minimum` or `maximum`
+that is no finite number, an `exclusiveMinimum` or `exclusiveMaximum` that is neither one nor a boolean, a
+`pattern` that is no string, a `nullable` that is no boolean, and a malformed `additionalItems` beside a
+list of items, also fail during parsing with that path; they never silently become an unconstrained
+field. A JSON `null` is no value for any of them, so `"type": null` fails too. A Java map that
+recursively contains itself is rejected for the same reason: the importer has no document-ID or
+reference-resolution model.
+
+A document may nest 100 schemas one inside another, the root among them, and a `const` or `enum` value
+100 arrays and objects. One nested deeper, or a `const` that holds itself, fails with the path where it
+passes the limit, as an `IllegalArgumentException` like any other malformed document, so a document from
+outside cannot overflow the stack.
 
 Schema export is metadata-driven and side-effect free. Built-in `Field` providers carry an exact
 fragment; a custom lambda with no metadata deliberately exports `{}` to mean **unknown**, not an

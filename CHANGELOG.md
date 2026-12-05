@@ -118,6 +118,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   whose tag is `nn-NO`, or a locale whose language or region is no well-formed subtag, such as
   `new Locale("en_US")` or `new Locale("en", "USA")`. Its recipe replayed in another locale. The configuration
   generates the values it did, and a failure report of it prints no recipe.
+- **Breaking, before 1.0.0:** `SchemaParser` rejects, with the schema path, a supported keyword whose value has
+  the wrong type, where it ignored the keyword and generated unconstrained values: a `minimum` or `maximum` that
+  is no number (`"minimum": "1000"`), an `exclusiveMinimum` or `exclusiveMaximum` that is neither a number nor a
+  boolean, a `pattern` that is no string, a `nullable` that is no boolean, and a JSON `null` for the `type`
+  (`"type": null` generated a string). A bound that is `NaN` or infinite fails with the same message and path; it
+  failed with a `NumberFormatException` that named neither.
+- **Breaking, before 1.0.0:** `SchemaParser` rejects a document that nests more than 100 schemas one inside
+  another, the root among them, and a `const` or `enum` value nested more than 100 maps, lists, sets, arrays or
+  Optionals deep, or that holds itself, with an `IllegalArgumentException` that gives the path. A document nested
+  without end, as one from outside can be, ended in a `StackOverflowError`, at a depth that follows the thread's
+  stack size (about 3,000 schemas on a default main thread, about 300 with a 256 KB stack).
 
 ### Removed
 
