@@ -102,6 +102,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `798228900` in `Asia/Kathmandu`, and now gives `798249600` in all of them. The values are those a UTC clock
   gave before, from `0` to `4133894400` in steps of one day; under a clock in another zone each value moves by
   that zone's offset. The dates themselves are unchanged.
+- **Changes seeded values, before 1.0.0:** `DateGenerator.past(n)` and `future(n)` count both ends of their range
+  from the configured clock's day: `past(n)` is in [today - n, yesterday] and `future(n)` in [tomorrow, today + n],
+  so `past(1)` is always yesterday, `future(1)` always tomorrow, and `future(7)` one of the next seven days. They
+  counted the far end from yesterday and from tomorrow, and so reached one day further than the limit: `past(1)`
+  gave the day before yesterday in half of its draws, and `future(7)` one of eight days. `past()` and `future()`
+  follow, as `past(3650)` and `future(3650)`. Every seeded value of the four methods changes, as the range they
+  draw from is one day shorter: with seed 42 on 2026-06-04 the first `future(7)` is `2026-06-09` where it was
+  `2026-06-12`, and the first `past(7)` is `2026-06-01` where it was `2026-06-03`. A limit of one draws nothing, so
+  the values after a `past(1)` or `future(1)` of the same generator move up by one draw. `n` below one is rejected
+  as before.
 
 ### Removed
 

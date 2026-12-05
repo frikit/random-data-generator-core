@@ -320,18 +320,22 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
     }
 
     /**
-     * Generates a future date in the range [tomorrow, tomorrow + 10 years].
+     * Generates a future date in the range [tomorrow, today + 3650 days], about ten years.
      *
      * @return a future date; never {@code null}
+     * @see #future(int)
      */
     public LocalDate future() {
         return future(3650);
     }
 
     /**
-     * Generates a future date in the range [tomorrow, tomorrow + maxDaysAhead].
+     * Generates a future date in the range [tomorrow, today + maxDaysAhead], both inclusive.
      *
-     * @param maxDaysAhead maximum days ahead; must be {@code > 0}
+     * <p>Today is the configured clock's date. The limit counts from today, so {@code future(1)} is
+     * always tomorrow and {@code future(7)} is one of the next seven days.
+     *
+     * @param maxDaysAhead how many days after today the latest date is; must be {@code > 0}
      * @return a future date; never {@code null}
      * @throws IllegalArgumentException if {@code maxDaysAhead <= 0}
      */
@@ -339,24 +343,27 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
         if (maxDaysAhead <= 0) {
             throw new IllegalArgumentException("maxDaysAhead must be > 0, got: " + maxDaysAhead);
         }
-        LocalDate start = LocalDate.now(clock).plusDays(1);
-        LocalDate end = start.plusDays(maxDaysAhead);
-        return between(start, end);
+        LocalDate today = LocalDate.now(clock);
+        return between(today.plusDays(1), today.plusDays(maxDaysAhead));
     }
 
     /**
-     * Generates a past date in the range [today - 10 years, yesterday].
+     * Generates a past date in the range [today - 3650 days, yesterday], about ten years.
      *
      * @return a past date; never {@code null}
+     * @see #past(int)
      */
     public LocalDate past() {
         return past(3650);
     }
 
     /**
-     * Generates a past date in the range [today - maxDaysBack, yesterday].
+     * Generates a past date in the range [today - maxDaysBack, yesterday], both inclusive.
      *
-     * @param maxDaysBack maximum days back; must be {@code > 0}
+     * <p>Today is the configured clock's date. The limit counts from today, so {@code past(1)} is
+     * always yesterday and {@code past(7)} is one of the last seven days.
+     *
+     * @param maxDaysBack how many days before today the earliest date is; must be {@code > 0}
      * @return a past date; never {@code null}
      * @throws IllegalArgumentException if {@code maxDaysBack <= 0}
      */
@@ -364,9 +371,8 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
         if (maxDaysBack <= 0) {
             throw new IllegalArgumentException("maxDaysBack must be > 0, got: " + maxDaysBack);
         }
-        LocalDate end = LocalDate.now(clock).minusDays(1);
-        LocalDate start = end.minusDays(maxDaysBack);
-        return between(start, end);
+        LocalDate today = LocalDate.now(clock);
+        return between(today.minusDays(maxDaysBack), today.minusDays(1));
     }
 
     /**

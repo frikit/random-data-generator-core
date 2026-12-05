@@ -428,12 +428,42 @@ class DateGeneratorTest {
         Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
         DateGenerator generator = new DateGenerator(
                 GeneratorConfig.builder().seed(202L).clock(clock).build());
-        LocalDate start = LocalDate.now(clock).plusDays(1);
-        LocalDate end = start.plusDays(30);
-        for (int i = 0; i < 50; i++) {
-            LocalDate date = generator.future(30);
-            assertFalse(date.isBefore(start));
-            assertFalse(date.isAfter(end));
+        Set<LocalDate> dates = new HashSet<>();
+        for (int i = 0; i < 2_000; i++) {
+            dates.add(generator.future(30));
+        }
+        // Tomorrow to the thirtieth day after the clock's day: thirty dates, both ends drawn.
+        assertEquals(30, dates.size());
+        assertEquals(
+                LocalDate.of(2026, 6, 5),
+                dates.stream().min(LocalDate::compareTo).orElseThrow());
+        assertEquals(
+                LocalDate.of(2026, 7, 4),
+                dates.stream().max(LocalDate::compareTo).orElseThrow());
+    }
+
+    @Test
+    void testFutureOfOneDayIsTomorrow() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
+        DateGenerator generator = new DateGenerator(
+                GeneratorConfig.builder().seed(202L).clock(clock).build());
+        for (int i = 0; i < 200; i++) {
+            assertEquals(LocalDate.of(2026, 6, 5), generator.future(1));
+        }
+    }
+
+    @Test
+    void testFutureWithoutLimitReachesTenYearsOfDays() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
+        DateGenerator generator = new DateGenerator(
+                GeneratorConfig.builder().seed(101L).clock(clock).build());
+        DateGenerator limited = new DateGenerator(
+                GeneratorConfig.builder().seed(101L).clock(clock).build());
+        LocalDate today = LocalDate.now(clock);
+        for (int i = 0; i < 500; i++) {
+            LocalDate date = generator.future();
+            assertEquals(limited.future(3650), date);
+            assertTrue(date.isAfter(today) && !date.isAfter(today.plusDays(3650)), date.toString());
         }
     }
 
@@ -453,13 +483,77 @@ class DateGeneratorTest {
         Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
         DateGenerator generator = new DateGenerator(
                 GeneratorConfig.builder().seed(404L).clock(clock).build());
-        LocalDate end = LocalDate.now(clock).minusDays(1);
-        LocalDate start = end.minusDays(30);
-        for (int i = 0; i < 50; i++) {
-            LocalDate date = generator.past(30);
-            assertFalse(date.isBefore(start));
-            assertFalse(date.isAfter(end));
+        Set<LocalDate> dates = new HashSet<>();
+        for (int i = 0; i < 2_000; i++) {
+            dates.add(generator.past(30));
         }
+        // The thirtieth day before the clock's day to yesterday: thirty dates, both ends drawn.
+        assertEquals(30, dates.size());
+        assertEquals(
+                LocalDate.of(2026, 5, 5),
+                dates.stream().min(LocalDate::compareTo).orElseThrow());
+        assertEquals(
+                LocalDate.of(2026, 6, 3),
+                dates.stream().max(LocalDate::compareTo).orElseThrow());
+    }
+
+    @Test
+    void testPastOfOneDayIsYesterday() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
+        DateGenerator generator = new DateGenerator(
+                GeneratorConfig.builder().seed(404L).clock(clock).build());
+        for (int i = 0; i < 200; i++) {
+            assertEquals(LocalDate.of(2026, 6, 3), generator.past(1));
+        }
+    }
+
+    @Test
+    void testPastWithoutLimitReachesTenYearsOfDays() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
+        DateGenerator generator = new DateGenerator(
+                GeneratorConfig.builder().seed(303L).clock(clock).build());
+        DateGenerator limited = new DateGenerator(
+                GeneratorConfig.builder().seed(303L).clock(clock).build());
+        LocalDate today = LocalDate.now(clock);
+        for (int i = 0; i < 500; i++) {
+            LocalDate date = generator.past();
+            assertEquals(limited.past(3650), date);
+            assertTrue(date.isBefore(today) && !date.isBefore(today.minusDays(3650)), date.toString());
+        }
+    }
+
+    @Test
+    void testSeededPastAndFutureDates() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
+        GeneratorConfig config =
+                GeneratorConfig.builder().seed(42L).clock(clock).build();
+
+        DateGenerator future = new DateGenerator(config);
+        assertEquals(LocalDate.of(2026, 6, 9), future.future(7));
+        assertEquals(LocalDate.of(2026, 6, 6), future.future(7));
+        assertEquals(LocalDate.of(2026, 6, 6), future.future(7));
+        assertEquals(LocalDate.of(2026, 6, 5), future.future(7));
+        assertEquals(LocalDate.of(2026, 6, 11), future.future(7));
+
+        DateGenerator past = new DateGenerator(config);
+        assertEquals(LocalDate.of(2026, 6, 1), past.past(7));
+        assertEquals(LocalDate.of(2026, 5, 29), past.past(7));
+        assertEquals(LocalDate.of(2026, 5, 29), past.past(7));
+        assertEquals(LocalDate.of(2026, 5, 28), past.past(7));
+        assertEquals(LocalDate.of(2026, 6, 3), past.past(7));
+
+        assertEquals(LocalDate.of(2028, 9, 23), new DateGenerator(config).future());
+        assertEquals(LocalDate.of(2018, 9, 25), new DateGenerator(config).past());
+    }
+
+    @Test
+    void testPastAndFutureFollowTheClockZone() {
+        // 23:30 UTC on June 4 is already June 5 in Auckland.
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T23:30:00Z"), ZoneId.of("Pacific/Auckland"));
+        DateGenerator generator = new DateGenerator(
+                GeneratorConfig.builder().seed(505L).clock(clock).build());
+        assertEquals(LocalDate.of(2026, 6, 4), generator.past(1));
+        assertEquals(LocalDate.of(2026, 6, 6), generator.future(1));
     }
 
     @Test
