@@ -90,6 +90,29 @@ public final class EmailLocalParts {
         return transliterateRemaining(unmarked);
     }
 
+    /**
+     * Writes the Latin letters of a lowercase text in ASCII where they have a usual ASCII spelling: a letter
+     * loses its diacritics, and {@code ß}, {@code æ}, {@code œ}, {@code ø}, {@code ł}, {@code đ}, {@code ð},
+     * {@code þ} and {@code ı} become {@code ss}, {@code ae}, {@code oe}, {@code o}, {@code l}, {@code d},
+     * {@code d}, {@code th} and {@code i}. Every other character stays as it is, without its combining marks.
+     *
+     * @param lowercase the text, in lower case
+     * @return the text with its Latin letters in ASCII
+     */
+    public static String foldLatin(String lowercase) {
+        String unmarked = Normalizer.normalize(lowercase, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        StringBuilder out = new StringBuilder(unmarked.length());
+        unmarked.codePoints().forEach(codePoint -> {
+            String mapped = LATIN.get(codePoint);
+            if (mapped != null) {
+                out.append(mapped);
+            } else {
+                out.appendCodePoint(codePoint);
+            }
+        });
+        return out.toString();
+    }
+
     private static String[] fallbackNames(Locale locale, boolean firstName) {
         String prefix = ROMANIZED_PREFIX_BY_LANGUAGE.getOrDefault(locale.getLanguage(), DEFAULT_ROMANIZED_PREFIX);
         String resource = ROMANIZED_NAMES + (firstName ? "first/" : "last/") + prefix + ".txt";

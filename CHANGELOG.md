@@ -169,5 +169,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the others have 12, and a seed picks other terms there. The Vietnamese surname `Tặng` is now stored in Unicode
   normalization form C, as every other entry is; it was a decomposed spelling of the same name. A test checks every
   bundled data file for a repeated entry and for a line outside form C.
+- **Changes seeded output, before 1.0.0:** `UsernameGenerator` dropped the combining marks of a name, which in
+  Devanagari and Thai are its vowel signs and tone marks, so a username spelt another word than the name it came
+  from: seed 42 in `hi_IN` gave `भबनरज553` from the surname `बनर्जी`. It now keeps them and gives `भबनर्जी553`. Of the
+  built-in locales `hi_IN` and `th_TH` change, and with them what is built on a username there: `SocialHandleGenerator`,
+  `SocialProfileGenerator`, `AvatarUrlGenerator`, `SimpleProfileGenerator` and `ProfileGenerator`. No random draw is
+  added or removed.
+- `SlugGenerator.slugify(String)` treated every letter outside `a` to `z` as a separator, so `Héllo Wörld Ünï` gave
+  `h-llo-w-rld-n`. A Latin letter is now written in ASCII, which gives `hello-world-uni`: it loses its diacritics, and
+  `ß`, `æ`, `œ`, `ø`, `ł`, `đ`, `ð`, `þ` and `ı` become `ss`, `ae`, `oe`, `o`, `l`, `d`, `d`, `th` and `i`. Letters of
+  other scripts still separate words, and a text without a Latin letter or a digit still gives `n-a`. The slugs of
+  `generate()` are ASCII words and do not change.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main
