@@ -146,6 +146,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   unchanged. With a `randomFactory`, the factory is called only for the providers a schema binds, in the order
   they are first bound, where every `Field` called it for all of them in catalog order; a factory whose sources
   depend on the order of its calls gives a schema other values.
+- `Schema.toJsonSchema()` writes the `policy` of a reference's `x-rdg-safety` metadata with `setting` before
+  `selected` on every run. The two keys came out in an order that changed from one JVM run to the next, so an
+  exported schema document did not compare equal to a stored one.
+- The JSON Schema of a record member whose type has a lower-bounded wildcard, such as `List<? super Integer>`,
+  exports items of any type (`{}`), where it exported `{"type": "integer"}`: a `List<Object>` of strings is a
+  value of that type, and the exported schema rejected it. An upper bound, as in `List<? extends Number>`, still
+  gives the items' type. This is the schema of a module's `ProviderSchemaProjection.Builder.record(...)`.
 
 ### Removed
 

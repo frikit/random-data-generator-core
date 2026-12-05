@@ -472,10 +472,13 @@ public final class FieldLookup {
         safety.put("checksumValidity", metadata.checksumValidity().name());
         safety.put("semanticPlausibility", metadata.semanticPlausibility().name());
         safety.put("testSafety", metadata.testSafety().name());
-        metadata.safetyPolicy()
-                .ifPresent(safetyPolicy -> safety.put(
-                        "policy",
-                        Map.of("setting", safetyPolicy.getSetting(), "selected", safetyPolicy.selectedValue(config))));
+        metadata.safetyPolicy().ifPresent(safetyPolicy -> {
+            // In one order on every run, as the other members are, so that an exported document is stable.
+            Map<String, Object> policy = new LinkedHashMap<>();
+            policy.put("setting", safetyPolicy.getSetting());
+            policy.put("selected", safetyPolicy.selectedValue(config));
+            safety.put("policy", Collections.unmodifiableMap(policy));
+        });
         Map<String, Object> extended = new LinkedHashMap<>(schema);
         extended.put("x-rdg-safety", Collections.unmodifiableMap(safety));
         return Collections.unmodifiableMap(extended);
