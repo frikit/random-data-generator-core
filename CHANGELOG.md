@@ -206,5 +206,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   configuration or of the last `reseed(long)` and starts at that seed, and keeps the random source of an unseeded
   configuration, as `DoubleGenerator.withPrecision` does. A seeded generator with exclusions gives the seed's
   values, drawing again where one is excluded.
+- `PrimeGenerator.generate(min, max)` ignored its arguments and drew from the range given to the constructor, so
+  `generate(17, 18)` could return 2 and `generate(20, 10)` did not throw. It now returns a prime of
+  `[min, max)`, throws `IllegalArgumentException` for `min >= max` and `IllegalStateException` for a range without
+  a prime, as the constructor does. `generate()` gives the same seeded values as before. The sieve now crosses out
+  only the range itself, so `new PrimeGenerator(2_000_000_000, 2_000_001_000)` no longer allocates an array of two
+  billion entries, and a range ending near `Integer.MAX_VALUE` no longer fails.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main
