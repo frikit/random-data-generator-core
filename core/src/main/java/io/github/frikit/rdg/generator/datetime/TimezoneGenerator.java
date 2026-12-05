@@ -9,6 +9,8 @@ import io.github.frikit.rdg.generator.Generator;
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -97,10 +99,14 @@ public final class TimezoneGenerator implements Generator<String> {
     /**
      * Returns the set of locale-preferred zones for the configured locale country.
      *
-     * @return locale zones, or an empty set when no mapping exists
+     * <p>The set iterates in a fixed order, the order {@link #generate()} picks from, such as
+     * {@code America/New_York}, {@code America/Chicago}, {@code America/Denver} and
+     * {@code America/Los_Angeles} for the United States, so it is the same on every run.
+     *
+     * @return an unmodifiable set of the locale zones, or an empty set when no mapping exists
      */
     public Set<String> localeZones() {
         List<String> zones = COUNTRY_TO_ZONES.get(locale.getCountry());
-        return zones == null ? Set.of() : Set.copyOf(zones);
+        return zones == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(zones));
     }
 }

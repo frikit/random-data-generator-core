@@ -146,6 +146,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   few of them, such as a delivery date, can fall after the clock's day. Every seeded `orderedOn` changes, with the
   derived dates of those records; their other members keep their values. The order date now follows the clock, so
   fix it with `GeneratorConfig.Builder.clock` when a seed must give the same dates on another day.
+- **Changes returned values, before 1.0.0:** `TimezoneGenerator.localeZones()` iterates in a fixed order, the order `generate()` picks from:
+  `America/New_York`, `America/Chicago`, `America/Denver` and `America/Los_Angeles` for the United States. Its
+  order changed from one run of the JVM to the next, so the first zone of the set, or the set printed, differed
+  between runs. It still returns an unmodifiable `Set` of the same zones, and no generated value changes.
 
 ### Removed
 

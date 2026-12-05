@@ -14,7 +14,10 @@ import io.github.frikit.rdg.generator.GeneratorConfig;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +39,31 @@ class TimezoneGeneratorTest {
 
         TimezoneGenerator de = new TimezoneGenerator(Locale.GERMANY);
         assertTrue(de.localeZones().contains(de.generate()));
+    }
+
+    @Test
+    @DisplayName("localeZones lists a country's zones in a fixed order")
+    void localeZonesInAFixedOrder() {
+        assertEquals(
+                List.of("America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles"),
+                new ArrayList<>(new TimezoneGenerator(Locale.US).localeZones()));
+        assertEquals(
+                List.of("Australia/Sydney", "Australia/Melbourne", "Australia/Perth"),
+                new ArrayList<>(new TimezoneGenerator(new Locale("en", "AU")).localeZones()));
+        assertEquals(
+                List.of("America/Sao_Paulo", "America/Manaus"),
+                new ArrayList<>(new TimezoneGenerator(new Locale("pt", "BR")).localeZones()));
+        assertEquals(List.of("Europe/Berlin"), new ArrayList<>(new TimezoneGenerator(Locale.GERMANY).localeZones()));
+    }
+
+    @Test
+    @DisplayName("localeZones cannot be changed")
+    void localeZonesIsUnmodifiable() {
+        Set<String> zones = new TimezoneGenerator(Locale.US).localeZones();
+        assertThrows(UnsupportedOperationException.class, () -> zones.add("Europe/London"));
+        assertThrows(UnsupportedOperationException.class, () -> zones.remove("America/Denver"));
+        Set<String> none = new TimezoneGenerator(Locale.ENGLISH).localeZones();
+        assertThrows(UnsupportedOperationException.class, () -> none.add("Europe/London"));
     }
 
     @Test
