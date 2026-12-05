@@ -742,7 +742,27 @@ class PhoneNumberGeneratorTest {
         String phone = gen.generate(true, false);
 
         assertNotNull(phone);
-        assertTrue(phone.matches("0\\d{1,3} \\d{4} \\d{4}"), "Expected Italian landline format, got: " + phone);
+        assertTrue(
+                phone.matches("0\\d \\d{4} \\d{4}|0\\d{2} \\d{3} \\d{4}"),
+                "Expected Italian landline format, got: " + phone);
+    }
+
+    @Test
+    @DisplayName("Italian formatted landline has the ten digits of the plain one, for both area-code lengths")
+    void italianFormattedLandlineKeepsTheDigits() {
+        GeneratorConfig config =
+                GeneratorConfig.builder().locale(Locale.ITALY).seed(42L).build();
+        PhoneNumberGenerator formatted = new PhoneNumberGenerator(config);
+        PhoneNumberGenerator plain = new PhoneNumberGenerator(config);
+
+        Set<Integer> areaCodeLengths = new TreeSet<>();
+        for (int i = 0; i < 500; i++) {
+            String phone = formatted.generate(true, false);
+            assertTrue(phone.matches("0\\d \\d{4} \\d{4}|0\\d{2} \\d{3} \\d{4}"), phone);
+            assertEquals(plain.generate(false, false), phone.replace(" ", ""));
+            areaCodeLengths.add(phone.indexOf(' '));
+        }
+        assertEquals(Set.of(2, 3), areaCodeLengths);
     }
 
     @Test
@@ -856,7 +876,30 @@ class PhoneNumberGeneratorTest {
         String phone = gen.generate(true, false);
 
         assertNotNull(phone);
-        assertTrue(phone.matches("0\\d{1,2}-\\d{4}-\\d{4}"), "Expected Japanese landline format, got: " + phone);
+        assertTrue(
+                phone.matches("0\\d-\\d{4}-\\d{4}|0\\d{2}-\\d{3}-\\d{4}"),
+                "Expected Japanese landline format, got: " + phone);
+    }
+
+    @Test
+    @DisplayName("Japanese landline has ten digits, for two-digit and three-digit area codes")
+    void japaneseLandlineHasTenDigits() {
+        GeneratorConfig config =
+                GeneratorConfig.builder().locale(Locale.JAPAN).seed(42L).build();
+        PhoneNumberGenerator formatted = new PhoneNumberGenerator(config);
+        PhoneNumberGenerator plain = new PhoneNumberGenerator(config);
+
+        Set<Integer> areaCodeLengths = new TreeSet<>();
+        for (int i = 0; i < 500; i++) {
+            String phone = formatted.generate(true, false);
+            // The exchange code never begins with 0, and is as long as the area code leaves room for.
+            assertTrue(phone.matches("0\\d-[1-9]\\d{3}-\\d{4}|0\\d{2}-[1-9]\\d{2}-\\d{4}"), phone);
+            String digits = plain.generate(false, false);
+            assertEquals(10, digits.length(), digits);
+            assertEquals(digits, phone.replace("-", ""));
+            areaCodeLengths.add(phone.indexOf('-'));
+        }
+        assertEquals(Set.of(2, 3), areaCodeLengths);
     }
 
     @Test

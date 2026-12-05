@@ -28,6 +28,13 @@ import org.junit.jupiter.params.provider.MethodSource;
  * phone numbers come from Ofcom's TV and radio drama ranges, so the default-policy en_GB phone
  * rows were captured again. The kRandom 2.5.0 en_GB phone strings are kept unchanged as the
  * {@link PhoneNumberSafetyPolicy#REALISTIC_UNCLASSIFIED} rows.
+ *
+ * <p>Three more rows were captured again where the old output did not follow the country's format. An
+ * it_IT landline with a three-digit area code is formatted as the ten digits of its plain form, where an
+ * eleventh was added. A ja_JP landline with a three-digit area code has an exchange code of three digits,
+ * and so ten digits, where it had eleven. An en_GB postcode ends an {@code A9A} or {@code AA9A} outward code
+ * with a letter that position allows. The draws are the same in number, so every other value of these rows
+ * is unchanged.
  */
 @DisplayName("Tier-1 phone and postal seeded output stays byte-identical")
 class PhoneAndPostalTier1GoldenTest {
@@ -133,15 +140,15 @@ class PhoneAndPostalTier1GoldenTest {
             row(
                     "it_IT",
                     7L,
-                    "393 124 9164|051 0067 8044|3433566254|0954696649|334 223 9534|02 4581 3712|06 2517 4495|3374650738|328 785 7842"),
+                    "393 124 9164|051 067 8044|3433566254|0954696649|334 223 9534|02 4581 3712|06 2517 4495|3374650738|328 785 7842"),
             row(
                     "it_IT",
                     42L,
-                    "361 739 2763|070 0294 8884|3433087525|0199796918|399 611 8093|010 0906 7502|045 0216 4476|3606576170|362 424 1400"),
+                    "361 739 2763|070 294 8884|3433087525|0199796918|399 611 8093|010 906 7502|045 216 4476|3606576170|362 424 1400"),
             row(
                     "it_IT",
                     20260927L,
-                    "337 692 7145|035 0105 7265|3471993885|0508911446|345 821 6488|079 0152 0018|049 0394 1999|0897247891|388 025 6881"),
+                    "337 692 7145|035 105 7265|3471993885|0508911446|345 821 6488|079 152 0018|049 394 1999|0897247891|388 025 6881"),
             row(
                     "pt_BR",
                     7L,
@@ -157,15 +164,15 @@ class PhoneAndPostalTier1GoldenTest {
             row(
                     "ja_JP",
                     7L,
-                    "080-1164-9485|052-9380-6254|08056498850|01122003712|070-6911-4495|052-9961-0738|070-3842-3924|08027182004|044-4576-9811"),
+                    "080-1164-9485|052-380-6254|08056498850|0114003712|070-6911-4495|052-961-0738|070-3842-3924|08027182004|044-976-9811"),
             row(
                     "ja_JP",
                     42L,
-                    "090-6763-1248|075-3970-7525|09039185519|04511827502|070-6292-4476|092-1456-6170|090-2400-7863|09862435241|011-2387-8246"),
+                    "090-6763-1248|075-370-7525|09039185519|0452827502|070-6292-4476|092-556-6170|090-2400-7863|0988435241|011-587-8246"),
             row(
                     "ja_JP",
                     20260927L,
-                    "080-1145-4108|098-4785-3885|09064465437|04815310018|080-1553-1999|043-1985-7891|070-8881-6745|08039158386|090-2006-4677"),
+                    "080-1145-4108|098-285-3885|09064465437|0486310018|080-1553-1999|043-185-7891|070-8881-6745|08039158386|090-2006-4677"),
             row(
                     "zh_CN",
                     7L,
@@ -385,9 +392,9 @@ class PhoneAndPostalTier1GoldenTest {
             row("en_US", 7L, "64236|49164-9485|78044|89380-6254|87968"),
             row("en_US", 42L, "31130|92763-1248|48884|69970-7525|21505"),
             row("en_US", 20260927L, "58425|27145-4108|57265|95785-3885|70354"),
-            row("en_GB", 7L, "S5 4AT|EH0T 0RL|G32 1YJ|Y4E 1YF|W6Q 3SZ"),
-            row("en_GB", 42L, "OX28 4PG|EC9 3DD|S6 2WP|WC0E 6SE|B8J 6PW"),
-            row("en_GB", 20260927L, "L18 5GG|T7L 1YD|EC31 5QA|TN15 8GU|L4H 7BB"),
+            row("en_GB", 7L, "S5 4AT|EH0P 0RL|G32 1YJ|Y4D 1YF|W6S 3SZ"),
+            row("en_GB", 42L, "OX28 4PG|EC9 3DD|S6 2WP|WC0R 6SE|B8H 6PW"),
+            row("en_GB", 20260927L, "L18 5GG|T7D 1YD|EC31 5QA|TN15 8GU|L4B 7BB"),
             row("en_AU", 7L, "1236|6964|4885|7044|7180"),
             row("en_AU", 42L, "8930|0963|5048|6684|4570"),
             row("en_AU", 20260927L, "2625|2545|7908|3065|1585"),

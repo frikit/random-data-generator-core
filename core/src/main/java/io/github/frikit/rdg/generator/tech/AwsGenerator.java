@@ -32,7 +32,9 @@ public final class AwsGenerator implements Generator<String> {
 
     private static final String HEX = "0123456789abcdef";
 
-    private static final String BUCKET_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789-";
+    private static final String BUCKET_LETTERS_AND_DIGITS = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+    private static final String BUCKET_CHARS = BUCKET_LETTERS_AND_DIGITS + "-";
 
     private final Random random;
 
@@ -88,8 +90,10 @@ public final class AwsGenerator implements Generator<String> {
     }
 
     /**
-     * Generates an S3 bucket name: a lowercase alphanumeric-and-hyphen string of 3 to 20 characters
-     * (matching {@code [a-z0-9-]{3,20}}).
+     * Generates an S3 bucket name: 3 to 20 lowercase letters, digits and hyphens that begin and end with a
+     * letter or a digit, as the naming rules of general purpose buckets require (matching
+     * {@code [a-z0-9]+(-[a-z0-9]+)*}). A hyphen never follows another, which also keeps the name clear of the
+     * prefix {@code xn--} and of the suffixes beginning with {@code --} that Amazon S3 reserves.
      *
      * @return a bucket name such as {@code "k7x-data-bucket"}; never {@code null}
      */
@@ -97,7 +101,11 @@ public final class AwsGenerator implements Generator<String> {
         int length = 3 + random.nextInt(18); // 3..20 inclusive
         StringBuilder sb = new StringBuilder(length);
         for (int i = 0; i < length; i++) {
-            sb.append(BUCKET_CHARS.charAt(random.nextInt(BUCKET_CHARS.length())));
+            // Amazon S3 User Guide, "General purpose bucket naming rules": a name begins and ends with a
+            // letter or a number.
+            boolean hyphenAllowed = i > 0 && i < length - 1 && sb.charAt(i - 1) != '-';
+            String alphabet = hyphenAllowed ? BUCKET_CHARS : BUCKET_LETTERS_AND_DIGITS;
+            sb.append(alphabet.charAt(random.nextInt(alphabet.length())));
         }
         return sb.toString();
     }

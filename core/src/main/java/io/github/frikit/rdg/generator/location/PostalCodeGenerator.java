@@ -211,10 +211,10 @@ public final class PostalCodeGenerator implements Generator<String> {
                 outward = areaCode + (10 + random.nextInt(90));
                 break;
             case 4: // A9A
-                outward = areaCode.substring(0, 1) + random.nextInt(10) + randomLetter();
+                outward = letterAfterDistrict(areaCode.substring(0, 1) + random.nextInt(10));
                 break;
-            default: // AA9A (most common with 2-letter area codes)
-                outward = areaCode + random.nextInt(10) + randomLetter();
+            default: // AA9A with a two-letter area code, A9A with a one-letter one
+                outward = letterAfterDistrict(areaCode + random.nextInt(10));
                 break;
         }
 
@@ -323,9 +323,21 @@ public final class PostalCodeGenerator implements Generator<String> {
     // ── Helper methods ────────────────────────────────────────────────────────
 
     private String randomLetter() {
-        // UK postcodes use A-Z excluding C, I, K, M, O, V to avoid confusion
+        // The inward code of a UK postcode never uses C, I, K, M, O or V.
         String validLetters = "ABDEFGHJLNPQRSTUWXYZ";
         return String.valueOf(validLetters.charAt(random.nextInt(validLetters.length())));
+    }
+
+    /**
+     * Ends an outward code that has a letter after its district digit. Royal Mail's format allows fewer
+     * letters there than in the inward code, and which ones depends on the position: the third character
+     * of {@code A9A} is one of {@code ABCDEFGHJKPSTUW}, and the fourth of {@code AA9A} one of
+     * {@code ABEHMNPRVWXY}. Source: the postcode format of BS 7666, as the UK Government Data Standards
+     * Catalogue gives it.
+     */
+    private String letterAfterDistrict(String areaAndDigit) {
+        String validLetters = areaAndDigit.length() == 2 ? "ABCDEFGHJKPSTUW" : "ABEHMNPRVWXY";
+        return areaAndDigit + validLetters.charAt(random.nextInt(validLetters.length()));
     }
 
     private static Set<String> supportedCountries() {

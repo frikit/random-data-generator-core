@@ -18,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -115,6 +116,42 @@ class PostalCodeGeneratorTest {
         assertTrue(
                 postcode.matches("[A-Z]{1,2}\\d{1,2}[A-Z]? \\d[A-Z]{2}"),
                 "Expected valid UK postcode format, got: " + postcode);
+    }
+
+    @Test
+    @DisplayName("UK outward codes end only in the letters their position allows, and inward codes skip CIKMOV")
+    void ukLettersByPosition() {
+        PostalCodeGenerator gen = new PostalCodeGenerator(
+                GeneratorConfig.builder().locale(Locale.UK).seed(42L).build());
+        Set<Character> third = new TreeSet<>();
+        Set<Character> fourth = new TreeSet<>();
+        Set<Character> inward = new TreeSet<>();
+        for (int i = 0; i < 20000; i++) {
+            String postcode = gen.generate();
+            String[] parts = postcode.split(" ");
+            String outward = parts[0];
+            if (outward.matches("[A-Z]\\d[A-Z]")) {
+                third.add(outward.charAt(2));
+            } else if (outward.matches("[A-Z]{2}\\d[A-Z]")) {
+                fourth.add(outward.charAt(3));
+            } else {
+                assertTrue(outward.matches("[A-Z]{1,2}\\d{1,2}"), postcode);
+            }
+            assertTrue(parts[1].matches("\\d[A-Z]{2}"), postcode);
+            inward.add(parts[1].charAt(1));
+            inward.add(parts[1].charAt(2));
+        }
+        assertEquals(letters("ABCDEFGHJKPSTUW"), third);
+        assertEquals(letters("ABEHMNPRVWXY"), fourth);
+        assertEquals(letters("ABDEFGHJLNPQRSTUWXYZ"), inward);
+    }
+
+    private static Set<Character> letters(String letters) {
+        Set<Character> set = new TreeSet<>();
+        for (char letter : letters.toCharArray()) {
+            set.add(letter);
+        }
+        return set;
     }
 
     @Test

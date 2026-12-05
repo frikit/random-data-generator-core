@@ -18,6 +18,9 @@ import io.github.frikit.rdg.generator.Generators;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -78,6 +81,35 @@ class BankingIdentifierGeneratorsTest {
                         .build())
                 .generate();
         assertTrue(aba.matches("\\d{9}"));
+    }
+
+    @Test
+    @DisplayName("ABA routing numbers begin with a prefix the Federal Reserve uses and end in their check digit")
+    void abaPrefixes() {
+        AbaRoutingGenerator generator = new AbaRoutingGenerator(GeneratorConfig.builder()
+                .seed(42L)
+                .bankingSafetyPolicy(BankingSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .build());
+        // 00, the districts 01-12, thrifts 21-32, electronic 61-72, and 80 for traveler's checks.
+        Set<Integer> expected = IntStream.of(
+                        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 61,
+                        62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 80)
+                .boxed()
+                .collect(Collectors.toCollection(TreeSet::new));
+
+        Set<Integer> seen = new TreeSet<>();
+        for (int i = 0; i < 5000; i++) {
+            String aba = generator.generate();
+            assertTrue(aba.matches("\\d{9}"), aba);
+            seen.add(Integer.parseInt(aba.substring(0, 2)));
+            int sum = 0;
+            int[] weights = {3, 7, 1};
+            for (int d = 0; d < 9; d++) {
+                sum += weights[d % 3] * (aba.charAt(d) - '0');
+            }
+            assertEquals(0, sum % 10, aba);
+        }
+        assertEquals(expected, seen);
     }
 
     @Test
@@ -221,6 +253,26 @@ class BankingIdentifierGeneratorsTest {
 
         String plain = generator.generateUnformatted();
         assertTrue(plain.matches("\\d{9}"));
+    }
+
+    @Test
+    @DisplayName("EIN prefixes are the ones the IRS assigns")
+    void einPrefixes() {
+        EinGenerator generator = new EinGenerator(realisticConfig(42L));
+        Set<Integer> unassigned = Set.of(0, 7, 8, 9, 17, 18, 19, 28, 29, 49, 69, 70, 78, 79, 89, 96, 97);
+        Set<Integer> expected = IntStream.range(0, 100)
+                .filter(prefix -> !unassigned.contains(prefix))
+                .boxed()
+                .collect(Collectors.toCollection(TreeSet::new));
+
+        Set<Integer> formatted = new TreeSet<>();
+        Set<Integer> plain = new TreeSet<>();
+        for (int i = 0; i < 5000; i++) {
+            formatted.add(Integer.parseInt(generator.generate().substring(0, 2)));
+            plain.add(Integer.parseInt(generator.generateUnformatted().substring(0, 2)));
+        }
+        assertEquals(expected, formatted);
+        assertEquals(expected, plain);
     }
 
     @Test

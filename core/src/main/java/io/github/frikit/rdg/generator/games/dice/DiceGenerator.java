@@ -37,6 +37,9 @@ import java.util.Random;
  */
 public final class DiceGenerator implements Generator<Integer> {
 
+    /** The most rolls of one call: the rolls are held in a list, which a larger request would not fit in memory. */
+    private static final int MAX_ROLLS = 1_000_000;
+
     private final DiceType type;
     private final Random random;
 
@@ -110,9 +113,9 @@ public final class DiceGenerator implements Generator<Integer> {
      * <p>The returned value is always in {@code [n, n * sides]} (inclusive).
      * Equivalent to Chance.js {@code rpg('3d6', {sum: true})}.
      *
-     * @param n number of rolls; must be &gt; 0
+     * @param n number of rolls; from 1 to 1,000,000
      * @return sum of {@code n} independent rolls
-     * @throws IllegalArgumentException if {@code n <= 0}
+     * @throws IllegalArgumentException if {@code n} is outside that range
      */
     public int rollSum(int n) {
         return roll(n).stream().mapToInt(Integer::intValue).sum();
@@ -124,12 +127,15 @@ public final class DiceGenerator implements Generator<Integer> {
      * <p>Fairness guarantee: if {@code n > sides}, every face value appears at least
      * once in the returned list (the full face set is included and the list is shuffled).
      *
-     * @param n number of rolls; must be &gt; 0
-     * @throws IllegalArgumentException if {@code n <= 0}
+     * @param n number of rolls; from 1 to 1,000,000
+     * @throws IllegalArgumentException if {@code n} is outside that range
      */
     public List<Integer> roll(int n) {
         if (n <= 0) {
             throw new IllegalArgumentException("n must be > 0, was: " + n);
+        }
+        if (n > MAX_ROLLS) {
+            throw new IllegalArgumentException("n must be at most " + MAX_ROLLS + ", was: " + n);
         }
         int sides = type.sides();
         List<Integer> result = new ArrayList<>(n);

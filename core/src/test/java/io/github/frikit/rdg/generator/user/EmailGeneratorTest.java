@@ -12,8 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.frikit.rdg.generator.DataRegistryContext;
 import io.github.frikit.rdg.generator.EmailDomainPolicy;
 import io.github.frikit.rdg.generator.GeneratorConfig;
+import io.github.frikit.rdg.generator.locale.LocaleDataBundle;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -572,7 +574,44 @@ class EmailGeneratorTest {
         assertTrue(ex.getCause() instanceof IllegalStateException);
     }
 
+    @Test
+    void testLocalPartOfLongRegisteredNamesIsCutToSixtyFourCharacters() {
+        String a62 = "a".repeat(62);
+        String a63 = "a".repeat(63);
+
+        // 62 + 1 + 1 characters fill a local part and stay whole; one more is cut.
+        assertEquals(a62 + ".b", localPartOf(a62, "b", EmailFormat.FIRSTNAME_DOT_LASTNAME));
+        assertEquals(a62 + ".b", localPartOf(a62, "bc", EmailFormat.FIRSTNAME_DOT_LASTNAME));
+        assertEquals(a62 + "_b", localPartOf(a62, "bc", EmailFormat.FIRSTNAME_UNDERSCORE_LASTNAME));
+        // A separator the cut leaves at the end goes too: a local part does not end in a dot.
+        assertEquals(a63, localPartOf(a63, "b", EmailFormat.FIRSTNAME_DOT_LASTNAME));
+        assertEquals(a63, localPartOf(a63, "b", EmailFormat.FIRSTNAME_UNDERSCORE_LASTNAME));
+        assertEquals("b".repeat(63), localPartOf("a", "b".repeat(63), EmailFormat.LASTNAME_DOT_FIRSTNAME));
+        // Without a separator the first 64 characters stay.
+        assertEquals("a" + "b".repeat(63), localPartOf("a", "b".repeat(70), EmailFormat.FIRSTINITIAL_LASTNAME));
+        assertEquals("a".repeat(64), localPartOf("a".repeat(70), "b", EmailFormat.FIRSTNAME_LASTNAME));
+        assertEquals(a63 + "b", localPartOf(a63, "b", EmailFormat.FIRSTNAME_LASTNAME));
+    }
+
     // Helper Methods
+
+    /** The local part an address takes from one registered first name and one registered last name. */
+    private static String localPartOf(String firstName, String lastName, EmailFormat format) {
+        DataRegistryContext context = DataRegistryContext.builder()
+                .registerLocaleData(LocaleDataBundle.builder(Locale.US)
+                        .firstNames(new String[] {firstName}, new String[] {firstName})
+                        .lastNames(lastName)
+                        .build())
+                .build();
+        EmailGenerator gen = new EmailGenerator(GeneratorConfig.builder()
+                .locale(Locale.US)
+                .registryContext(context)
+                .seed(42L)
+                .build());
+        String email = gen.generate(format, "example.com");
+        assertTrue(email.endsWith("@example.com"), email);
+        return email.substring(0, email.indexOf('@'));
+    }
 
     private static EmailGenerator realistic(Locale locale) {
         return new EmailGenerator(GeneratorConfig.builder()

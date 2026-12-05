@@ -7,6 +7,7 @@ package io.github.frikit.rdg.generator.network;
 
 import io.github.frikit.rdg.generator.Generator;
 import io.github.frikit.rdg.generator.GeneratorConfig;
+import io.github.frikit.rdg.internal.EmailLocalParts;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Random;
@@ -78,11 +79,22 @@ public final class SlugGenerator implements Generator<String> {
     }
 
     /**
-     * Converts arbitrary text into a normalized lowercase slug.
+     * Converts arbitrary text into a lowercase ASCII slug of letters and digits joined by single hyphens.
+     *
+     * <p>A Latin letter is written in ASCII: it loses its diacritics ({@code Héllo Wörld} gives
+     * {@code hello-world}), and {@code ß}, {@code æ}, {@code œ}, {@code ø}, {@code ł}, {@code đ}, {@code ð},
+     * {@code þ} and {@code ı} become {@code ss}, {@code ae}, {@code oe}, {@code o}, {@code l}, {@code d},
+     * {@code d}, {@code th} and {@code i}. Every run of other characters becomes one hyphen: spaces,
+     * punctuation, and the letters of scripts that are not transliterated, such as Cyrillic, Greek or
+     * Japanese. A text that leaves no letter or digit gives {@code n-a}.
+     *
+     * @param input the text; must not be {@code null}
+     * @return the slug; never empty
+     * @throws NullPointerException if {@code input} is {@code null}
      */
     public String slugify(String input) {
         Objects.requireNonNull(input, "input must not be null");
-        String normalized = input.trim().toLowerCase(Locale.ROOT);
+        String normalized = EmailLocalParts.foldLatin(input.trim().toLowerCase(Locale.ROOT));
         normalized = normalized.replaceAll("[^a-z0-9]+", "-");
         normalized = normalized.replaceAll("^-+|-+$", "");
         return normalized.isEmpty() ? "n-a" : normalized;

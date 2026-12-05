@@ -14,8 +14,9 @@ import java.util.Random;
  * Generates 17-character Vehicle Identification Numbers (VINs) with a valid check digit.
  *
  * <p>The output uses the ISO 3779 character set (letters {@code I}, {@code O}, and {@code Q} are
- * excluded) and a position-9 check digit computed with the North American mod-11 algorithm, so the
- * result passes standard VIN validators.
+ * excluded), a position-9 check digit computed with the North American mod-11 algorithm, and a model-year
+ * code in position 10, so the result passes validators that check the characters, the check digit and the
+ * model year. The other positions are random: they name no real manufacturer, plant or vehicle.
  *
  * <pre>{@code
  *   String vin = new VinGenerator().generate(); // e.g. "1M8GDM9AXKP042788"
@@ -25,6 +26,15 @@ public final class VinGenerator implements Generator<String> {
 
     /** Characters allowed in a VIN (excludes I, O, Q). */
     private static final char[] ALLOWED = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789".toCharArray();
+
+    /**
+     * The model-year codes of position 10: the VIN characters without {@code U}, {@code Z} and {@code 0}.
+     * Source: 49 CFR 565.15, Table VII (year codes for VINs).
+     */
+    private static final char[] YEAR_CODES = "ABCDEFGHJKLMNPRSTVWXY123456789".toCharArray();
+
+    /** The index of position 10, the model year. */
+    private static final int MODEL_YEAR_INDEX = 9;
 
     /** Transliteration values for letters A–Z, indexed by {@code letter - 'A'} (I/O/Q unused). */
     private static final int[] LETTER_VALUES = {
@@ -87,7 +97,8 @@ public final class VinGenerator implements Generator<String> {
     public String generate() {
         char[] vin = new char[17];
         for (int i = 0; i < vin.length; i++) {
-            vin[i] = ALLOWED[random.nextInt(ALLOWED.length)];
+            char[] alphabet = i == MODEL_YEAR_INDEX ? YEAR_CODES : ALLOWED;
+            vin[i] = alphabet[random.nextInt(alphabet.length)];
         }
         vin[8] = computeCheckChar(vin);
         return new String(vin);

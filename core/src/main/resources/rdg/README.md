@@ -15,7 +15,8 @@ All datasets follow the same rules, enforced per folder by their loader:
 - **One entry per line.** Blank lines and lines beginning with `#` (header
   comments) are ignored by the loaders.
 - **No duplicates.** Within any single file every entry must be byte-exact
-  unique.
+  unique, and every line is in Unicode normalization form C (NFC), so that an
+  entry has one spelling. `BundledDataFilesTest` checks both for every file.
 - **Naming:** `<language>_<COUNTRY>_<dataset>.txt`, e.g. `de_DE_cities.txt`,
   using the BCP-47 `xx_YY` locale form that maps to `java.util.Locale`.
   Folders that hold a single dataset per locale in a typed subfolder

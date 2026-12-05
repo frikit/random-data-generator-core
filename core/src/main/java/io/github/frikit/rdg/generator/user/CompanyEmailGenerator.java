@@ -9,6 +9,7 @@ import io.github.frikit.rdg.generator.EmailDomainPolicy;
 import io.github.frikit.rdg.generator.Generator;
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.network.DomainGenerator;
+import io.github.frikit.rdg.internal.EmailLocalParts;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Objects;
@@ -24,7 +25,8 @@ import java.util.Random;
  * top-level domains for isolated fixtures.
  *
  * <p>The label keeps the company name's ASCII letters and digits, at most the 63 characters that a
- * domain label may hold, so that every address passes Hibernate Validator's {@code @Email}.
+ * domain label may hold, and the local part is cut to the 64 characters that RFC 5321 allows, so that
+ * every address passes Hibernate Validator's {@code @Email}.
  */
 public final class CompanyEmailGenerator implements Generator<String> {
 
@@ -101,10 +103,11 @@ public final class CompanyEmailGenerator implements Generator<String> {
         if (last.isBlank()) {
             last = "user";
         }
-        return switch (random.nextInt(3)) {
-            case 0 -> first + "." + last;
-            case 1 -> first.charAt(0) + last;
-            default -> first + last;
-        };
+        return EmailLocalParts.fit(
+                switch (random.nextInt(3)) {
+                    case 0 -> first + "." + last;
+                    case 1 -> first.charAt(0) + last;
+                    default -> first + last;
+                });
     }
 }

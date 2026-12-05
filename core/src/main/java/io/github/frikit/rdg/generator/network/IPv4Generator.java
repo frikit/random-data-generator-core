@@ -19,8 +19,9 @@ import java.util.Random;
  * {@link NetworkSafetyPolicy#REALISTIC_UNCLASSIFIED}:
  * <ul>
  *   <li>RFC 791 — address format: four decimal octets in [0, 255] separated by {@code .}</li>
- *   <li>First octet restricted to [0, 223] — excludes Class D multicast (224–239, RFC 3171)
- *       and Class E reserved (240–255, RFC 1112).</li>
+ *   <li>First octet restricted to [1, 223] without 127 — excludes "this network" (0, RFC 1122),
+ *       loopback (127, RFC 1122), Class D multicast (224–239, RFC 3171) and Class E reserved
+ *       (240–255, RFC 1112).</li>
  *   <li>Octets 2–4 are in the full [0, 255] range.</li>
  * </ul>
  *
@@ -90,7 +91,12 @@ public final class IPv4Generator implements Generator<String> {
             return reservedAddress();
         }
         // nextInt(n) returns [0, n-1] — all ranges are inclusive on both ends as intended.
-        int octet1 = random.nextInt(224); // [0, 223]: unicast only (excludes multicast/reserved)
+        // [1, 223] without 127: unicast only. RFC 1122, section 3.2.1.3, keeps 0.0.0.0/8 for "this network"
+        // and 127.0.0.0/8 for loopback (RFC 6890 lists both); multicast and reserved addresses start at 224.
+        int octet1 = 1 + random.nextInt(222);
+        if (octet1 >= 127) {
+            octet1++;
+        }
         int octet2 = random.nextInt(256); // [0, 255]
         int octet3 = random.nextInt(256); // [0, 255]
         int octet4 = random.nextInt(256); // [0, 255]
@@ -132,7 +138,7 @@ public final class IPv4Generator implements Generator<String> {
     }
 
     /**
-     * Generates a public (non-private, non-loopback, non-link-local) IPv4 address.
+     * Generates a public (non-private, non-loopback, non-link-local, non-shared) IPv4 address.
      *
      * <p>Such an address can belong to a real host, so this method requires
      * {@link NetworkSafetyPolicy#REALISTIC_UNCLASSIFIED}.
@@ -165,6 +171,13 @@ public final class IPv4Generator implements Generator<String> {
             second = random.nextInt(255);
             if (second >= 168) {
                 second++;
+            }
+        } else if (first == 100) {
+            // Exclude 100.64.0.0/10, the shared address space of carrier-grade NAT (RFC 6598), by keeping
+            // the second octet outside [64,127].
+            second = random.nextInt(192);
+            if (second >= 64) {
+                second += 64;
             }
         } else {
             second = random.nextInt(256);

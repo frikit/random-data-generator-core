@@ -42,7 +42,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * explicitly by the caller is always used verbatim.
  *
  * <p><strong>Local parts</strong> are always lowercase ASCII letters and digits joined by the
- * format's separator. Latin-script names lose their diacritics (German umlauts expand to
+ * format's separator, at most the 64 characters that RFC 5321 allows: a longer one, which only names
+ * registered by the caller give, is cut. Latin-script names lose their diacritics (German umlauts expand to
  * {@code ae}/{@code oe}/{@code ue}); Cyrillic and Greek names are transliterated; names in other
  * scripts (for example Japanese kanji) are replaced by romanized names for the locale's language.
  *
@@ -366,13 +367,14 @@ public final class EmailGenerator implements Generator<String> {
         String first = EmailLocalParts.token(firstName, config.getLocale(), true, random);
         String last = EmailLocalParts.token(lastName, config.getLocale(), false, random);
 
-        return switch (format) {
-            case FIRSTNAME_DOT_LASTNAME -> first + "." + last;
-            case FIRSTNAME_LASTNAME -> first + last;
-            case FIRSTINITIAL_LASTNAME -> first.charAt(0) + last;
-            case FIRSTNAME_UNDERSCORE_LASTNAME -> first + "_" + last;
-            case LASTNAME_DOT_FIRSTNAME -> last + "." + first;
-        };
+        return EmailLocalParts.fit(
+                switch (format) {
+                    case FIRSTNAME_DOT_LASTNAME -> first + "." + last;
+                    case FIRSTNAME_LASTNAME -> first + last;
+                    case FIRSTINITIAL_LASTNAME -> first.charAt(0) + last;
+                    case FIRSTNAME_UNDERSCORE_LASTNAME -> first + "_" + last;
+                    case LASTNAME_DOT_FIRSTNAME -> last + "." + first;
+                });
     }
 
     /**

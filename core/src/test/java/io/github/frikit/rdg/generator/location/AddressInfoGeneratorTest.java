@@ -17,6 +17,8 @@ import io.github.frikit.rdg.generator.Generators;
 import io.github.frikit.rdg.generator.Vocabulary;
 import java.lang.reflect.Method;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -120,7 +122,27 @@ class AddressInfoGeneratorTest {
         assertTrue(info.city().isBlank());
         assertTrue(info.state().isBlank());
         assertTrue(info.stateAbbr().isBlank());
-        assertEquals("Fallbackland", info.country());
+        // A locale without a country and without postal places draws one ISO 3166-1 country and names it.
+        assertEquals(new Locale("", info.countryAbbr()).getDisplayCountry(locale), info.country());
+        assertTrue(info.address().endsWith(", " + info.country()), info.address());
+    }
+
+    @Test
+    @DisplayName("a locale without a country names one country: the name is the display name of the code")
+    void languageOnlyLocaleNamesOneCountry() {
+        Locale locale = new Locale("it");
+        AddressInfoGenerator generator = new AddressInfoGenerator(
+                GeneratorConfig.builder().locale(locale).seed(42L).build());
+
+        Set<String> codes = new TreeSet<>();
+        for (int i = 0; i < 300; i++) {
+            AddressInfo info = generator.generate();
+            assertEquals(new Locale("", info.countryAbbr()).getDisplayCountry(locale), info.country());
+            assertTrue(info.address().endsWith(", " + info.country()), info.address());
+            codes.add(info.countryAbbr());
+        }
+        assertTrue(codes.size() > 100, "countries drawn: " + codes.size());
+        assertTrue(Set.of(Locale.getISOCountries()).containsAll(codes));
     }
 
     @Test

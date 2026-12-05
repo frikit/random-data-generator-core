@@ -8,6 +8,7 @@ package io.github.frikit.rdg.generator.user;
 import io.github.frikit.rdg.generator.Generator;
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.location.PhoneNumberGenerator;
+import io.github.frikit.rdg.internal.EmailLocalParts;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Objects;
@@ -108,12 +109,14 @@ public final class ContactInfoGenerator implements Generator<ContactInfo> {
         if (normalizedFirst.isBlank() || normalizedLast.isBlank()) {
             return "";
         }
-        return switch (random.nextInt(4)) {
-            case 0 -> normalizedFirst + "." + normalizedLast;
-            case 1 -> normalizedFirst + normalizedLast;
-            case 2 -> normalizedFirst.charAt(0) + normalizedLast;
-            default -> normalizedFirst + "_" + normalizedLast;
-        };
+        // Only names registered by the caller are long enough to pass the 64 characters of a local part.
+        return EmailLocalParts.fit(
+                switch (random.nextInt(4)) {
+                    case 0 -> normalizedFirst + "." + normalizedLast;
+                    case 1 -> normalizedFirst + normalizedLast;
+                    case 2 -> normalizedFirst.charAt(0) + normalizedLast;
+                    default -> normalizedFirst + "_" + normalizedLast;
+                });
     }
 
     private static String digitsOnly(String value) {

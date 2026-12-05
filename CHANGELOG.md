@@ -312,5 +312,93 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a prime, as the constructor does. `generate()` gives the same seeded values as before. The sieve now crosses out
   only the range itself, so `new PrimeGenerator(2_000_000_000, 2_000_001_000)` no longer allocates an array of two
   billion entries, and a range ending near `Integer.MAX_VALUE` no longer fails.
+- **Changes seeded output, before 1.0.0:** the financial terms of `fi_FI`, `hr_HR`, `ko_KR`, `ru_RU` and `sv_SE`
+  listed one term twice (`Velka`, `Kapital`, `부채`, `Капитал` and `Skuld`), so `FinancialTermGenerator` drew it twice
+  as often as any other. The second copy is removed and no term is added, so these five locales have 11 terms where
+  the others have 12, and a seed picks other terms there. The Vietnamese surname `Tặng` is now stored in Unicode
+  normalization form C, as every other entry is; it was a decomposed spelling of the same name. A test checks every
+  bundled data file for a repeated entry and for a line outside form C.
+- **Changes seeded output, before 1.0.0:** `UsernameGenerator` dropped the combining marks of a name, which in
+  Devanagari and Thai are its vowel signs and tone marks, so a username spelt another word than the name it came
+  from: seed 42 in `hi_IN` gave `भबनरज553` from the surname `बनर्जी`. It now keeps them and gives `भबनर्जी553`. Of the
+  built-in locales `hi_IN` and `th_TH` change, and with them what is built on a username there: `SocialHandleGenerator`,
+  `SocialProfileGenerator`, `AvatarUrlGenerator`, `SimpleProfileGenerator` and `ProfileGenerator`. No random draw is
+  added or removed.
+- `SlugGenerator.slugify(String)` treated every letter outside `a` to `z` as a separator, so `Héllo Wörld Ünï` gave
+  `h-llo-w-rld-n`. A Latin letter is now written in ASCII, which gives `hello-world-uni`: it loses its diacritics, and
+  `ß`, `æ`, `œ`, `ø`, `ł`, `đ`, `ð`, `þ` and `ı` become `ss`, `ae`, `oe`, `o`, `l`, `d`, `d`, `th` and `i`. Letters of
+  other scripts still separate words, and a text without a Latin letter or a digit still gives `n-a`. The slugs of
+  `generate()` are ASCII words and do not change.
+- `EmailGenerator`, `CompanyEmailGenerator` and `ContactInfoGenerator` joined a first and a last name into a local
+  part of any length, so names registered through a `DataRegistryContext` could give an address whose local part
+  passed the 64 characters of RFC 5321, which Hibernate Validator's `@Email` rejects. The local part is now cut to
+  64 characters, and a `.` or `_` that the cut leaves at its end is dropped. The built-in names are shorter than
+  that, so no seeded value of a built-in locale changes.
+- **Changes seeded output, before 1.0.0:** five identifiers drew parts of their value from ranges their formats do
+  not use. Each now draws from the public list its format names, and a seed gives other values:
+  - `AbaRoutingGenerator` began a routing number with any two digits. It now begins with a prefix the Federal Reserve
+    uses: 00 to 12, 21 to 32, 61 to 72, or 80. The prefix is one draw where it was two, so every later digit moves:
+    seed 42 gave `038405583` and gives `623840553`. `BankInfoGenerator` carries the same number.
+  - `EinGenerator` drew a prefix from 01 to 99, of which 16 are not assigned. It now draws one of the 83 prefixes the
+    IRS lists; the seven digits after it stay: seed 42 gave `63-7392763` and gives `46-7392763`.
+  - `VinGenerator` drew the model year, position 10, from the whole VIN alphabet. It now draws one of the 30 year
+    codes, which leave out `U`, `Z` and `0`; the check digit follows: seed 42 gave `6S7FDW0C6UM61ACMS` and gives
+    `6S7FDW0C83M61ACMS`.
+  - `IsbnGenerator` gave ISBN-13 values that begin `9790`, the prefix of music numbers (ISMN). After `979` it now
+    draws 1 to 9, so those of its values that begin `979` change, and with them `CommerceGenerator.generateIsbn13()`
+    and the product payloads; values that begin `978` do not: seed 42 gave `9790860039135` and gives `9796860039137`.
+  - `AwsGenerator.s3Bucket()` could end a bucket name in a hyphen or put two hyphens together, which Amazon S3
+    refuses or reserves. A name now matches `[a-z0-9]+(-[a-z0-9]+)*`: seed 42 gave `slj4o2bz-` and gives `alj4o2bz5`.
+- **Changes seeded output, before 1.0.0:** three formats of `PhoneNumberGenerator` and `PostalCodeGenerator` gave
+  values their country's rules do not allow. The draws are the same in number, so only the values named change:
+  - An Italian landline with a three-digit area code was formatted with an eleventh digit that its unformatted form
+    does not have: under seed 42, `070 0294 8884` becomes `070 294 8884`, the digits of `0702948884`. Two-digit area
+    codes (`02`, `06`) and mobile numbers do not change.
+  - A Japanese landline with a three-digit area code had eleven digits, one more than a fixed-line number has. Its
+    exchange code now has three digits, and four after a two-digit area code, so every landline has ten: under seed
+    42, `075-3970-7525` becomes `075-370-7525`. Landlines of `03`, `04` and `06`, and mobile numbers, do not change.
+  - A UK postcode whose outward code ends in a letter drew that letter from the letters of the inward code. It now
+    draws one the position allows: `ABCDEFGHJKPSTUW` in third place (`A9A`) and `ABEHMNPRVWXY` in fourth (`AA9A`).
+    Under seed 42, `WC0E 6SE` becomes `WC0R 6SE`; the other four layouts do not change.
+- **Changes seeded output, before 1.0.0:** for a locale without a country and without postal places, such as `it`,
+  `AddressInfoGenerator` drew the country's name and its code separately, so an address could name Uganda with the
+  code `GL`. It now draws one ISO 3166-1 country for each address: `AddressInfo.countryAbbr()` is its code and
+  `AddressInfo.country()` its name in the locale's language, as the JDK gives it, which seed 42 in `it` gives as
+  `Isole Åland` and `AX`. `StreetAddressGenerator.generateFullAddress()` names the country the same way. The name
+  no longer comes from the locale's country list (`Vocabulary.COUNTRY`), so a registered list does not name it, and
+  an address draws one number for its country where `AddressInfoGenerator` drew two. Locales with a country, and
+  those that resolve postal places, such as `en` and `de`, do not change.
+- **Changes seeded output, before 1.0.0:** three network values described a client or an address that does not exist:
+  - `UserAgentGenerator.generate()` drew the system, the engine and the browser apart, so it could give Safari for
+    iPhone on Windows. It now draws one of 11 complete user agents in which they go together: Chrome and Edge on
+    Windows, macOS and Linux, Firefox on Windows and Linux, Chrome on Android, and Safari on macOS and iOS. One draw
+    replaces three: under seed 42 a user agent of Mobile Safari on Windows becomes
+    `Mozilla/5.0 (X11; Linux x86_64; rv:123.0) Gecko/20100101 Firefox/123.0`. The browser-specific methods do not
+    change.
+  - Under `NetworkSafetyPolicy.REALISTIC_UNCLASSIFIED`, `IPv4Generator.generate()` drew the first octet from 0 to 223,
+    which takes in `0.0.0.0/8` ("this network") and the loopback block `127.0.0.0/8`. It now leaves both out, so
+    every realistic first octet moves while the other octets stay: under seed 42, `218.13.174.12` becomes
+    `15.13.174.12`, and `IPGenerator` follows. `generatePublic()` no longer gives the shared address space
+    `100.64.0.0/10` of carrier-grade NAT (RFC 6598); only its addresses that begin `100.` change. The default policy
+    does not change.
+  - `ProfileGenerator` took a profile's website from `UrlGenerator.generate()`, whose schemes include `ftp`, `ws` and
+    `wss`. A website is now an `http` or `https` URL, with its scheme from a stream of its own and its domain as before:
+    under seed 42 in the realistic policy, `wss://easylabs.com` becomes `http://easylabs.com`.
+- Arguments that gave a malformed value or failed deep inside a generator are now rejected with an
+  `IllegalArgumentException` that names the argument. No seeded value of a valid argument changes:
+  - `DomainGenerator.generate(String tld)` rejects a blank TLD and one that begins with a dot, which gave `digital.`
+    and `digital..com`.
+  - `UrlGenerator.generate(String protocol)` rejects a blank scheme under every network safety policy; under
+    `REALISTIC_UNCLASSIFIED` it gave `://wave.us`.
+  - `MoneyGenerator.generate(double)`, `generate(Locale, double)`, `generatePrice(double)`,
+    `generatePrice(Locale, double)`, `generateDollar(double)` and `generateEuro(double)` reject a maximum that is NaN
+    or infinite, which gave `NaN` or `$∞`.
+  - `WordGenerator.generate(int)`, `generateByLength(int)`, `generateWords(int)`, `generateWords(int, int)` and
+    `WordGenerator.WordOptions` accept at most 1,000,000 syllables, characters or words, and `DiceGenerator.roll(int)`
+    and `rollSum(int)` at most 1,000,000 rolls. Larger requests ended in a `NegativeArraySizeException` or an
+    `OutOfMemoryError`.
+- `CreditCardGenerator.isValidLuhn(String)` returned `true` for any digit string whose Luhn sum is a multiple of
+  10, such as `"0"` or `"18"`. It now also requires the 12 to 19 digits a card number has, spaces aside, so shorter
+  and longer strings are `false`. Every number the generator gives has 13 to 16 digits and still passes.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main

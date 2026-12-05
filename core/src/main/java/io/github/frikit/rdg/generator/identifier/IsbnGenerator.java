@@ -144,7 +144,8 @@ public final class IsbnGenerator implements Generator<String> {
 
     /**
      * Generates a valid 13-character ISBN-13 string.
-     * The first three digits form the GS1 prefix ({@code 978} or {@code 979}).
+     * The first three digits form the GS1 prefix ({@code 978} or {@code 979}). After {@code 979} the next
+     * digit is never {@code 0}: {@code 979-0} is the range of music numbers (ISMN), not of books.
      *
      * @return a 13-character ISBN-13 string; never {@code null}
      */
@@ -154,7 +155,10 @@ public final class IsbnGenerator implements Generator<String> {
         digits[0] = prefix / 100;
         digits[1] = (prefix / 10) % 10;
         digits[2] = prefix % 10;
-        for (int i = 3; i < 12; i++) {
+        // 979-0 marks an International Standard Music Number, which has the check digit of an ISBN-13 and
+        // is not one (ISO 10957; International ISMN Agency, ISMN Users' Manual). Every 978 group is a book's.
+        digits[3] = prefix == 979 ? 1 + random.nextInt(9) : random.nextInt(10);
+        for (int i = 4; i < 12; i++) {
             digits[i] = random.nextInt(10);
         }
         int check = computeIsbn13Check(digits);

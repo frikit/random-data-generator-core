@@ -88,7 +88,9 @@ keep the company-derived label, cut to the 63 characters a label may hold, under
 `.test` top-level domain (for example `jsmith@acme.test`). None of these can reach a real mailbox.
 Local parts are always lowercase ASCII: Latin-script names lose their diacritics (German umlauts
 expand to `ae`/`oe`/`ue`), Cyrillic and Greek names are transliterated, and names in other scripts
-are replaced by romanized names for the locale's language. An email that object generation derives from an
+are replaced by romanized names for the locale's language. A local part that `EmailGenerator`,
+`CompanyEmailGenerator` or `ContactInfoGenerator` builds from names has at most 64 characters, the limit of
+RFC 5321: a longer one, which only names you register can give, is cut. An email that object generation derives from an
 object's name fields is romanized the same way, so Jérôme Dufour gets `jerome.dufour@…`; where a name is in a
 script that is not transliterated, the generated email is kept.
 

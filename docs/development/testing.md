@@ -42,7 +42,7 @@ test of the core is a plain JUnit test that loops over cases from a fixed-seed `
 | Catalog sweep over every factory | `GeneratorCatalogEnvironmentTest`, `GeneratorCatalogNetworkSafetyTest` | Automatic: they reflect over `Generators`, so a new factory is swept without a change. List a factory's expected locale refusals in `GeneratorCatalogEnvironmentTest`. |
 | Catalog baseline: one digest per factory, method and locale | `GeneratorCatalogSeededBaselineTest` | Automatic, over the same factories (`GeneratorCatalogSweep`), each method from a fresh generator. A new factory or `generate*()` method only adds `new:` lines and needs a regenerated baseline; see [regenerating the catalog baseline](determinism-and-compatibility.md#regenerating-the-catalog-baseline). |
 | Scalar, text and date-time factories | `BuiltInGeneratorCatalogTest` | You add a numeric, text or date-time factory. |
-| Locale coverage | `generator/locale/SupportedLocaleCoverageTest`, `LocalizedVocabularyTest`, `ScopedVocabularyRegistryTest`, `VocabularyTest` | You add a vocabulary, a dataset or a locale. |
+| Locale coverage | `generator/locale/SupportedLocaleCoverageTest`, `generator/locale/BundledDataFilesTest`, `LocalizedVocabularyTest`, `ScopedVocabularyRegistryTest`, `VocabularyTest` | You add a vocabulary, a dataset or a locale. |
 | Facade parity | `FacadeNamespaceParityTest` | You add a factory or a namespace method. |
 | Docs as tests | `DocumentationSnippetsTest`, `ProviderCatalogDocumentationTest` | You change a documented snippet or the provider catalog. |
 

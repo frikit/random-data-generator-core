@@ -94,6 +94,25 @@ class DomainGeneratorTest {
     }
 
     @Test
+    void testGenerateRejectsTLDThatLeavesAnEmptyLabel() {
+        DomainGenerator testSafe = new DomainGenerator();
+        DomainGenerator realistic = new DomainGenerator(GeneratorConfig.builder()
+                .networkSafetyPolicy(NetworkSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .build());
+        for (DomainGenerator generator : new DomainGenerator[] {testSafe, realistic}) {
+            for (String blank : new String[] {"", " ", "\t"}) {
+                IllegalArgumentException thrown =
+                        assertThrows(IllegalArgumentException.class, () -> generator.generate(blank));
+                assertEquals("tld must not be blank", thrown.getMessage());
+            }
+            IllegalArgumentException thrown =
+                    assertThrows(IllegalArgumentException.class, () -> generator.generate(".com"));
+            assertEquals("tld must be given without a leading dot, got: .com", thrown.getMessage());
+        }
+        assertTrue(realistic.generate("com").matches("[a-z0-9-]+\\.com"));
+    }
+
+    @Test
     void testGenerateWithCustomTLD() {
         DomainGenerator generator = new DomainGenerator();
         String domain = generator.generate("example");
@@ -288,8 +307,8 @@ class DomainGeneratorTest {
     @Test
     void testGenerateWithEmptyTLD() {
         DomainGenerator generator = new DomainGenerator();
-        String domain = generator.generate("");
-        assertTrue(domain.endsWith("."), "Domain should end with dot when TLD is empty");
+        // An empty TLD would leave the domain ending in an empty label, such as "digital.".
+        assertThrows(IllegalArgumentException.class, () -> generator.generate(""));
     }
 
     @Test

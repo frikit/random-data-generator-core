@@ -12,6 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.frikit.rdg.generator.Generator;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.apache.commons.validator.routines.InetAddressValidator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -83,7 +87,48 @@ class IPv4GeneratorTest {
         }
 
         @Test
-        @DisplayName("first octet covers the full [0, 223] range over many samples")
+        @DisplayName("realistic first octet is 1 to 223 without 127: no \"this network\" and no loopback address")
+        void firstOctetLeavesOutThisNetworkAndLoopback() {
+            IPv4Generator gen = new IPv4Generator(io.github.frikit.rdg.generator.GeneratorConfig.builder()
+                    .networkSafetyPolicy(NetworkSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                    .seed(42L)
+                    .build());
+            Set<Integer> seen = new TreeSet<>();
+            for (int i = 0; i < 50_000; i++) {
+                String ip = gen.generate();
+                seen.add(Integer.parseInt(ip.substring(0, ip.indexOf('.'))));
+            }
+            Set<Integer> expected = IntStream.rangeClosed(1, 223)
+                    .filter(octet -> octet != 127)
+                    .boxed()
+                    .collect(Collectors.toCollection(TreeSet::new));
+            assertEquals(expected, seen);
+        }
+
+        @Test
+        @DisplayName("public addresses leave out the shared address space 100.64.0.0/10")
+        void publicLeavesOutSharedAddressSpace() {
+            IPv4Generator gen = new IPv4Generator(io.github.frikit.rdg.generator.GeneratorConfig.builder()
+                    .networkSafetyPolicy(NetworkSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                    .seed(42L)
+                    .build());
+            Set<Integer> secondAfter100 = new TreeSet<>();
+            for (int i = 0; i < 1_000_000; i++) {
+                String ip = gen.generatePublic();
+                if (ip.startsWith("100.")) {
+                    secondAfter100.add(Integer.parseInt(ip.substring(4, ip.indexOf('.', 4))));
+                }
+            }
+            // 100.0 to 100.63 and 100.128 to 100.255 stay, up to both edges of the range left out.
+            Set<Integer> expected = IntStream.range(0, 256)
+                    .filter(octet -> octet < 64 || octet > 127)
+                    .boxed()
+                    .collect(Collectors.toCollection(TreeSet::new));
+            assertEquals(expected, secondAfter100);
+        }
+
+        @Test
+        @DisplayName("first octet covers the full [1, 223] range over many samples")
         void firstOctetFullRange() {
             IPv4Generator gen = new IPv4Generator(realistic());
             boolean seenLow = false; // near 0
