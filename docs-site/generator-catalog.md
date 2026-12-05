@@ -15,7 +15,7 @@ generator where shown by the API.
 ## Base, numeric, and algorithms
 
 - `ofConstant`, `ofBoolean`, `ofNullableBoolean`, `ofChar`, `ofString`, `ofDigit`,
-  `ofNumber`, `ofNumberWithFormat`, `ofRegex`, `ofPyDecimal`
+  `ofNumber`, `ofNumberWithFormat`, `ofRegex`, `ofPyDecimal`, `ofEnum` (the constants of an enum type)
 - `ofByte`, `ofShort`, `ofInt`, `ofNaturalNumber`, `ofLong`, `ofFloat`, `ofDouble`,
   `ofAtomicInteger`, `ofAtomicLong`, `ofBigDecimal`, `ofBigInteger`
 - `ofNormal`, `ofPrime`, `ofFibonacci`, `ofLuhn`, `ofCoin`, `ofDice`

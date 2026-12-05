@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `EnumGenerator(Class, GeneratorConfig)` and `Generators.ofEnum(Class)` / `Generators.ofEnum(Class, GeneratorConfig)`:
+  an enum generator follows a configuration's random source and child streams as the other base generators do.
+  A seeded configuration gives the values of `new EnumGenerator<>(type, seed)`. **Breaking for Java source, before
+  1.0.0:** `new EnumGenerator<>(type, null)` no longer compiles, because the `null` matches both two-argument
+  constructors; write `(Long) null` or use `new EnumGenerator<>(type)`.
+
 ### Changed
 
 - random-data-generator-core starts from the kRandom 4.1.0 core (`io.github.frikit:krandom-core`), whose history

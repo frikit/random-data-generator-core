@@ -17,6 +17,7 @@ import io.github.frikit.rdg.generator.base.CharGenerator;
 import io.github.frikit.rdg.generator.base.ConstantGenerator;
 import io.github.frikit.rdg.generator.base.DigitGenerator;
 import io.github.frikit.rdg.generator.base.DoubleGenerator;
+import io.github.frikit.rdg.generator.base.EnumGenerator;
 import io.github.frikit.rdg.generator.base.FloatGenerator;
 import io.github.frikit.rdg.generator.base.IntGenerator;
 import io.github.frikit.rdg.generator.base.LongGenerator;
@@ -4092,6 +4093,29 @@ public final class Generators {
      */
     public static IsbnGenerator ofIsbn(IsbnGenerator.IsbnType type, GeneratorConfig config) {
         return new IsbnGenerator(type, config);
+    }
+
+    /**
+     * Returns a generator of the constants of an enum type, using the default fast PRNG.
+     *
+     * @param enumClass the enum type; must not be {@code null} and must have a constant
+     * @param <E>       the enum type
+     * @return enum generator
+     */
+    public static <E extends Enum<E>> EnumGenerator<E> ofEnum(Class<E> enumClass) {
+        return new EnumGenerator<>(enumClass);
+    }
+
+    /**
+     * Returns a generator of the constants of an enum type using explicit configuration.
+     *
+     * @param enumClass the enum type; must not be {@code null} and must have a constant
+     * @param config    generator configuration; must not be {@code null}
+     * @param <E>       the enum type
+     * @return enum generator
+     */
+    public static <E extends Enum<E>> EnumGenerator<E> ofEnum(Class<E> enumClass, GeneratorConfig config) {
+        return new EnumGenerator<>(enumClass, config);
     }
 
     /**
