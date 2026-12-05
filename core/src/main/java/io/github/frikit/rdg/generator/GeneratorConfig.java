@@ -1445,7 +1445,11 @@ public final class GeneratorConfig {
         }
 
         /**
-         * Sets the probability that nullable reference fields are generated as {@code null}.
+         * Sets the probability that nullable reference fields are generated as {@code null}, whatever would
+         * give their value: a field with a semantic name, such as {@code email}, takes it too. A primitive,
+         * a required field, a field with a {@code @Randomizer} or a constraint that gives its value, and
+         * the elements of a collection are never {@code null} this way, and a field with an override keeps
+         * the override's value.
          */
         public Builder objectNullProbability(double objectNullProbability) {
             this.objectNullProbability = requireProbability("objectNullProbability", objectNullProbability);

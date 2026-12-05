@@ -119,6 +119,8 @@ final class SemanticCoherenceAdjuster {
         this.depth = depth;
         this.objectPath = Objects.requireNonNull(objectPath, "objectPath must not be null");
         this.reporter = GenerationReporter.of(config, false);
+        // One pass serves one object, and is made before its members are generated.
+        uniqueFieldTracker.startObjectAt(objectPath);
     }
 
     void adjustInstance(Class<?> ownerType, Object instance, List<Field> fields, boolean allowOverwriteExisting) {
@@ -869,7 +871,9 @@ final class SemanticCoherenceAdjuster {
         if (hasFieldOverride(slot.ownerType(), slot.fieldName())
                 || hasMemberOverride(slot)
                 || hasTypeOverride(slot)
-                || keepsUniqueValue(slot)) {
+                || keepsUniqueValue(slot)
+                // A member that objectNullProbability left null stays null: the pass derives no value for it.
+                || uniqueFieldTracker.wasLeftNull(objectPath + "." + slot.fieldName())) {
             return true;
         }
 

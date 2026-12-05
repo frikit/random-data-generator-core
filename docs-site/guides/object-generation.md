@@ -45,6 +45,13 @@ OrderDto order = orders.generate();
 There is no separate public object-only config path to learn: object defaults, overrides, exclusions,
 semantic controls, and registry wiring all live on the root `GeneratorConfig` builder.
 
+`objectNullProbability` is the chance that a nullable member is left `null`, whatever would have given its
+value: a member with a semantic name, such as `email`, takes it as a `String note` does, and the coherence
+pass leaves such a member `null` rather than derive a value for it. A member with an override keeps the
+override's value. A primitive, a required member (`@NotNull`), a member with a `@Randomizer` or with a
+constraint that gives its value, such as `@Email`, and the elements of a collection are never `null` this
+way, and an `Optional` takes `objectOptionalEmptyProbability` instead.
+
 ## Construction policy
 
 `SAFE_CONSTRUCTORS` is the default. It runs constructors instead of manufacturing partially

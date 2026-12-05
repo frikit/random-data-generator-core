@@ -115,6 +115,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   requested with `objectUniqueField` or `objectUniqueFields` still fails when its values run out, but a semantic
   alias of a requested name, such as `enabled` for `objectUniqueField("active")`, now repeats as a default name
   does: only the requested name itself fails. Values generated before a field runs out are unchanged.
+- **Changes generated objects, before 1.0.0:** `objectNullProbability` now applies to a member with a semantic
+  name. A `String email`, `firstName`, `city`, `Long id` or any other member that a semantic field name
+  generates is left `null` with the configured probability, as a member without such a name is, and the
+  coherence pass leaves a member that the probability left `null` as it is, instead of deriving a value for it.
+  With `objectNullProbability(1.0)` every nullable member is `null`; before, every member with a semantic name
+  kept a value. The members that were never `null` this way still are not: a primitive,
+  a required member, one with an override, a `@Randomizer` or a constraint that gives its value, an `Optional`
+  and the elements of a collection. A seeded configuration with a null probability above zero takes other
+  values, because each semantic member now draws the decision; one with the default of zero is unchanged.
 
 ### Removed
 

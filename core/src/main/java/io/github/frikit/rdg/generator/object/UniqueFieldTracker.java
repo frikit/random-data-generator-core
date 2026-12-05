@@ -31,6 +31,12 @@ final class UniqueFieldTracker {
 
     private final Map<String, Set<Object>> valuesByField = new HashMap<>();
 
+    /**
+     * The paths of the members that {@code objectNullProbability} left {@code null} in the objects being
+     * generated, which the coherence pass must not fill as it fills a member that is merely empty.
+     */
+    private final Set<String> leftNull = new HashSet<>();
+
     /** The fields, unique only by default, whose values ran out: they repeat from then on. */
     private final Set<String> repeatingFields = new HashSet<>();
 
@@ -167,6 +173,22 @@ final class UniqueFieldTracker {
         throw new ExhaustedException("Could not generate a unique value for field '" + fieldKey + "' after "
                 + maxAttempts + " attempts; its values may have run out, so generate more distinct values, raise "
                 + "objectUniquenessMaxAttempts, or leave the field out of objectUniqueFields");
+    }
+
+    /** Starts the object at {@code objectPath}: what an earlier object at that path left null is forgotten. */
+    void startObjectAt(String objectPath) {
+        String members = objectPath + ".";
+        leftNull.removeIf(path -> path.startsWith(members));
+    }
+
+    /** Remembers that generation decided to leave the member at {@code memberPath} null. */
+    void leaveNull(String memberPath) {
+        leftNull.add(memberPath);
+    }
+
+    /** Whether generation decided to leave the member at {@code memberPath} of the current object null. */
+    boolean wasLeftNull(String memberPath) {
+        return leftNull.contains(memberPath);
     }
 
     /**

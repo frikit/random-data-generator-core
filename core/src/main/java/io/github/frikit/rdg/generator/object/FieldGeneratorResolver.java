@@ -1295,6 +1295,27 @@ final class FieldGeneratorResolver {
         return false;
     }
 
+    /**
+     * Whether {@code objectNullProbability} leaves this member {@code null}. The decision is reported, and
+     * remembered for the coherence pass, which would otherwise derive a value for a member it finds empty.
+     */
+    private boolean leavesNull(
+            GenerationReporter.@Nullable Trace trace,
+            String fieldName,
+            @Nullable AnnotatedElement element,
+            Class<?> rawType,
+            @Nullable Generator<?> annotationGenerator,
+            @Nullable Generator<?> bvGen,
+            boolean requiredConstraint) {
+        if (!shouldReturnNull(element, rawType, annotationGenerator, bvGen, requiredConstraint)) {
+            return false;
+        }
+        GenerationReporter.step(trace, GenerationStep.NULL, "null");
+        GenerationReporter.decision(trace, GenerationDecision.NULL_PROBABILITY, "object.null-probability");
+        uniqueFieldTracker.leaveNull(memberPath(fieldName));
+        return true;
+    }
+
     private boolean shouldReturnNull(
             @Nullable AnnotatedElement element,
             Class<?> rawType,
@@ -2014,6 +2035,10 @@ final class FieldGeneratorResolver {
                         || (annotationGenerator == null
                                 && fakeAnnotationGenerator == null
                                 && fakeRangeGenerator == null))) {
+            // The null decision comes first, as it does for every other route below.
+            if (leavesNull(trace, fieldName, element, rawType, annotationGenerator, bvGen, false)) {
+                return null;
+            }
             GenerationReporter.semantic(trace, Objects.requireNonNull(semanticKey, "semantic key"), generatorConfig);
             return generateWithUniqueness(
                     semanticGenerator, semanticKey, rawType, genericType, ownerType, fieldName, currentDepth);
@@ -2042,9 +2067,7 @@ final class FieldGeneratorResolver {
                     valueType, fieldName + ".value", ownerType, currentDepth, typeArgumentElement(element, 0));
             return Optional.ofNullable(nullIfCut(value));
         }
-        if (shouldReturnNull(element, rawType, annotationGenerator, bvGen, bvConstraints.required())) {
-            GenerationReporter.step(trace, GenerationStep.NULL, "null");
-            GenerationReporter.decision(trace, GenerationDecision.NULL_PROBABILITY, "object.null-probability");
+        if (leavesNull(trace, fieldName, element, rawType, annotationGenerator, bvGen, bvConstraints.required())) {
             return null;
         }
 
