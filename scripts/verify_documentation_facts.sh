@@ -270,7 +270,10 @@ module = r"random-data-generator-(?!core\b|bom\b)[\w-]+"
 declarations = [
     re.compile(r"\brdg(?:Java|Kotlin|Scala)Version\s*=\s*\"([^\"]+)\""),
     re.compile(r"io\.github\.frikit::?" + module + r":([0-9][\w.+-]*)"),
-    re.compile(r"<artifactId>" + module + r"</artifactId>\s*<version>([^<]+)</version>"),
+    # The version of the same Maven dependency, whatever stands between: up to the end of the dependency, an
+    # exclusion, the next artifactId or the end of a code block.
+    re.compile(r"<artifactId>" + module + r"</artifactId>(?:(?!</dependency>|</exclusion>|<artifactId>|\x60\x60\x60).)*?"
+               r"<version>\s*([^<\s]+)\s*</version>", re.DOTALL),
     re.compile(r"\"" + module + r"\"\s*%\s*\"([^\"]+)\""),
 ]
 language_pages = ("java.md", "kotlin.md", "scala.md")
