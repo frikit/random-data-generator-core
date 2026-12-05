@@ -161,6 +161,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   below the minimum. Bounds of whole cents, and of whole seconds, keep their seeded values, as do
   `generatePrice()`, `generate()` and `betweenSeconds`; seeded values change only for a price bound with more than
   two decimal places and a duration `min` with a fraction of a second.
+- `new UtilDateGenerator(min, max)` and `new SqlTimestampGenerator(min, max)` reject a range that holds a day
+  outside the epoch milliseconds a `long` can hold (from `-292275055-05-17` to `+292278994-08-16`) with an
+  `IllegalArgumentException` that names the range. `(LocalDate.MIN, LocalDate.MAX)` was accepted and failed at
+  the first `generate()` with `ArithmeticException: long overflow`. `new YearGenerator(minYear, maxYear)` rejects a
+  year outside `Year.MIN_VALUE` to `Year.MAX_VALUE` in the same way; `(Integer.MIN_VALUE, Integer.MAX_VALUE)` failed
+  at the first `generate()` with `bound must be greater than origin`. Ranges that worked keep their seeded values.
 
 ### Removed
 

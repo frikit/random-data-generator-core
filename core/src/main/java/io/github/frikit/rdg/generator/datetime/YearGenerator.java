@@ -40,14 +40,19 @@ public final class YearGenerator implements Generator<Year>, Seedable {
      * Creates a year generator over {@code [minYear, maxYear]} using the configuration's random
      * source.
      *
-     * @param minYear lowest year (inclusive)
-     * @param maxYear highest year (inclusive)
+     * @param minYear lowest year (inclusive), from {@link Year#MIN_VALUE} to {@link Year#MAX_VALUE}
+     * @param maxYear highest year (inclusive), from {@code minYear} to {@link Year#MAX_VALUE}
      * @param config  generator configuration; must not be {@code null}
-     * @throws IllegalArgumentException if {@code minYear > maxYear}
+     * @throws IllegalArgumentException if {@code minYear > maxYear}, or either is a year {@link Year} cannot
+     *                                  represent
      */
     public YearGenerator(int minYear, int maxYear, GeneratorConfig config) {
         if (minYear > maxYear) {
             throw new IllegalArgumentException("minYear must be <= maxYear");
+        }
+        if (minYear < Year.MIN_VALUE || maxYear > Year.MAX_VALUE) {
+            throw new IllegalArgumentException("minYear and maxYear must be between " + Year.MIN_VALUE + " and "
+                    + Year.MAX_VALUE + ", got: [" + minYear + ", " + maxYear + "]");
         }
         this.minYear = minYear;
         this.maxYear = maxYear;
