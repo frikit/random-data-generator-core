@@ -336,7 +336,7 @@ jobs:
           fi
 
           for jar in "${JARS[@]}"; do
-            remote="io/github/frikit/random-data-generator-${jar%%/*}/${VERSION}/random-data-generator-${jar##*/}"
+            remote="io/github/frikit/random-data-generator-${jar%%/*}/${VERSION}/${jar##*/}"
             [[ "$(central "${remote}.sha512" | cut -c1-128)" == "$(sha512sum "${jar}" | cut -c1-128)" ]] \
               || repair "${jar} is not the file that Maven Central serves as ${remote}."
           done

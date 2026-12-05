@@ -48,7 +48,7 @@ NAMES_FILE="${WORKDIR}/names.txt"
 fail=0
 for module in "${MODULES[@]}"; do
     # Select the jar for the current development version; build/libs can hold stale release jars.
-    jar_path="${module}/build/libs/${module}-${DEVELOPMENT_VERSION}.jar"
+    jar_path="${module}/build/libs/random-data-generator-${module}-${DEVELOPMENT_VERSION}.jar"
     if [[ ! -f "${jar_path}" ]]; then
         echo "FAIL: no jar found for ${module} at ${jar_path}" >&2
         fail=1

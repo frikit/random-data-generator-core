@@ -55,7 +55,9 @@ The GPG public key must be uploaded to a public keyserver (for example
      (`-x :benchmarks:test -x :benchmarks:check`).
    - "Assemble signed Maven Central bundle" and "Attest release build
      provenance" — create the exact upload ZIP and record signed GitHub/Sigstore
-     provenance for it, all module jars, and all SBOM assets before publication.
+     provenance for it, all module jars, and all SBOM assets before publication. The jars in
+     `core/build/libs/`, which the GitHub release attaches, have the file names that Maven Central serves:
+     `random-data-generator-core-<version>.jar` and its `-sources` and `-javadoc` jars.
    - "Keep attested release assets" — keeps those attested files, the ones the GitHub release
      attaches, as the Actions artifact `release-assets-<version>` for 90 days, before
      publication, so that a resumed run attaches them instead of rebuilding them.

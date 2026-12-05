@@ -1,7 +1,8 @@
 /*
  * Publishing conventions for random-data-generator's published modules.
  *
- * Applies maven-publish + signing, attaches sources/javadoc jars, sets the
+ * Applies maven-publish + signing, attaches sources/javadoc jars, names the
+ * jars after the published artifact (random-data-generator-<module>), sets the
  * Automatic-Module-Name and Implementation-Version manifest attributes and the
  * version of the module descriptor, and creates the "mavenJava"
  * publication with the module's Central-Portal-ready POM. Signing activates
@@ -13,6 +14,7 @@
  * `./gradlew publishAggregationToCentralPortal` to push the signed bundle
  * to https://central.sonatype.com.
  */
+import org.gradle.api.plugins.BasePluginExtension
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.jvm.tasks.Jar
@@ -48,6 +50,12 @@ afterEvaluate {
     }
 
     if (componentName != "javaPlatform") {
+        // build/libs holds the jars under the file names Maven Central serves, since a GitHub release
+        // attaches them from there; Gradle's default would name them after the project ("core-1.0.0.jar").
+        extensions.configure<BasePluginExtension> {
+            archivesName.set("random-data-generator-${project.name}")
+        }
+
         extensions.findByType(JavaPluginExtension::class.java)?.apply {
             withSourcesJar()
             withJavadocJar()
