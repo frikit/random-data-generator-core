@@ -106,6 +106,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   property. The name worked in an unseeded schema and failed in a seeded one on its first record, with a
   `SchemaGenerationException` about a stream identity. `SchemaProjection` columns, which name no stream, are
   unchanged.
+- **Breaking, before 1.0.0:** `GenerationRecipe.parse` rejects a `locale` that is no well-formed BCP 47 language
+  tag, such as `en_US` for `en-US`, with an `IllegalArgumentException` that names the key. It read such a tag as
+  far as it could, which for `en_US` is the root locale, so the recipe replayed in another locale than it named. A
+  `clock-instant`, a `clock-zone`, or an `object.date-min` or `object.date-max` setting that cannot be read fails
+  the same way, from `parse` or from `toGeneratorConfig`; each failed with a `DateTimeException`, which neither
+  method documents. A recipe whose lines end with a carriage return and a line feed, as an editor or a checkout on
+  Windows leaves them, is now read; it was rejected with `Unsupported format: rdg-recipe`.
+- **Breaking, before 1.0.0:** `getGenerationRecipe()` returns no recipe for a seeded configuration whose locale its
+  language tag, which a recipe records, does not read back as an equal `Locale`: `new Locale("no", "NO", "NY")`,
+  whose tag is `nn-NO`, or a locale whose language or region is no well-formed subtag, such as
+  `new Locale("en_US")` or `new Locale("en", "USA")`. Its recipe replayed in another locale. The configuration
+  generates the values it did, and a failure report of it prints no recipe.
 
 ### Removed
 
