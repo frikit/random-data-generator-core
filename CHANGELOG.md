@@ -82,6 +82,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   names, of which every letter was dropped, now derive an email and a company domain at all
   (`lyubomir.vlasov@…`). A name in a script that is not transliterated, such as Japanese, leaves the generated
   email as it is.
+- **Changes returned values, before 1.0.0:** `FibonacciGenerator.generateSequence(from, tillNumber)` returns every
+  Fibonacci number between its two inclusive bounds: `generateSequence(5, 100)` gives `[5, 8, 13, 21, 34, 55, 89]`
+  and `generateSequence(4, 14)` gives `[5, 8, 13]`. For a `from` above one it returned `from` alone, a Fibonacci
+  number or not (`[5]`, `[4]`), and for a negative `from` it began with that negative number. A range that starts at
+  zero or one, and `generateSequence()`, give what they gave. The method draws nothing, so no seeded value changes.
 
 ### Removed
 
