@@ -128,9 +128,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   every value, and a column more moved the others. Such a schema now gives the values its seed gives without
   those settings, from the same data: `seed(42)` with `objectExcludeField("ghost")` gives a `person.first_name`
   column named `name` the value `Grace` where it gave `Victor`. Schemas of a configuration with a recipe keep
-  their values, apart from nested objects (next entry). With modules installed, each value of a seeded schema now
-  builds its own configuration, which runs every module's `configure` again, as each derived configuration does,
-  so such a schema is much slower than it was on one shared sequence.
+  their values, apart from nested objects (next entry).
 - **Breaking, before 1.0.0, changes seeded schemas:** each member of a nested object in a seeded schema draws from
   a stream of its own, derived from one draw of its object's stream and the member's name. That covers the members
   of `Field.nested(...)`, the keys of a map in a `Field.template(...)` payload, and the properties of an object

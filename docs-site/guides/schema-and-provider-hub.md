@@ -46,10 +46,10 @@ With a seeded configuration, every value draws from its own stream, derived from
 record index and column, so adding a column leaves the values of the others as they were. That holds
 whether or not the configuration has a portable `GenerationRecipe`: an object rule or an exclusion, which
 leave it without one, moves no schema value, and a module moves only the values that read what it
-registers. Where the configuration has a recipe, the recipe replays each column. With modules
-installed, each value builds its own configuration, which runs every module's `configure` again, so such a
-schema is slower than one without modules. A `Field` reference, a reference that `registerProvider(...)` adds, and the `#` and `?` of a
-template then take each value from a generator seeded from that stream.
+registers. Where the configuration has a recipe, the recipe replays each column. A module's `configure`
+runs once, when the configuration that installs it is built, not for each value. A `Field` reference, a
+reference that `registerProvider(...)` adds, and the `#` and `?` of a template then take each value from a
+generator seeded from that stream.
 
 Each member of a nested object, which `Field.nested(...)`, a map in a payload template, or an object
 property of a parsed schema gives, draws from a stream of its own in a seeded schema, derived from its

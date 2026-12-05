@@ -506,6 +506,37 @@ class SchemaNamedChildStreamTest {
     }
 
     @Test
+    @DisplayName(
+            "a seeded schema of a configuration with a module gives each value its stream without running the module again")
+    void seededSchemaWithModuleConfiguresItOnce() {
+        int[] configured = {0};
+        ExtensionModule module = new ExtensionModule() {
+            @Override
+            public String id() {
+                return "test.counting";
+            }
+
+            @Override
+            public void configure(ExtensionModuleContext context) {
+                configured[0]++;
+                context.registerSemanticAliases("countingkey", "countingField");
+            }
+        };
+        GeneratorConfig withModule = CONFIG.toBuilder().install(module).build();
+        Map<String, SchemaValueProvider> moduleFields = new LinkedHashMap<>();
+        moduleFields.put("name", new Field(withModule).bind("person.first_name"));
+        moduleFields.put("city", new Field(withModule).bind("address.city"));
+        Map<String, SchemaValueProvider> plainFields = new LinkedHashMap<>();
+        plainFields.put("name", new Field(CONFIG).bind("person.first_name"));
+        plainFields.put("city", new Field(CONFIG).bind("address.city"));
+
+        List<Map<String, Object>> records = new Schema(withModule, moduleFields).nextRecords(5);
+
+        assertEquals(1, configured[0]);
+        assertEquals(new Schema(CONFIG, plainFields).nextRecords(5), records);
+    }
+
+    @Test
     @DisplayName("a column whose name holds a line break is rejected when the schema is built, seeded or not")
     void columnNameWithLineBreakIsRejected() {
         Map<String, String> escaped = Map.of("line\nbreak", "line\\nbreak", "carriage\rreturn", "carriage\\rreturn");
