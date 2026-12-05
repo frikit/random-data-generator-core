@@ -91,14 +91,29 @@ line, each module's reviewed list of the major release's intended breaks is subt
 japicmp compares the `random-data-generator-core` jar with the released jar from Maven Central and fails
 on any binary- or source-incompatible change to public or protected API in the packages that the released
 module descriptor exports. Packages that it does not export are not checked. Each of these packages must
-stay exported, and the module keeps its JPMS name. The full report is in
+stay exported, the module keeps its JPMS name, and it keeps each `requires transitive` of the released
+descriptor: a module that requires `io.github.frikit.rdg` reads `org.jspecify` through it, and would stop
+compiling without it. The full report is in
 `build/reports/api-compatibility/core/`. The integration modules in the `random-data-generator-java`,
 `-kotlin` and `-scala` repositories run their own checks.
+
+The check resolves the baseline as the external module `io.github.frikit:random-data-generator-core`. The root
+project of this build is therefore named `random-data-generator-core-build` (`settings.gradle.kts`): a root
+project with the coordinates of the published jar would be selected in place of the release.
+
+`./scripts/verify_api_compatibility_check.sh` exercises the check without a release. It publishes the build to
+a Maven repository in a temporary directory as version `0.0.0-api-check` and runs the check against it twice:
+unchanged, which must pass with no additions, and after adding a public class and a `requires transitive` to
+that baseline, which must fail and name both. The full pre-commit gate and the CI job
+**Public API Compatibility** run it, so the check is known to work before the first release sets
+`apiBaselineVersion`. The script skips itself while an accepted-breaks file has entries, because a build
+compared with itself makes none of them.
 
 A failure names each broken declaration on its own line:
 
 ```text
-random-data-generator-core breaks the 1.0.0 public API (2 incompatible changes):
+random-data-generator-core breaks the 1.0.0 public API (3 incompatible changes):
+  org.jspecify: no longer required transitively by module io.github.frikit.rdg
   io.github.frikit.rdg.generator.color.ColorGenerator#generateColorName(): METHOD_RETURN_TYPE_CHANGED (breaks binary and source)
   io.github.frikit.rdg.generator.color.ColorGenerator#generateSafeColorName(): METHOD_REMOVED (breaks binary and source)
 ```

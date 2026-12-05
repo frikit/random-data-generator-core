@@ -58,7 +58,9 @@ Paths are under `core/src/test/java/io/github/frikit/rdg/`.
    documentation facts (`verify_documentation_facts.sh`) and pinned build inputs
    (`verify_build_input_pins.sh`);
 4. compiles main and test code, then checks module boundaries (`verify_module_boundaries.sh`);
-5. runs the public API check (`checkApiCompatibility`), which downloads the baseline jars;
+5. runs the public API check (`checkApiCompatibility`), which downloads the baseline jars, and then
+   checks the check itself against a baseline published to a temporary repository
+   (`verify_api_compatibility_check.sh`);
 6. generates and validates the release SBOMs (`verifyReleaseSboms`);
 7. builds the core Javadoc;
 8. runs every test, forced to rerun, and `java21Test`;
@@ -66,7 +68,7 @@ Paths are under `core/src/test/java/io/github/frikit/rdg/`.
 10. verifies the core coverage, prints the coverage table, and only then fails if the core is under its
     rule.
 
-`--fast` skips the SBOMs and PIT and reuses up-to-date test results. It still rewrites formatting. Use
+`--fast` skips the SBOMs, PIT and the self-test of the API check, and reuses up-to-date test results. It still rewrites formatting. Use
 it while iterating; run the full gate before every commit.
 
 CI (`.github/workflows/continuous-integration-workflow.yml`) runs the same checks split into jobs:
@@ -88,7 +90,8 @@ into the site.
 | Dependency verification | A new artifact has no checksum in `gradle/verification-metadata.xml` | Run `scripts/update_verification_metadata.sh` and review the diff. |
 | Compilation | Java 18+ API in a Java module, or a NullAway error | Use Java 17 API; add `@Nullable` where `null` is real, or handle it. |
 | Module boundaries | A package split across two published jars | Keep each package in one module. |
-| API check | A removed or changed public declaration | Restore it, or follow [removing or changing API](determinism-and-compatibility.md#removing-or-changing-api). |
+| API check | A removed or changed public declaration, or a `requires transitive` or an export dropped from `module-info.java` | Restore it, or follow [removing or changing API](determinism-and-compatibility.md#removing-or-changing-api). |
+| Self-test of the API check | A change to the check in `build.gradle.kts`, or to the root project name, that stops it from resolving a published baseline or from reporting a break | Read the output of the run that the script prints; it names what the check did not report. |
 | Javadoc | A doclint error: a broken `{@link}`, bad HTML, or a wrong `@param` (missing comments do not fail it) | Fix the reference or markup. Document new public API anyway. |
 | Tests | A behaviour change, or a pinned value that moved | A moved pin is a finding: see [determinism](determinism-and-compatibility.md). |
 | `GeneratorCatalogSeededBaselineTest` | A method's seeded output changed (`changed:`), a factory or method is gone (`missing:`) or is new (`new:`); the message counts the lines and lists the first 50 as `factory.method locale`, with the current values of each `changed:` one | A `changed:` or `missing:` line is a finding: find its cause. Regenerate `core/src/test/resources/rdg-baseline/catalog-fingerprints.txt` only when every line is `new:`, for an approved and changelogged output change, or for a change of the test itself (an exclusion, a mask or the sweep), as [regenerating the catalog baseline](determinism-and-compatibility.md#regenerating-the-catalog-baseline) describes. |

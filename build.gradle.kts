@@ -196,7 +196,11 @@ tasks.register("verifyReleaseSboms") {
 // - Java modules: japicmp compares the jar with the released jar from Maven Central, together with the
 //   dependency classpath of each, limited to public and protected API in the public-API packages: the
 //   unqualified exports of the released random-data-generator-core module descriptor. The JPMS module name must
-//   stay, and so must the export of each of those packages.
+//   stay, and so must the export of each of those packages and each `requires transitive`, which lets a
+//   module that requires this one read the types of another that the API names.
+// The released jar is the external module io.github.frikit:random-data-generator-<module>. The root project,
+// which owns the configurations that resolve it, must not have those coordinates, or Gradle selects the root
+// project instead of the release: settings.gradle.kts names it random-data-generator-core-build.
 // During a major line each check subtracts the breaks that <module>/api/accepted-breaks-N.0.txt accepts
 // (see acceptedBreaksVerdict below).
 // Before the first release apiBaselineVersion is empty: there is no released API to protect, so
@@ -400,8 +404,10 @@ fun apiGraphs(
             }
     }
 
-// Splits resolved graphs into the selected component's jar and the classpath of everything else.
-fun jarAndDependencyClasspath(
+// Splits resolved graphs into the selected component's jar and the classpath japicmp loads its types from:
+// the jar itself, for the types outside the compared packages that its API extends or names, and then
+// everything else.
+fun jarAndClasspath(
     graphs: List<Configuration>,
     isSelected: (ComponentIdentifier) -> Boolean,
 ): Pair<File, String> {
@@ -412,13 +418,14 @@ fun jarAndDependencyClasspath(
             .map { artifact -> artifact.file }
             .distinct()
             .single()
-    val dependencyClasspath =
-        artifacts
-            .filterNot { artifact -> isSelected(artifact.id.componentIdentifier) }
-            .map { artifact -> artifact.file.absolutePath }
-            .distinct()
-            .joinToString(File.pathSeparator)
-    return selected to dependencyClasspath
+    val classpath =
+        (
+            listOf(selected.absolutePath) +
+                artifacts
+                    .filterNot { artifact -> isSelected(artifact.id.componentIdentifier) }
+                    .map { artifact -> artifact.file.absolutePath }
+        ).distinct().joinToString(File.pathSeparator)
+    return selected to classpath
 }
 
 fun isReleasedModule(moduleName: String): (ComponentIdentifier) -> Boolean =
@@ -430,30 +437,42 @@ fun isReleasedModule(moduleName: String): (ComponentIdentifier) -> Boolean =
 fun isProjectModule(moduleName: String): (ComponentIdentifier) -> Boolean =
     { id -> id is ProjectComponentIdentifier && id.projectPath == ":$moduleName" }
 
+// The module descriptor of a jar, or null for a jar without one (an automatic module).
+fun moduleDescriptor(file: java.util.jar.JarFile): java.lang.module.ModuleDescriptor? =
+    file.getEntry("module-info.class")?.let { entry ->
+        file.getInputStream(entry).use { input ->
+            java.lang.module.ModuleDescriptor
+                .read(input)
+        }
+    }
+
 // The JPMS name of a jar: its module descriptor's, else the Automatic-Module-Name manifest attribute.
 fun jpmsModuleName(jar: File): String? =
     java.util.jar.JarFile(jar).use { file ->
-        file.getEntry("module-info.class")?.let { entry ->
-            file.getInputStream(entry).use { input ->
-                java.lang.module.ModuleDescriptor
-                    .read(input)
-                    .name()
-            }
-        } ?: file.manifest?.mainAttributes?.getValue("Automatic-Module-Name")
+        moduleDescriptor(file)?.name() ?: file.manifest?.mainAttributes?.getValue("Automatic-Module-Name")
+    }
+
+// The modules a jar lets every module that requires it read (`requires transitive`), each with whether it
+// is also there at run time (true) or only when compiling (`requires static transitive`, false). A jar
+// without a module descriptor has none.
+fun transitiveRequires(jar: File): Map<String, Boolean> =
+    java.util.jar.JarFile(jar).use { file ->
+        moduleDescriptor(file)
+            ?.requires()
+            .orEmpty()
+            .filter { required ->
+                java.lang.module.ModuleDescriptor.Requires.Modifier.TRANSITIVE in required.modifiers()
+            }.associate { required ->
+                required.name() to
+                    (java.lang.module.ModuleDescriptor.Requires.Modifier.STATIC !in required.modifiers())
+            }.toSortedMap()
     }
 
 // Packages a jar exports to every module: the unqualified exports of its module descriptor or, for an
 // automatic module without one, every package that holds a class.
 fun exportedPackages(jar: File): Set<String> =
     java.util.jar.JarFile(jar).use { file ->
-        val descriptor =
-            file.getEntry("module-info.class")?.let { entry ->
-                file.getInputStream(entry).use { input ->
-                    java.lang.module.ModuleDescriptor
-                        .read(input)
-                }
-            }
-        descriptor
+        moduleDescriptor(file)
             ?.exports()
             ?.filterNot { export -> export.isQualified }
             ?.map { export -> export.source() }
@@ -587,8 +606,8 @@ val javaApiCompatibilityTasks =
             val moduleProblems = mutableListOf<String>()
 
             doFirst {
-                val (oldJar, oldClasspath) = jarAndDependencyClasspath(baselineGraphs, isReleasedModule(moduleName))
-                val (newJar, newClasspath) = jarAndDependencyClasspath(candidateGraphs, isProjectModule(moduleName))
+                val (oldJar, oldClasspath) = jarAndClasspath(baselineGraphs, isReleasedModule(moduleName))
+                val (newJar, newClasspath) = jarAndClasspath(candidateGraphs, isProjectModule(moduleName))
                 val directory = reportDirectory.get().asFile
                 directory.deleteRecursively()
                 directory.mkdirs()
@@ -608,6 +627,16 @@ val javaApiCompatibilityTasks =
                 val stillExported = exportedPackages(newJar)
                 apiPackages.filterNot(stillExported::contains).forEach { lost ->
                     moduleProblems += "$lost: no longer exported by module $newModuleName"
+                }
+                val stillTransitive = transitiveRequires(newJar)
+                transitiveRequires(oldJar).forEach { (required, atRunTime) ->
+                    val stillAtRunTime = stillTransitive[required]
+                    if (stillAtRunTime == null) {
+                        moduleProblems += "$required: no longer required transitively by module $newModuleName"
+                    } else if (atRunTime && !stillAtRunTime) {
+                        moduleProblems +=
+                            "$required: now required transitively only for compilation (static) by module $newModuleName"
+                    }
                 }
 
                 args =

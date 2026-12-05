@@ -28,7 +28,9 @@ if (!currentJava.isCompatibleWith(org.gradle.api.JavaVersion.VERSION_21)) {
     )
 }
 
-rootProject.name = "random-data-generator-core"
+// Not "random-data-generator-core": with the group io.github.frikit those are the coordinates of the published
+// jar, and the public API check (build.gradle.kts) would resolve its released baseline to this project.
+rootProject.name = "random-data-generator-core-build"
 
 include(":core")
 include(":bom")
