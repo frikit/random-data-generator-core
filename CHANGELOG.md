@@ -185,5 +185,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   passed the 64 characters of RFC 5321, which Hibernate Validator's `@Email` rejects. The local part is now cut to
   64 characters, and a `.` or `_` that the cut leaves at its end is dropped. The built-in names are shorter than
   that, so no seeded value of a built-in locale changes.
+- **Changes seeded output, before 1.0.0:** five identifiers drew parts of their value from ranges their formats do
+  not use. Each now draws from the public list its format names, and a seed gives other values:
+  - `AbaRoutingGenerator` began a routing number with any two digits. It now begins with a prefix the Federal Reserve
+    uses: 00 to 12, 21 to 32, 61 to 72, or 80. The prefix is one draw where it was two, so every later digit moves:
+    seed 42 gave `038405583` and gives `623840553`. `BankInfoGenerator` carries the same number.
+  - `EinGenerator` drew a prefix from 01 to 99, of which 16 are not assigned. It now draws one of the 83 prefixes the
+    IRS lists; the seven digits after it stay: seed 42 gave `63-7392763` and gives `46-7392763`.
+  - `VinGenerator` drew the model year, position 10, from the whole VIN alphabet. It now draws one of the 30 year
+    codes, which leave out `U`, `Z` and `0`; the check digit follows: seed 42 gave `6S7FDW0C6UM61ACMS` and gives
+    `6S7FDW0C83M61ACMS`.
+  - `IsbnGenerator` gave ISBN-13 values that begin `9790`, the prefix of music numbers (ISMN). After `979` it now
+    draws 1 to 9, so those of its values that begin `979` change, and with them `CommerceGenerator.generateIsbn13()`
+    and the product payloads; values that begin `978` do not: seed 42 gave `9790860039135` and gives `9796860039137`.
+  - `AwsGenerator.s3Bucket()` could end a bucket name in a hyphen or put two hyphens together, which Amazon S3
+    refuses or reserves. A name now matches `[a-z0-9]+(-[a-z0-9]+)*`: seed 42 gave `slj4o2bz-` and gives `alj4o2bz5`.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main

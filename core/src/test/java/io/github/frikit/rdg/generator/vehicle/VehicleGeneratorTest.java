@@ -14,6 +14,7 @@ import io.github.frikit.rdg.generator.Generators;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.RepeatedTest;
@@ -45,6 +46,31 @@ class VehicleGeneratorTest {
                 checkChars.add(gen.generate().charAt(8));
             }
             assertTrue(checkChars.contains('X'), "an X check digit should occur over many draws");
+        }
+
+        @Test
+        @DisplayName("the model year at position 10 is one of the thirty year codes; other positions keep U, Z and 0")
+        void modelYearCode() {
+            VinGenerator gen =
+                    new VinGenerator(GeneratorConfig.builder().seed(42L).build());
+            Set<Character> yearCodes = new TreeSet<>();
+            Set<Character> before = new TreeSet<>();
+            Set<Character> after = new TreeSet<>();
+            for (int i = 0; i < 5000; i++) {
+                String vin = gen.generate();
+                assertEquals(VinGenerator.computeCheckChar(vin.toCharArray()), vin.charAt(8), vin);
+                before.add(vin.charAt(7));
+                yearCodes.add(vin.charAt(9));
+                after.add(vin.charAt(10));
+            }
+
+            Set<Character> expected = new TreeSet<>();
+            for (char code : "ABCDEFGHJKLMNPRSTVWXY123456789".toCharArray()) {
+                expected.add(code);
+            }
+            assertEquals(expected, yearCodes);
+            assertTrue(before.containsAll(Set.of('U', 'Z', '0')), before.toString());
+            assertTrue(after.containsAll(Set.of('U', 'Z', '0')), after.toString());
         }
 
         @Test
