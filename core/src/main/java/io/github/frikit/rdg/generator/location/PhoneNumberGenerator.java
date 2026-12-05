@@ -732,13 +732,15 @@ public final class PhoneNumberGenerator implements Generator<String> {
             int numberDigits = 10 - areaCode.length();
             int maxNumber = (int) Math.pow(10, numberDigits);
             int number = random.nextInt(maxNumber);
+            String subscriber = String.format(Locale.ROOT, "%0" + numberDigits + "d", number);
 
             if (formatted) {
-                int part1 = number / 10000;
-                int part2 = number % 10000;
-                return String.format(Locale.ROOT, "%s %04d %04d", areaCode, part1, part2);
+                // The same digits as unformatted, with the last four apart: 4 + 4 after a two-digit area
+                // code and 3 + 4 after a three-digit one.
+                int split = numberDigits - 4;
+                return areaCode + " " + subscriber.substring(0, split) + " " + subscriber.substring(split);
             }
-            return areaCode + String.format(Locale.ROOT, "%0" + numberDigits + "d", number);
+            return areaCode + subscriber;
         }
     }
 
@@ -779,13 +781,19 @@ public final class PhoneNumberGenerator implements Generator<String> {
             return String.format(Locale.ROOT, "%s%04d%04d", prefix, part2, part3);
         } else {
             String areaCode = JP_LANDLINE_CODES[random.nextInt(JP_LANDLINE_CODES.length)];
-            int part2 = 1000 + random.nextInt(9000);
+            // A fixed-line number has ten digits with its leading 0: the area code and the local exchange
+            // code share six of them, before a subscriber number of four. So a two-digit area code such as
+            // 03 takes an exchange code of four digits, and a three-digit one such as 052 one of three.
+            // Source: Japan's telecommunications numbering plan (Ministry of Internal Affairs and
+            // Communications), as its ITU-T E.164 national numbering plan describes it.
+            int lowestExchange = areaCode.length() == 2 ? 1000 : 100;
+            int part2 = lowestExchange + random.nextInt(9 * lowestExchange);
             int part3 = random.nextInt(10000);
 
             if (formatted) {
-                return String.format(Locale.ROOT, "%s-%04d-%04d", areaCode, part2, part3);
+                return String.format(Locale.ROOT, "%s-%d-%04d", areaCode, part2, part3);
             }
-            return String.format(Locale.ROOT, "%s%04d%04d", areaCode, part2, part3);
+            return String.format(Locale.ROOT, "%s%d%04d", areaCode, part2, part3);
         }
     }
 

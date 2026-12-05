@@ -200,5 +200,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     and the product payloads; values that begin `978` do not: seed 42 gave `9790860039135` and gives `9796860039137`.
   - `AwsGenerator.s3Bucket()` could end a bucket name in a hyphen or put two hyphens together, which Amazon S3
     refuses or reserves. A name now matches `[a-z0-9]+(-[a-z0-9]+)*`: seed 42 gave `slj4o2bz-` and gives `alj4o2bz5`.
+- **Changes seeded output, before 1.0.0:** three formats of `PhoneNumberGenerator` and `PostalCodeGenerator` gave
+  values their country's rules do not allow. The draws are the same in number, so only the values named change:
+  - An Italian landline with a three-digit area code was formatted with an eleventh digit that its unformatted form
+    does not have: under seed 42, `070 0294 8884` becomes `070 294 8884`, the digits of `0702948884`. Two-digit area
+    codes (`02`, `06`) and mobile numbers do not change.
+  - A Japanese landline with a three-digit area code had eleven digits, one more than a fixed-line number has. Its
+    exchange code now has three digits, and four after a two-digit area code, so every landline has ten: under seed
+    42, `075-3970-7525` becomes `075-370-7525`. Landlines of `03`, `04` and `06`, and mobile numbers, do not change.
+  - A UK postcode whose outward code ends in a letter drew that letter from the letters of the inward code. It now
+    draws one the position allows: `ABCDEFGHJKPSTUW` in third place (`A9A`) and `ABEHMNPRVWXY` in fourth (`AA9A`).
+    Under seed 42, `WC0E 6SE` becomes `WC0R 6SE`; the other four layouts do not change.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main
