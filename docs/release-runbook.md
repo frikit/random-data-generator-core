@@ -65,8 +65,11 @@ The GPG public key must be uploaded to a public keyserver (for example
      `./gradlew publishAggregationToCentralPortal`. The
      `com.gradleup.nmcp.aggregation` plugin uploads the already attested signed
      bundle via the Central Portal API.
-   - With `AUTOMATIC`, "Create GitHub Release" tags `v<version>`, attaches per-module
-     jars and JSON/XML SBOMs, and writes auto-generated release notes in the same run.
+   - With `AUTOMATIC`, "Await automatic Central publication" waits, for up to 45 minutes, until Maven
+     Central serves every file of the bundle other than checksums, the core and BOM POMs among them: the
+     upload task returns while the deployment can still be publishing. Only then does "Create GitHub
+     Release" tag `v<version>`, attach per-module jars and JSON/XML SBOMs, and write auto-generated
+     release notes in the same run.
    - With `USER_MANAGED`, the first run stops after the signed Central upload and does not create
      a public tag or GitHub release for artifacts that are not available yet. Record the exact
      release commit printed by the workflow.
@@ -217,8 +220,10 @@ retrying:
 
 | Last completed step | Safe recovery |
 | --- | --- |
-| Before **Publish to Maven Central** | Fix the failure and dispatch the normal workflow again. No immutable artifact has been uploaded. |
+| Before **Publish to Maven Central** | Fix the failure and dispatch the normal workflow again. No immutable artifact has been uploaded. A failed **Validate release tag state** means `git ls-remote` could not reach the repository, so whether the tag exists is unknown; run it again once GitHub answers. |
+| **Publish to Maven Central** failed because Central Portal rejected the deployment in validation | Nothing was published. Drop the failed deployment in the portal, fix the cause, and dispatch the normal workflow again. |
 | **Publish to Maven Central** completed, but the deployment is pending | Do not re-upload. Complete validation and publish in Central Portal; then rerun before `main` moves, and within 90 days of the initial run, with `resumeGithubRelease=true` and the recorded `releaseCommit`. |
+| **Await automatic Central publication** timed out | Check the deployment in Central Portal. It passed validation, since the upload step waits for that, so it is usually still publishing: do not re-upload, and once Maven Central serves the version, rerun before `main` moves, and within 90 days of the initial run, with `resumeGithubRelease=true` and the `releaseCommit` that the failed step printed. If the portal shows the deployment as failed, nothing was published: drop it in the portal, fix the cause, and dispatch the normal workflow again. |
 | **Publish to Maven Central** completed, but **Create GitHub Release** failed | Verify the exact version and target commit in Central Portal, then re-dispatch within 90 days of the initial run with the same version, `resumeGithubRelease=true`, and the recorded `releaseCommit`. An existing tag is accepted only when it already points to that commit. |
 | `main` moved after a USER_MANAGED upload | Do not tag the newer commit or re-upload immutable coordinates. Repair the GitHub release at the recorded release commit by hand, as [Manual GitHub release repair](#manual-github-release-repair) describes. |
 | A resumed run failed in **Find**, **Download**, or **Verify the original release assets** | Do not rebuild or re-sign. Follow [Manual GitHub release repair](#manual-github-release-repair). |
