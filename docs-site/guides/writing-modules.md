@@ -50,8 +50,10 @@ The resulting configuration makes the contribution available through `ProviderHu
 - Give every module a stable, namespaced ID.
 - Use namespaced canonical provider and schema names; aliases are conveniences, not ownership.
 - Declare safety metadata conservatively. Unclassified means the module makes no claim.
-- Keep `configure()` deterministic and free of global side effects; it runs for each built or
-  derived configuration.
+- Keep `configure()` deterministic and free of global side effects. It runs when the configuration that
+  installs the module is built, and again when another module is installed on a copy of that
+  configuration. A copy with the same modules (`toBuilder()` without `install`, a child stream, a
+  `RandomDataGenerator` method, a value of a seeded schema) keeps the contributions and does not run it.
 - Treat conflicts as configuration errors. Duplicate module IDs, provider keys/aliases, schema
   references/aliases, and ambiguous semantic aliases fail during `build()`.
 - Do not perform network access during module configuration or generation unless the application

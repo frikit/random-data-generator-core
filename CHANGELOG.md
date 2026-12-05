@@ -194,5 +194,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `max` down, so those ranges give `0.01`, `-0.01` and `2.00`. A range that holds no value of the scale, such
   as [1.001, 1.009] at scale 2, which gave `1.00`, is rejected with an `IllegalArgumentException`. Seeded values
   change only for a range with a positive `min` or a negative `max` that is finer than the scale.
+- An `ExtensionModule`'s `configure()` ran again for every configuration derived from the one that installed it:
+  each `toBuilder().build()`, `snapshotClock()`, child stream and `RandomDataGenerator` method, and each value of a
+  seeded schema. It now runs when the configuration that installs the module is built, and again only when
+  another module is installed on a copy; a copy with the same modules keeps what they contributed. Generated
+  values are unchanged. The `GeneratorConfig` class Javadoc said that no callback runs while a configuration is
+  built or copied, and now names this one.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main

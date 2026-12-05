@@ -280,7 +280,8 @@ class SchemaNamedChildStreamTest {
     }
 
     @Test
-    @DisplayName("a lookup with a module builds each value's configuration, running the module again, for equal values")
+    @DisplayName(
+            "a lookup with a module builds each value's configuration without running the module again, for equal values")
     void lookupWithModuleBuildsEachValueConfiguration() {
         int[] configured = {0};
         ExtensionModule module = new ExtensionModule() {
@@ -306,7 +307,8 @@ class SchemaNamedChildStreamTest {
         int before = configured[0];
         List<Map<String, Object>> records = new Schema(CONFIG, moduleFields).nextRecords(3);
 
-        assertEquals(3, configured[0] - before);
+        assertEquals(1, before);
+        assertEquals(0, configured[0] - before);
         assertEquals(new Schema(CONFIG, plainFields).nextRecords(3), records);
     }
 

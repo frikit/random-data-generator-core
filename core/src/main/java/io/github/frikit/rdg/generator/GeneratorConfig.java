@@ -50,9 +50,13 @@ import org.jspecify.annotations.Nullable;
  * <p>A caller-owned {@link Random} and a caller-supplied random factory are retained by
  * reference. Their state, lifecycle, and thread-safety remain the caller's responsibility.
  * Object generators, contextual generators, predicates, listeners, and other callbacks are also
- * retained by reference and are never invoked while configuration is copied or built. Arrays and
- * collections supplied to builder methods are normalized and copied before they become part of a
- * built configuration.
+ * retained by reference and are never invoked while configuration is copied or built. An installed
+ * {@link ExtensionModule} is the exception: its {@code configure} method runs when the configuration
+ * that installs it is built. A copy with the same modules, which is what {@link #toBuilder()} builds
+ * unless another module is installed on it, and what {@link #forChildStream(String)} and
+ * {@link #snapshotClock()} return, keeps what the modules contributed and does not run them again.
+ * Arrays and collections supplied to builder methods are normalized and copied before they become part
+ * of a built configuration.
  *
  * <p>Obtain an instance via the fluent {@link Builder}:
  * <pre>{@code
@@ -221,7 +225,7 @@ public final class GeneratorConfig {
         this.objectDateMax = b.objectDateMax;
         this.objectSemanticMode = b.objectSemanticMode;
         this.modules = List.copyOf(b.modules);
-        this.extensionRegistry = ExtensionRegistry.resolve(modules);
+        this.extensionRegistry = b.resolvedModules != null ? b.resolvedModules : ExtensionRegistry.resolve(modules);
         this.objectSemanticRegistry = extensionRegistry.applyTo(b.objectSemanticRegistry);
         this.objectNullProbability = b.objectNullProbability;
         this.objectOptionalEmptyProbability = b.objectOptionalEmptyProbability;
@@ -397,8 +401,8 @@ public final class GeneratorConfig {
 
     /**
      * What {@code config.toBuilder().seed(seed).build()} makes: without modules, the field-by-field copy, and
-     * with them, that build, which resolves the modules again and so runs their configure methods, as it
-     * always has. {@link ConfigAccess} gives the library's other packages this copy.
+     * with them, that build, which keeps the modules as the configuration resolved them and applies them to
+     * the semantic registry again. {@link ConfigAccess} gives the library's other packages this copy.
      */
     private static GeneratorConfig withSeedCopy(GeneratorConfig config, long seed) {
         if (config.modules.isEmpty()) {
@@ -1112,6 +1116,11 @@ public final class GeneratorConfig {
         private NetworkSafetyPolicy networkSafetyPolicy = NetworkSafetyPolicy.TEST_SAFE_RESERVED;
         private String providerDatasetVersion = GenerationRecipe.BUILTIN_PROVIDER_DATASET_VERSION;
         private final List<ExtensionModule> modules = new ArrayList<>();
+        /**
+         * What the modules of the copied configuration resolved to, while this builder has the same modules;
+         * {@code null} in a new builder and once a module is installed, so that the build resolves them.
+         */
+        private @Nullable ExtensionRegistry resolvedModules;
 
         private Builder() {}
 
@@ -1170,13 +1179,17 @@ public final class GeneratorConfig {
             this.networkSafetyPolicy = source.networkSafetyPolicy;
             this.providerDatasetVersion = source.providerDatasetVersion;
             this.modules.addAll(source.modules);
+            this.resolvedModules = source.extensionRegistry;
         }
 
         /**
          * Installs one explicit, configuration-scoped extension module.
          *
          * <p>Module identifiers must be unique. Contributions are resolved at build time and
-         * conflicts with built-in or previously installed names fail closed.
+         * conflicts with built-in or previously installed names fail closed. The build runs
+         * {@link ExtensionModule#configure} of every module of this builder, those copied from another
+         * configuration included; a copy on which no module is installed keeps the resolved contributions
+         * and runs none.
          *
          * @param module module to install
          * @return this builder
@@ -1194,6 +1207,7 @@ public final class GeneratorConfig {
                 throw new IllegalArgumentException("Module already installed: " + id);
             }
             modules.add(contribution);
+            resolvedModules = null;
             return this;
         }
 

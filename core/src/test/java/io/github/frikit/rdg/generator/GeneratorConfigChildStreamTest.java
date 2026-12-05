@@ -185,8 +185,8 @@ class GeneratorConfigChildStreamTest {
     }
 
     @Test
-    @DisplayName("a child stream of a configuration with a module is built again, which configures the module again")
-    void childOfAConfigurationWithAModuleIsBuiltAgain() {
+    @DisplayName("a child stream of a configuration with a module keeps its modules as resolved, and configures none")
+    void childOfAConfigurationWithAModuleKeepsItsResolvedModules() {
         AtomicInteger configured = new AtomicInteger();
         GeneratorConfig parent = GeneratorConfig.builder()
                 .seed(42L)
@@ -195,11 +195,9 @@ class GeneratorConfigChildStreamTest {
         assertEquals(1, configured.get());
 
         GeneratorConfig child = parent.forChildStream("invoice");
-        assertEquals(2, configured.get());
         GeneratorConfig grandchild = child.forChildStream("line");
-        assertEquals(3, configured.get());
         parent.forChildStream("order");
-        assertEquals(4, configured.get());
+        assertEquals(1, configured.get());
 
         assertEquals(
                 GenerationRecipe.deriveChildSeed(42L, "invoice"),
@@ -208,7 +206,8 @@ class GeneratorConfigChildStreamTest {
                 GenerationRecipe.deriveChildSeed(child.getSeed().getAsLong(), "line"),
                 grandchild.getSeed().getAsLong());
         assertEquals(List.of("counting"), child.getExtensionRegistry().getModuleIds());
-        assertNotSame(parent.getExtensionRegistry(), child.getExtensionRegistry());
+        assertSame(parent.getExtensionRegistry(), child.getExtensionRegistry());
+        assertSame(parent.getExtensionRegistry(), grandchild.getExtensionRegistry());
     }
 
     @Test

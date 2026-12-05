@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.frikit.rdg.generator.extension.ExtensionModule;
+import io.github.frikit.rdg.generator.extension.ExtensionModuleContext;
 import io.github.frikit.rdg.generator.failure.GenerationFailureListener;
 import io.github.frikit.rdg.generator.finance.BankingSafetyPolicy;
 import io.github.frikit.rdg.generator.finance.CryptoAddressSafetyPolicy;
@@ -1008,6 +1010,91 @@ class GeneratorConfigTest {
                 continue;
             }
             assertEquals(expected, actual, name + " must survive the toBuilder round-trip");
+        }
+    }
+
+    @Test
+    @DisplayName("a module is configured once, when it is installed, and not again for copies with the same modules")
+    void moduleIsConfiguredOnceForCopies() {
+        AtomicInteger configured = new AtomicInteger();
+        GeneratorConfig config = GeneratorConfig.builder()
+                .seed(42L)
+                .install(new CountingModule("counting", configured))
+                .build();
+        assertEquals(1, configured.get());
+
+        GeneratorConfig copy = config.toBuilder().build();
+        GeneratorConfig changed = config.toBuilder()
+                .locale(Locale.FRANCE)
+                .seed(7L)
+                .stringLength(2, 4)
+                .build();
+        GeneratorConfig snapshot = config.snapshotClock();
+        GeneratorConfig child = config.forChildStream("invoice").forChildStream("line");
+        GeneratorConfig profiled = GeneratorProfile.FAST.applyTo(config);
+        RandomDataGenerator session = RandomDataGenerator.of(config);
+        session.firstName();
+        session.email();
+        session.streamConfig("mine");
+
+        assertEquals(1, configured.get());
+        for (GeneratorConfig derived : List.of(copy, changed, snapshot, child, profiled)) {
+            assertSame(config.getExtensionRegistry(), derived.getExtensionRegistry());
+            assertEquals(List.of("counting"), derived.getExtensionRegistry().getModuleIds());
+        }
+    }
+
+    @Test
+    @DisplayName("installing another module on a copy configures every module of the copy again")
+    void installingOnACopyConfiguresItsModulesAgain() {
+        AtomicInteger first = new AtomicInteger();
+        AtomicInteger second = new AtomicInteger();
+        GeneratorConfig config = GeneratorConfig.builder()
+                .install(new CountingModule("first", first))
+                .build();
+
+        GeneratorConfig.Builder builder = config.toBuilder().install(new CountingModule("second", second));
+        assertEquals(1, first.get());
+        assertEquals(0, second.get());
+        GeneratorConfig extended = builder.build();
+
+        assertEquals(2, first.get());
+        assertEquals(1, second.get());
+        assertEquals(List.of("first"), config.getExtensionRegistry().getModuleIds());
+        assertEquals(List.of("first", "second"), extended.getExtensionRegistry().getModuleIds());
+
+        extended.toBuilder().build();
+        assertEquals(2, first.get());
+        assertEquals(1, second.get());
+    }
+
+    @Test
+    @DisplayName("a copy with the same modules applies their contributions to a semantic registry set on it")
+    void copyAppliesItsModulesToANewSemanticRegistry() {
+        AtomicInteger configured = new AtomicInteger();
+        GeneratorConfig config = GeneratorConfig.builder()
+                .install(new CountingModule("counting", configured))
+                .build();
+        assertEquals("countingkey", config.getObjectSemanticRegistry().semanticKeyForFieldName("countingField"));
+
+        GeneratorConfig copy = config.toBuilder()
+                .objectSemanticRegistry(SemanticFieldRegistry.defaults().toBuilder()
+                        .alias("email", "contactMail")
+                        .build())
+                .build();
+
+        assertEquals(1, configured.get());
+        assertEquals("countingkey", copy.getObjectSemanticRegistry().semanticKeyForFieldName("countingField"));
+        assertEquals("email", copy.getObjectSemanticRegistry().semanticKeyForFieldName("contactMail"));
+        assertNull(config.getObjectSemanticRegistry().semanticKeyForFieldName("contactMail"));
+    }
+
+    private record CountingModule(String id, AtomicInteger configured) implements ExtensionModule {
+
+        @Override
+        public void configure(ExtensionModuleContext context) {
+            configured.incrementAndGet();
+            context.registerSemanticAliases("countingkey", "countingField");
         }
     }
 
