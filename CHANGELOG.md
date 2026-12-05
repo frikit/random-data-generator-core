@@ -162,6 +162,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   value. It rejected every `null` with `IllegalArgumentException`, so `toToml` failed for a record of
   `finance.payment_info` with about four seeds in ten. A `null` inside an array is still rejected, now with
   `TOML does not support null values in arrays; a null field or member is left out`.
+- `SchemaValueProvider.withSample(provider, sample)` and `Field.constant(value)` declare their value
+  `@Nullable`. Both always took `null`, whose schema is `{"type": "null"}`, but the null-marked package declared
+  them non-null, so a Kotlin caller, or a Java caller checked by NullAway, could not pass it.
 
 ### Removed
 

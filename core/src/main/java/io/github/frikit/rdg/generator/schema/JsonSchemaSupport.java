@@ -173,7 +173,7 @@ final class JsonSchemaSupport {
         }
     }
 
-    static Map<String, Object> infer(Object value) {
+    static Map<String, Object> infer(@org.jspecify.annotations.Nullable Object value) {
         value = normalizeStructuredValue(value);
         if (value == null) {
             return nullType();

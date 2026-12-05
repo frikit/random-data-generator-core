@@ -270,10 +270,10 @@ public final class Field {
     /**
      * Creates provider that always returns a constant.
      *
-     * @param value constant value
+     * @param value constant value, which may be {@code null}
      * @return constant provider
      */
-    public SchemaValueProvider constant(Object value) {
+    public SchemaValueProvider constant(@org.jspecify.annotations.Nullable Object value) {
         return SchemaValueProvider.withJsonSchema(ctx -> value, JsonSchemaSupport.infer(value));
     }
 
