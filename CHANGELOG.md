@@ -202,6 +202,106 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `SchemaValueProvider.withSample(provider, sample)` and `Field.constant(value)` declare their value
   `@Nullable`. Both always took `null`, whose schema is `{"type": "null"}`, but the null-marked package declared
   them non-null, so a Kotlin caller, or a Java caller checked by NullAway, could not pass it.
+- **Changes returned values, before 1.0.0:** `FibonacciGenerator.generateSequence(from, tillNumber)` returns every
+  Fibonacci number between its two inclusive bounds: `generateSequence(5, 100)` gives `[5, 8, 13, 21, 34, 55, 89]`
+  and `generateSequence(4, 14)` gives `[5, 8, 13]`. For a `from` above one it returned `from` alone, a Fibonacci
+  number or not (`[5]`, `[4]`), and for a negative `from` it began with that negative number. A range that starts at
+  zero or one, and `generateSequence()`, give what they gave. The method draws nothing, so no seeded value changes.
+- **Changes seeded values, before 1.0.0:** `ColorGenerator.generateGrayscale(ColorFormat.HSL)` and
+  `generateGrayscale(ColorFormat.HSLA)` return a gray: for seed 42, `hsl(0,0%,73%)` and `hsla(0,0%,73%,0.055)`, the
+  gray that `RGB` and `RGBA` write as `rgb(186,186,186)` and `rgba(186,186,186,0.055)`. The lightness is the gray
+  level as a share of 255 in whole percent. They returned a random colour, `hsl(3,4%,89%)` and
+  `hsla(3,4%,89%,0.309)` for that seed, from three more draws that the gray did not use. Every seeded value of
+  these two calls changes, and so does each later value of the same generator, which now follows one draw (`HSL`)
+  or two (`HSLA`) where it followed four or five; with a caller-owned `Random`, every later value of the shared
+  sequence shifts by those draws. The other formats, `generateGrayscale()` and `generate(ColorFormat)` keep their
+  values.
+- **Changes seeded values, before 1.0.0:** `DateGenerator.generateTimestamp()` and `generateUnixTime()`, and the
+  `datetime.timestamp` provider that calls them, give midnight UTC of the generated date. They converted the date
+  in the zone of the configured clock, which by default is the JVM's default time zone, so one seed gave another
+  timestamp on each machine: seed 42 gave `798249600` in UTC, `798274800` in `America/Los_Angeles` and
+  `798228900` in `Asia/Kathmandu`, and now gives `798249600` in all of them. The values are those a UTC clock
+  gave before, from `0` to `4133894400` in steps of one day; under a clock in another zone each value moves by
+  that zone's offset. The dates themselves are unchanged.
+- **Changes seeded values, before 1.0.0:** `DateGenerator.past(n)` and `future(n)` count both ends of their range
+  from the configured clock's day: `past(n)` is in [today - n, yesterday] and `future(n)` in [tomorrow, today + n],
+  so `past(1)` is always yesterday, `future(1)` always tomorrow, and `future(7)` one of the next seven days. They
+  counted the far end from yesterday and from tomorrow, and so reached one day further than the limit: `past(1)`
+  gave the day before yesterday in half of its draws, and `future(7)` one of eight days. `past()` and `future()`
+  follow, as `past(3650)` and `future(3650)`. Every seeded value of the four methods changes, as the range they
+  draw from is one day shorter: with seed 42 on 2026-06-04 the first `future(7)` is `2026-06-09` where it was
+  `2026-06-12`, and the first `past(7)` is `2026-06-01` where it was `2026-06-03`. A limit of one draws nothing, so
+  the values after a `past(1)` or `future(1)` of the same generator, or of the caller-owned `Random` it draws from,
+  move up by one draw. `n` below one is rejected as before.
+- **Breaking, before 1.0.0:** `new DateGenerator(min, max)` rejects a missing bound with a `NullPointerException`
+  and a `min` after `max` with an `IllegalArgumentException` that names both dates. A reversed range failed only
+  at the first `generate()`, with `bound must be positive`, a `null` `max` failed there with no message, and a
+  `null` `min` silently gave a generator without a range. `DateGenerator.generateWithDay(day)` rejects a day outside 1
+  to 31 with an `IllegalArgumentException`; a day above 31 was accepted and gave the month's last day, and a day
+  below 1 failed with a `DateTimeException`. Its documentation now says what it always did for 29, 30 and 31 in a
+  shorter month, which is to give the month's last day, and the class documentation lists the methods the range of
+  `new DateGenerator(min, max)` applies to (`generate()` and the methods that give its date in another form) and
+  those that do not read it (`generateWithYear`, `generateWithMonth`, `generateWithDay`, `generateYear`,
+  `generateMonth`, `generateMonthName`, `past`, `future`, `between`). No seeded value changes.
+- **Changes seeded values, before 1.0.0:** a generated `ProductInfo` is of one product. `CommerceGenerator.generateProductInfo()`
+  draws one adjective, one material and one product, writes the name and the description from them and gives that
+  material as `material`: for seed 42 in `en_US`, `Premium Cotton Shoes`, `Premium Shoes in blue.` and `Cotton`.
+  The name, the description and the material were three separate draws, so the record named one product,
+  described another and listed a material that was not the one in the name: `Premium Cotton Shoes` beside
+  `A Sleek Shoes in silver.`. The description, the category and, where it differed, the material of every seeded
+  `ProductInfo` change, with the `product` of each `OrderInfo`. With a seed, the name, the UPC and the ISBN keep
+  their values, and so do the other members of an `OrderInfo`. With a caller-owned `Random`, which the parts of a
+  record share, a `ProductInfo` takes three draws fewer, so the values drawn after it shift: its UPC and ISBN, the
+  rest of an `OrderInfo`, and every later record.
+- **Changes seeded values, before 1.0.0:** the English product description has no article:
+  `CommerceGenerator.generateProductDescription()` gives `Rustic Keyboard in red.` where it gave
+  `A Rustic Keyboard in red.`, which read `A Ergonomic Keyboard` and `A Sleek Shoes` for other draws. The format
+  of `rdg/commerce/formats/default.txt` is `{adjective} {product} in {color}.`; it serves `en_US` and every locale
+  without a commerce format of its own, and `CommerceDataProvider.getProductDescriptionFormat()` returns it. The
+  words drawn are the same, and the formats of the other locales are unchanged.
+- **Changes seeded values, before 1.0.0:** `OrderInfoGenerator` places an order in the two years before the
+  configured clock's day: `OrderInfo.orderedOn` is from the same day two years earlier to yesterday, in the clock's
+  zone. It was any day from 1970 to 2100, whatever the clock, so more than half of the orders, and of the shipments,
+  invoices and payments built on them, were in the future, including ones whose status said they had happened. With
+  seed 42 and a clock on 2026-06-15 the first two orders are dated `2024-09-18` and `2024-10-06`. The dates that
+  `ShipmentInfoGenerator`, `InvoiceInfoGenerator` and `PaymentInfoGenerator` derive from it keep their rules
+  (shipped up to two days after the order, issued up to four days after it, and so on), so they follow it, and a
+  few of them, such as a delivery date, can fall after the clock's day. Every seeded `orderedOn` changes, with the
+  derived dates of those records. With a seed, their other members keep their values; with a caller-owned
+  `Random` the order date takes one draw where it took three, so the values drawn after it shift. The order date
+  now follows the clock, so fix it with `GeneratorConfig.Builder.clock` when a seed must give the same dates on
+  another day.
+- **Changes returned values, before 1.0.0:** `TimezoneGenerator.localeZones()` iterates in a fixed order, the order `generate()` picks from:
+  `America/New_York`, `America/Chicago`, `America/Denver` and `America/Los_Angeles` for the United States. Its
+  order changed from one run of the JVM to the next, so the first zone of the set, or the set printed, differed
+  between runs. It still returns an unmodifiable `Set` of the same zones, and no generated value changes.
+- **Changes seeded values, before 1.0.0:** `CommerceGenerator.generatePrice(min, max)` and
+  `DurationGenerator.between(min, max)` stay within their bounds. `generatePrice` rounds a bound with more than two
+  decimal places inward, the lower one up and the upper one down to a whole cent, before it draws, and rejects a
+  range that then holds no cent: `generatePrice(1.005, 1.014)` always gives `1.01`, and `[1.234, 1.236]` fails with
+  an `IllegalArgumentException`. It rounded only the drawn price, which could leave the range: `[1.005, 1.006]` gave
+  `1.01`, above the maximum, and `[0.001, 0.002]` gave `0.00`. `between` rounds a bound with a fraction of a second
+  inward to whole seconds, and rejects a range that then holds no whole second: `between(1.5 s, 3.9 s)` gives 2 or
+  3 seconds, and `[1.5 s, 1.9 s]` fails. It truncated both bounds, so `between(1.5 s, 1.9 s)` gave one second,
+  below the minimum. Bounds of whole cents, and of whole seconds, keep their seeded values, as do
+  `generatePrice()`, `generate()` and `betweenSeconds`; seeded values change only for a price bound with more than
+  two decimal places and a duration `min` with a fraction of a second. A duration range that now holds a single
+  second, such as `[5.9 s, 6.1 s]`, gives it without drawing, so the values after it from the same generator, or
+  from the caller-owned `Random` it draws from, move up by one draw.
+- `new UtilDateGenerator(min, max)` and `new SqlTimestampGenerator(min, max)` reject a range that holds a day
+  outside the epoch milliseconds a `long` can hold (from `-292275055-05-17` to `+292278994-08-16`) with an
+  `IllegalArgumentException` that names the range. `(LocalDate.MIN, LocalDate.MAX)` was accepted and failed at
+  the first `generate()` with `ArithmeticException: long overflow`. `new YearGenerator(minYear, maxYear)` rejects a
+  year outside `Year.MIN_VALUE` to `Year.MAX_VALUE` in the same way; `(Integer.MIN_VALUE, Integer.MAX_VALUE)` failed
+  at the first `generate()` with `bound must be greater than origin`. Ranges that worked keep their seeded values.
+- **Changes seeded values, before 1.0.0:** an `HttpFixture` whose response HTTP sends without content has an empty
+  `responseBody`: the response to a `HEAD` request, and a 1xx, `204 No Content` or `304 Not Modified` response.
+  `HttpFixtureGenerator` gave every fixture a body for its content type, such as `id,status\n6153,ok\n` with
+  `HEAD HTTP/1.0 204 No Content` for the fourth fixture of seed 42, and the `HttpFixture` record rejected an empty
+  body, so no fixture of these cases could be written by hand either. The record now accepts an empty body and
+  still rejects a blank one. Only the bodies of such fixtures change: their other values, and every value of the
+  other fixtures, are the ones the seed gave. `HttpFixtureGenerator.isBodyCompatible` is unchanged, and so is false
+  for an empty body.
 
 ### Removed
 

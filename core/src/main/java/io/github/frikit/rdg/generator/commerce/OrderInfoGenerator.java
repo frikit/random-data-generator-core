@@ -16,12 +16,17 @@ import io.github.frikit.rdg.generator.user.PersonInfo;
 import io.github.frikit.rdg.generator.user.PersonInfoGenerator;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Random;
 
 /**
  * Generates structured order payloads with coherent totals and linked customer/shipping data.
+ *
+ * <p>An order is placed in the two years before the configured clock's day: its {@code orderedOn} is
+ * from the same day two years earlier to yesterday, in the clock's zone. Fix the clock
+ * ({@link GeneratorConfig.Builder#clock(java.time.Clock)}) when the dates of a seed must repeat.
  */
 public final class OrderInfoGenerator implements Generator<OrderInfo> {
 
@@ -104,7 +109,7 @@ public final class OrderInfoGenerator implements Generator<OrderInfo> {
         return new OrderInfo(
                 prefixedId("ORD"),
                 ORDER_STATUSES[random.nextInt(ORDER_STATUSES.length)],
-                dateGenerator.generate(),
+                orderedOn(),
                 currencyGenerator.generate(config.getLocale()),
                 quantity,
                 unitPrice,
@@ -122,6 +127,11 @@ public final class OrderInfoGenerator implements Generator<OrderInfo> {
      */
     public Locale getLocale() {
         return config.getLocale();
+    }
+
+    private LocalDate orderedOn() {
+        LocalDate today = LocalDate.now(config.getClock());
+        return dateGenerator.between(today.minusYears(2), today.minusDays(1));
     }
 
     private BigDecimal amountBetween(double min, double max) {

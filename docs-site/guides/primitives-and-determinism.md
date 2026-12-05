@@ -120,6 +120,10 @@ identifiers of one seeded `PaymentInfo` are unrelated, such as `PAY-7DC1F9C37F29
 `INV-F852387C7D39`, and `ORD-B9D4F25FCB19` for seed 42. Custom composites follow the same contract by
 passing `config.forChildStream("childName")` to each child they construct.
 
+An order is placed in the two years before the configured clock's day, and the shipment, invoice and payment
+dates count from the order date, so these records follow the clock as `past(n)` does: fix the clock when a seed
+must give the same dates on another day.
+
 Without a seed there is nothing to derive from, and `forChildStream` returns the configuration
 unchanged. Each child then takes its own source from `createRandom()`: a fresh unseeded `Random`, or a
 fresh `SecureRandom` with `secureRandom()`, so siblings still draw independent values. A caller-owned

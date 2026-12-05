@@ -36,9 +36,18 @@ public final class DurationGenerator implements Generator<Duration> {
     }
 
     /**
-     * Generates a duration sampled from an inclusive range bounded by two {@link Duration} values.
+     * Generates a duration of whole seconds sampled from an inclusive range bounded by two {@link Duration} values.
      *
-     * <p>Sampling is at second precision; sub-second components of the bounds are truncated.
+     * <p>Sampling is at second precision. A bound with a fraction of a second is first rounded inward, the
+     * lower bound up and the upper bound down to a whole second, so the duration never leaves
+     * {@code [min, max]}: {@code between(1.5 s, 3.9 s)} gives 2 or 3 seconds.
+     *
+     * @param min the shortest duration; must not be {@code null} or negative
+     * @param max the longest duration; must not be {@code null} or shorter than {@code min}
+     * @return a duration of whole seconds; never {@code null}
+     * @throws NullPointerException     if {@code min} or {@code max} is {@code null}
+     * @throws IllegalArgumentException if {@code min} is negative, {@code max} is shorter than {@code min}, or
+     *                                  no whole second lies between them, as in {@code [1.5 s, 1.9 s]}
      */
     public Duration between(Duration min, Duration max) {
         Objects.requireNonNull(min, "min must not be null");
@@ -49,7 +58,16 @@ public final class DurationGenerator implements Generator<Duration> {
         if (max.compareTo(min) < 0) {
             throw new IllegalArgumentException("max must be >= min, got: " + max + " < " + min);
         }
-        return betweenSeconds(min.toSeconds(), max.toSeconds());
+        // Both are non-negative, so the seconds of max are max rounded down.
+        long maxSeconds = max.getSeconds();
+        boolean fractionalMin = min.getNano() != 0;
+        // A fractional min rounds up to the next second, which must still be at most maxSeconds. Checking
+        // before adding one also keeps the addition from overflowing at Long.MAX_VALUE seconds.
+        if (fractionalMin && min.getSeconds() >= maxSeconds) {
+            throw new IllegalArgumentException("[" + min + ", " + max + "] holds no whole second");
+        }
+        long minSeconds = fractionalMin ? min.getSeconds() + 1 : min.getSeconds();
+        return betweenSeconds(minSeconds, maxSeconds);
     }
 
     /**

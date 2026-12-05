@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
+import java.time.ZoneOffset;
 import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
@@ -49,7 +50,7 @@ import java.util.Random;
  * <p><strong>Timestamps:</strong>
  * <pre>{@code
  * DateGenerator gen = new DateGenerator();
- * long timestamp = gen.generateTimestamp();  // Unix timestamp in seconds
+ * long timestamp = gen.generateTimestamp();  // Unix timestamp in seconds, midnight UTC of a date
  * }</pre>
  *
  * <p><strong>Constrained Dates:</strong>
@@ -59,6 +60,21 @@ import java.util.Random;
  * LocalDate dateInMay = gen.generateWithMonth(5);   // Date in May
  * LocalDate date15th = gen.generateWithDay(15);     // Date on the 15th
  * }</pre>
+ *
+ * <p><strong>A Date Range:</strong>
+ * <pre>{@code
+ * DateGenerator gen = new DateGenerator(LocalDate.of(2023, 2, 1), LocalDate.of(2023, 2, 28));
+ * LocalDate date = gen.generate();  // A day of February 2023
+ * }</pre>
+ * The range of {@link #DateGenerator(LocalDate, LocalDate)} applies to {@link #generate()} and to the
+ * methods that give that date in another form: {@link #generateString()}, {@link #generateAmerican()},
+ * {@link #generateEuropean()}, {@link #generateDateTime()}, {@link #generateDateTimeString()},
+ * {@link #generateTimestamp()} and {@link #generateUnixTime()}. The other methods do not read it. Those
+ * that take or give a component ({@link #generateWithYear(int)}, {@link #generateWithMonth(int)},
+ * {@link #generateWithDay(int)}, {@link #generateYear()}, {@link #generateMonth()},
+ * {@link #generateMonthName()}) draw from 1970 to 2100 as without a range, {@link #past()} and
+ * {@link #future()} count from the clock's day, and {@link #between(LocalDate, LocalDate)} takes its own
+ * bounds.
  *
  * <p><strong>Seeded Generation:</strong>
  * <pre>{@code
@@ -116,13 +132,23 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
     }
 
     /**
-     * Creates a date generator restricted to the given date range.
-     * Intended for use by {@code FieldGeneratorResolver} when a date range is configured.
+     * Creates a date generator restricted to the given date range, with the default configuration and an
+     * unseeded random source; {@link #reseed(long)} makes its dates repeat.
      *
-     * @param min earliest date (inclusive)
-     * @param max latest date (inclusive)
+     * <p>The range applies to {@link #generate()} and to the methods that give that date in another form;
+     * the class description lists them, and the methods that do not read the range.
+     *
+     * @param min earliest date (inclusive); must not be {@code null}
+     * @param max latest date (inclusive); must not be {@code null} or before {@code min}
+     * @throws NullPointerException     if {@code min} or {@code max} is {@code null}
+     * @throws IllegalArgumentException if {@code min} is after {@code max}
      */
     public DateGenerator(LocalDate min, LocalDate max) {
+        Objects.requireNonNull(min, "min must not be null");
+        Objects.requireNonNull(max, "max must not be null");
+        if (min.isAfter(max)) {
+            throw new IllegalArgumentException("min must be <= max, got: " + min + " > " + max);
+        }
         this.config = GeneratorConfig.defaults();
         this.random = new Random();
         this.clock = this.config.getClock();
@@ -133,7 +159,8 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
     /**
      * {@inheritDoc}
      *
-     * <p>Generates a random date between 1970 and 2100.
+     * <p>Generates a random date between 1970 and 2100, or within the range of
+     * {@link #DateGenerator(LocalDate, LocalDate)} when the generator was built with one.
      *
      * @return a random date; never {@code null}
      */
@@ -177,13 +204,21 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
     /**
      * Generates a random date with the specified day of month.
      *
-     * @param day the day (1-28, safe for all months)
-     * @return a random date on the specified day; never {@code null}
+     * <p>The year and the month are drawn first. In a month that is shorter than {@code day}, the date is
+     * the month's last day: {@code generateWithDay(31)} gives April 30 and, in a common year, February 28.
+     * Days 1 to 28 are in every month.
+     *
+     * @param day the day of month, from 1 to 31
+     * @return a random date on the specified day, or on the last day of a shorter month; never {@code null}
+     * @throws IllegalArgumentException if {@code day} is not between 1 and 31
      */
     public LocalDate generateWithDay(int day) {
+        if (day < 1 || day > 31) {
+            throw new IllegalArgumentException("day must be between 1 and 31, got: " + day);
+        }
         int year = generateYear();
         int month = generateMonth();
-        // Ensure day is valid for the month
+        // The last day of a month that is shorter than the requested day.
         int maxDay = LocalDate.of(year, month, 1).lengthOfMonth();
         int actualDay = Math.min(day, maxDay);
         return LocalDate.of(year, month, actualDay);
@@ -276,22 +311,25 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
     }
 
     /**
-     * Generates a random Unix timestamp in seconds.
-     * <p>Range: January 1, 1970 to December 31, 2100
+     * Generates a random Unix timestamp in seconds: midnight UTC of a generated date.
+     *
+     * <p>The date is converted in UTC, never in the configured clock's zone or the JVM's default time zone,
+     * so the same seed gives the same timestamp wherever it runs.
+     *
+     * <p>Range: {@code 0} (January 1, 1970) to {@code 4133894400} (December 31, 2100), in steps of one
+     * day. A generator built with {@link #DateGenerator(LocalDate, LocalDate)} gives the midnights of its
+     * own range, which are negative before 1970.
      *
      * @return a Unix timestamp
      */
     public long generateTimestamp() {
-        LocalDate date = generate();
-        // Use midnight for the timestamp
-        LocalDateTime dateTime = date.atStartOfDay();
-        return dateTime.atZone(clock.getZone()).toEpochSecond();
+        return generate().atStartOfDay(ZoneOffset.UTC).toEpochSecond();
     }
 
     /**
      * Alias for {@link #generateTimestamp()} to match Faker-style unix-time naming.
      *
-     * @return Unix timestamp in seconds
+     * @return Unix timestamp in seconds, midnight UTC of a generated date
      */
     public long generateUnixTime() {
         return generateTimestamp();
@@ -316,18 +354,22 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
     }
 
     /**
-     * Generates a future date in the range [tomorrow, tomorrow + 10 years].
+     * Generates a future date in the range [tomorrow, today + 3650 days], about ten years.
      *
      * @return a future date; never {@code null}
+     * @see #future(int)
      */
     public LocalDate future() {
         return future(3650);
     }
 
     /**
-     * Generates a future date in the range [tomorrow, tomorrow + maxDaysAhead].
+     * Generates a future date in the range [tomorrow, today + maxDaysAhead], both inclusive.
      *
-     * @param maxDaysAhead maximum days ahead; must be {@code > 0}
+     * <p>Today is the configured clock's date. The limit counts from today, so {@code future(1)} is
+     * always tomorrow and {@code future(7)} is one of the next seven days.
+     *
+     * @param maxDaysAhead how many days after today the latest date is; must be {@code > 0}
      * @return a future date; never {@code null}
      * @throws IllegalArgumentException if {@code maxDaysAhead <= 0}
      */
@@ -335,24 +377,27 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
         if (maxDaysAhead <= 0) {
             throw new IllegalArgumentException("maxDaysAhead must be > 0, got: " + maxDaysAhead);
         }
-        LocalDate start = LocalDate.now(clock).plusDays(1);
-        LocalDate end = start.plusDays(maxDaysAhead);
-        return between(start, end);
+        LocalDate today = LocalDate.now(clock);
+        return between(today.plusDays(1), today.plusDays(maxDaysAhead));
     }
 
     /**
-     * Generates a past date in the range [today - 10 years, yesterday].
+     * Generates a past date in the range [today - 3650 days, yesterday], about ten years.
      *
      * @return a past date; never {@code null}
+     * @see #past(int)
      */
     public LocalDate past() {
         return past(3650);
     }
 
     /**
-     * Generates a past date in the range [today - maxDaysBack, yesterday].
+     * Generates a past date in the range [today - maxDaysBack, yesterday], both inclusive.
      *
-     * @param maxDaysBack maximum days back; must be {@code > 0}
+     * <p>Today is the configured clock's date. The limit counts from today, so {@code past(1)} is
+     * always yesterday and {@code past(7)} is one of the last seven days.
+     *
+     * @param maxDaysBack how many days before today the earliest date is; must be {@code > 0}
      * @return a past date; never {@code null}
      * @throws IllegalArgumentException if {@code maxDaysBack <= 0}
      */
@@ -360,9 +405,8 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
         if (maxDaysBack <= 0) {
             throw new IllegalArgumentException("maxDaysBack must be > 0, got: " + maxDaysBack);
         }
-        LocalDate end = LocalDate.now(clock).minusDays(1);
-        LocalDate start = end.minusDays(maxDaysBack);
-        return between(start, end);
+        LocalDate today = LocalDate.now(clock);
+        return between(today.minusDays(maxDaysBack), today.minusDays(1));
     }
 
     /**

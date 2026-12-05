@@ -22,7 +22,7 @@ import java.util.random.RandomGenerator;
  * <p>In addition to the random {@link #generate()} method, this class exposes:
  * <ul>
  *   <li>{@link #getNumber(int)} — retrieve the Fibonacci number at a specific index.</li>
- *   <li>{@link #generateSequence(long, long)} — produce a Fibonacci sequence within a range.</li>
+ *   <li>{@link #generateSequence(long, long)} — list the Fibonacci numbers within a range.</li>
  *   <li>{@link #generateSequence()} — produce the complete sequence.</li>
  * </ul>
  */
@@ -174,25 +174,27 @@ public final class FibonacciGenerator implements Generator<Long> {
     }
 
     /**
-     * Generates a Fibonacci sequence starting at {@code from} and stopping when the current
-     * value exceeds {@code tillNumber}.
+     * Returns the Fibonacci numbers between {@code from} and {@code tillNumber}, both inclusive, in
+     * ascending order.
      *
-     * @param from       the starting value of the sequence
+     * <p>A bound need not be a Fibonacci number: {@code generateSequence(4, 14)} is {@code [5, 8, 13]}.
+     * The number one is in the sequence twice, so a range that holds it lists it twice, and a range
+     * that holds no Fibonacci number, or whose {@code tillNumber} is below {@code from}, gives an
+     * empty list.
+     *
+     * @param from       the inclusive lower bound; values less than this are excluded
      * @param tillNumber the inclusive upper bound; values greater than this are excluded
-     * @return an immutable list of Fibonacci numbers within the requested range
+     * @return an immutable list of the Fibonacci numbers within the requested range
      */
     public List<Long> generateSequence(long from, long tillNumber) {
         List<Long> result = new ArrayList<>();
-        long current = from;
-        long next = 1;
-        while (current <= tillNumber) {
-            result.add(current);
-            if (current > next) {
+        for (long value : FIBONACCI_SEQUENCE) {
+            if (value > tillNumber) {
                 break;
             }
-            long sum = current + next;
-            current = next;
-            next = sum;
+            if (value >= from) {
+                result.add(value);
+            }
         }
         return Collections.unmodifiableList(result);
     }
