@@ -489,6 +489,16 @@ UserDto user = names.and(contact).generate(config);
 Each model creates a fresh `ObjectFaker`; stateful field generators should be constructed inside
 the model configuration callback rather than captured and shared.
 
+`model.generate(config)` creates a faker for every call, so every call starts over: with a seeded
+configuration each call returns an equal object, and uniqueness is not tracked from one call to the next.
+For more than one object, take one faker from the model and generate from it:
+
+```java
+ObjectFaker<UserDto> users = names.and(contact).faker(config);
+UserDto first = users.generate();
+UserDto second = users.generate(); // the next object of the same seeded sequence
+```
+
 Nested `include(...)` paths keep the parent object alive and clear sibling fields below that path unless you also include the wider root object.
 
 `ObjectFaker<T>` reuses the same root `GeneratorConfig`, semantic resolver, locale, seed, and override rules as `ObjectGenerator<T>`.

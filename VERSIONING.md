@@ -52,6 +52,11 @@ lists every such change under Fixed, with the values it affects. A new generator
 unchanged unless you opt in. Tests that assert exact generated values should still pin both the library version and
 the seed.
 
+Your classes are part of the configuration of a generated object: each member draws from a stream named by the
+binary name of the class that declares it, package included, and by the member's name. Renaming a class or a
+member, or moving a class to another package, therefore changes the seeded values of its members, in the same
+release and with the same seed.
+
 The core starts from kRandom 4.1.0. A seed gives generators and `RandomDataGenerator` methods the same values as
 there, but not generated objects: object generation derives every member's stream and every semantic provider's
 seed by name, so seeded objects can take other values than in kRandom 4.1.0. The [changelog](CHANGELOG.md) lists the

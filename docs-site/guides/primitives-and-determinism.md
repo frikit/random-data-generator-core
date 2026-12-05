@@ -88,6 +88,11 @@ shift the members that do not use it. Dependent rules and semantic relationships
 related values, such as an email derived from a name; arbitrary callbacks remain responsible for their own
 state. A configuration with rules, exclusions or modules still returns no portable recipe.
 
+A member's stream name holds the binary name of the class that declares it, package included, and the
+member's own name. So renaming a class or a member, or moving a class to another package, gives its members
+other seeded values, with the same seed and the same library version. A test that pins generated values
+needs new values after such a refactoring.
+
 An unseeded configuration, or one with a caller-owned `Random`, has no seed to derive from, so its members
 draw from one shared sequence. With a caller-owned `Random` or a `randomFactory(...)`, a `@Randomizer` that a
 seed would reseed (see below) is reseeded for every object from that sequence, so the same caller sequence

@@ -19,6 +19,17 @@ import java.util.function.Consumer;
  * Configuration callbacks should therefore create any stateful field generators inside the
  * callback rather than capture and share them.
  *
+ * <p>{@link #generate()} and {@link #generate(GeneratorConfig)} create a faker for each call too,
+ * so every call starts over: with a seeded configuration each call returns an equal object, and
+ * uniqueness is not tracked from one call to the next. For more than one object, take one faker
+ * and generate from it:
+ *
+ * <pre>{@code
+ *   ObjectFaker<UserDto> users = model.faker(config);
+ *   UserDto first = users.generate();
+ *   UserDto second = users.generate(); // the next object of the same seeded sequence
+ * }</pre>
+ *
  * @param <T> modeled object type
  */
 public final class ObjectModel<T> {
@@ -95,7 +106,9 @@ public final class ObjectModel<T> {
     }
 
     /**
-     * Generates one object using a fresh default-configured faker.
+     * Generates one object using a fresh default-configured faker. Each call starts over, so
+     * uniqueness is not tracked from one call to the next; use {@link #faker()} for more than one
+     * object.
      *
      * @return generated object
      */
@@ -104,7 +117,9 @@ public final class ObjectModel<T> {
     }
 
     /**
-     * Generates one object using a fresh explicitly configured faker.
+     * Generates one object using a fresh explicitly configured faker. Each call starts over: with a
+     * seeded configuration every call returns an equal object, the first of the seeded sequence.
+     * Use {@link #faker(GeneratorConfig)} and generate from that faker for more than one object.
      *
      * @param config root generator configuration
      * @return generated object

@@ -9,7 +9,7 @@ package io.github.frikit.rdg.generator;
  * Contract for generators that support deterministic reseeding.
  *
  * <p>Implementing this interface signals that a generator holds mutable PRNG state that can be
- * reset to produce a deterministic sequence. This is the only reseeding contract in v2: callers
+ * reset to produce a deterministic sequence. This is the only reseeding contract: callers
  * check {@code generator instanceof Seedable} and reseed through this interface; generators that
  * do not implement it are not reseedable.
  *

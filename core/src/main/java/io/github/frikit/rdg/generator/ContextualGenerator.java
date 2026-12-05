@@ -18,13 +18,14 @@ import org.jspecify.annotations.Nullable;
  * generator that leaves a field {@code null}.
  *
  * <pre>{@code
- *   // Append the field name to every String
- *   config.override(String.class,
- *       (ContextualGenerator<String>) ctx -> ctx.getFieldName() + "_value");
- *
- *   // Different value per field on Person
- *   config.override(Person.class, "email",
- *       ctx -> ctx.getOwnerType().getSimpleName().toLowerCase() + "@example.com");
+ *   GeneratorConfig config = GeneratorConfig.builder()
+ *       // Append the field name to every String
+ *       .objectOverride(String.class,
+ *           (ContextualGenerator<String>) ctx -> ctx.getFieldName() + "_value")
+ *       // Different value per field on Person
+ *       .objectOverride(Person.class, "email",
+ *           ctx -> ctx.getOwnerType().getSimpleName().toLowerCase() + "@example.com")
+ *       .build();
  * }</pre>
  *
  * @param <T> the type of value produced, which may be nullable
