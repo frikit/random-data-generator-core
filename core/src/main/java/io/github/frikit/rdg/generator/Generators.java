@@ -265,6 +265,17 @@ import org.jspecify.annotations.Nullable;
  *   Generator<Integer> g = Generators.forType(Integer.class);
  * }</pre>
  *
+ * <p><strong>Bounds.</strong> The numeric factories that take {@code (min, max)} ({@code ofByte},
+ * {@code ofShort}, {@code ofInt}, {@code ofNaturalNumber}, {@code ofLong}, {@code ofAtomicInteger},
+ * {@code ofAtomicLong}, {@code ofFloat}, {@code ofDouble} and {@code ofPrime}) draw from the half-open
+ * range {@code [min, max)}, as {@link java.util.Random} and {@link BoundedGenerator} do: {@code max}
+ * is never returned, so {@code ofInt(1, 7)} gives 1 to 6. Every other range includes its maximum:
+ * {@code ofBigDecimal(min, max)}, {@code ofBigInteger(min, max)}, the date range of
+ * {@code ofCalendar(min, max)} and of the date and time generators' constructors, the years of
+ * {@code YearGenerator} and {@code YearMonthGenerator}, ages, string lengths, collection sizes, and
+ * {@link RandomDataGenerator#intBetween(int, int)}. Each factory and constructor whose range includes
+ * its maximum says so.
+ *
  * <p>All generators returned by this class are independent instances — they do not share state.
  *
  * <p><strong>Thread safety:</strong> Generators are <em>not thread-safe</em>. Each instance wraps a mutable
@@ -1649,13 +1660,23 @@ public final class Generators {
 
     /**
      * Returns a generator that produces legacy {@link Calendar} values in the provided date range.
+     *
+     * @param min earliest date, inclusive
+     * @param max latest date, inclusive
+     * @return calendar generator
      */
     public static CalendarGenerator ofCalendar(LocalDate min, LocalDate max) {
         return new CalendarGenerator(min, max);
     }
 
     /**
-     * Returns a generator that produces legacy {@link Calendar} values in the provided date range.
+     * Returns a generator that produces legacy {@link Calendar} values in the provided date range
+     * using explicit configuration.
+     *
+     * @param min    earliest date, inclusive
+     * @param max    latest date, inclusive
+     * @param config generator configuration; must not be {@code null}
+     * @return calendar generator
      */
     public static CalendarGenerator ofCalendar(LocalDate min, LocalDate max, GeneratorConfig config) {
         return new CalendarGenerator(min, max, config);

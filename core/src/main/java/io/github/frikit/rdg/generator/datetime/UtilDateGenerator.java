@@ -37,6 +37,14 @@ public final class UtilDateGenerator implements Generator<Date>, Seedable {
         this.max = DEFAULT_MAX;
     }
 
+    /**
+     * Creates a generator of dates from the start of {@code min} through the end of {@code max}, in
+     * UTC; both days are inclusive.
+     *
+     * @param min earliest day (inclusive); must not be {@code null}
+     * @param max latest day (inclusive); must not be {@code null}
+     * @throws IllegalArgumentException if {@code min} is after {@code max}
+     */
     public UtilDateGenerator(LocalDate min, LocalDate max) {
         this.random = new Random();
         this.min = Objects.requireNonNull(min, "min must not be null");

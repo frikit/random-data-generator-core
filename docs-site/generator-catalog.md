@@ -12,6 +12,12 @@ locale-aware factories accept a `Locale` or `GeneratorConfig`; use a shared
 registry settings. Factories with a `long` overload provide a locally seeded
 generator where shown by the API.
 
+Bounds: the numeric factories that take `(min, max)` (`ofByte`, `ofShort`, `ofInt`,
+`ofNaturalNumber`, `ofLong`, `ofAtomicInteger`, `ofAtomicLong`, `ofFloat`, `ofDouble`, `ofPrime`)
+never return `max`, as `java.util.Random` does, so `ofInt(1, 7)` gives 1 to 6. Every other range
+includes its maximum: `ofBigDecimal`, `ofBigInteger`, date ranges, years, ages, string lengths,
+collection sizes and `RandomDataGenerator.intBetween`.
+
 ## Base, numeric, and algorithms
 
 - `ofConstant`, `ofBoolean`, `ofNullableBoolean`, `ofChar`, `ofString`, `ofDigit`,

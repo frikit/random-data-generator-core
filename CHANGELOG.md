@@ -18,6 +18,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   overrides, exclusions and subtypes as counts. A numeric seed is printed; a seed given as text is shown as
   `seed text`, without the text. It reads nothing from a caller's `Random`, random factory, clock or listener but
   the clock's zone. The format is for logs and may change.
+- The `Generators` Javadoc and the generator catalog state which ranges exclude their maximum (the numeric
+  `(min, max)` factories, as `java.util.Random` does) and which include it (big numbers, dates, years, ages, string
+  lengths, collection sizes and `RandomDataGenerator.intBetween`), and the constructors of `YearGenerator`,
+  `YearMonthGenerator`, `UtilDateGenerator`, `SqlTimestampGenerator` and `Generators.ofCalendar(min, max)` now say
+  that both bounds are inclusive. No behaviour changes.
 
 ### Changed
 

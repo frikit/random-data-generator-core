@@ -37,6 +37,14 @@ public final class SqlTimestampGenerator implements Generator<Timestamp>, Seedab
         this.max = DEFAULT_MAX;
     }
 
+    /**
+     * Creates a generator of timestamps from the start of {@code min} through the end of {@code max}, in
+     * UTC; both days are inclusive.
+     *
+     * @param min earliest day (inclusive); must not be {@code null}
+     * @param max latest day (inclusive); must not be {@code null}
+     * @throws IllegalArgumentException if {@code min} is after {@code max}
+     */
     public SqlTimestampGenerator(LocalDate min, LocalDate max) {
         this.random = new Random();
         this.min = Objects.requireNonNull(min, "min must not be null");
