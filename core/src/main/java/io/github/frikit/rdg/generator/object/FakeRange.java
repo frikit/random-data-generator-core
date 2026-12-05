@@ -16,7 +16,9 @@ import java.lang.annotation.Target;
  *
  * <p>Supported field types: {@code int}/{@link Integer}, {@code long}/{@link Long},
  * {@code double}/{@link Double}, {@code float}/{@link Float},
- * {@code short}/{@link Short}, {@code byte}/{@link Byte}.
+ * {@code short}/{@link Short}, {@code byte}/{@link Byte}. On a field of any other type it fails generation
+ * with an {@link io.github.frikit.rdg.generator.object.exception.ObjectGenerationException} that names the
+ * member.
  *
  * <p><b>Usage</b>
  * <pre>{@code

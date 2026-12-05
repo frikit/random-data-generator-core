@@ -374,7 +374,7 @@ public final class ObjectGenerator<T> implements Generator<T> {
             reportRoot(type, null, null);
         }
         FieldGeneratorResolver resolver = new FieldGeneratorResolver(
-                config, rootInProgress(), uniqueFieldTracker, generationSeed, typeBindings, objectPath);
+                config, rootInProgress(), uniqueFieldTracker, generationSeed, typeBindings, objectPath, type);
         SemanticCoherenceAdjuster coherenceAdjuster =
                 new SemanticCoherenceAdjuster(config, uniqueFieldTracker, generationSeed, depth, objectPath);
         try {
@@ -576,7 +576,7 @@ public final class ObjectGenerator<T> implements Generator<T> {
 
     private T populateWithPool(T instance) {
         FieldGeneratorResolver resolver = new FieldGeneratorResolver(
-                config, rootInProgress(), uniqueFieldTracker, generationSeed, typeBindings, objectPath);
+                config, rootInProgress(), uniqueFieldTracker, generationSeed, typeBindings, objectPath, type);
         try {
             populateClass(
                     instance,
@@ -827,7 +827,8 @@ public final class ObjectGenerator<T> implements Generator<T> {
         return config.getContextualFieldOverride(ownerType, fieldName).isPresent()
                 || config.getFieldOverride(ownerType, fieldName).isPresent()
                 || config.getContextualFieldPredicateOverride(field).isPresent()
-                || config.getFieldPredicateOverride(field).isPresent();
+                || config.getFieldPredicateOverride(field).isPresent()
+                || config.inheritedByNameOverrideOwner(type, ownerType, fieldName) != null;
     }
 
     /** Whether a constructor argument named {@code memberName} is produced by an owner-and-name override. */

@@ -216,7 +216,9 @@ final class FieldGeneratorResolver {
     private final boolean callerSuppliedSource;
 
     private final Map<Class<?>, Generator<?>> builtins;
-    private final SemanticStringGenerators semanticStringGenerators;
+    /** The semantic string generators, which {@code STRUCTURAL_ONLY} has none of. */
+    private final @Nullable SemanticStringGenerators semanticStringGenerators;
+
     private final Map<String, Map<Class<?>, Generator<?>>> semanticTypedGenerators;
     private final ObjectGenerationSemanticMode semanticMode;
     private final SemanticFieldRegistry semanticRegistry;
@@ -224,8 +226,19 @@ final class FieldGeneratorResolver {
     private final ObjectGenerationFailurePolicy failurePolicy;
     private final Map<TypeVariable<?>, Type> typeBindings;
     private final String objectPath;
+    /** The class of the object whose members this resolves, or {@code null} where no object is known. */
+    private final @Nullable Class<?> builtType;
+
     private final @Nullable GenerationReporter reporter;
     private GenerationReporter.@Nullable Trace currentTrace;
+    /**
+     * The semantic generators that {@code @Fake} uses under {@code STRUCTURAL_ONLY}, which has none of its
+     * own. They are built on the first {@code @Fake}, from a seed derived by name, so a type without one
+     * draws exactly what it drew before.
+     */
+    private @Nullable SemanticStringGenerators structuralFakeStrings;
+
+    private @Nullable Map<String, Map<Class<?>, Generator<?>>> structuralFakeTyped;
 
     FieldGeneratorResolver(
             ObjectGeneratorConfig config,
@@ -234,6 +247,25 @@ final class FieldGeneratorResolver {
             @Nullable Long generationSeed,
             Map<? extends TypeVariable<?>, ? extends Type> typeBindings,
             String objectPath) {
+        this(config, pool, uniqueFieldTracker, generationSeed, typeBindings, objectPath, null);
+    }
+
+    /**
+     * A resolver for the members of an object of {@code builtType}, whose by-name overrides are checked
+     * against its members here, before any member is generated.
+     */
+    FieldGeneratorResolver(
+            ObjectGeneratorConfig config,
+            ObjectPool pool,
+            UniqueFieldTracker uniqueFieldTracker,
+            @Nullable Long generationSeed,
+            Map<? extends TypeVariable<?>, ? extends Type> typeBindings,
+            String objectPath,
+            @Nullable Class<?> builtType) {
+        if (builtType != null) {
+            ByNameOverrides.check(config, uniqueFieldTracker, builtType);
+        }
+        this.builtType = builtType;
         this.config = config;
         this.generatorConfig = config.getGeneratorConfig();
         this.pool = pool;
@@ -247,7 +279,7 @@ final class FieldGeneratorResolver {
         this.semanticRegistry = config.getSemanticRegistry();
         this.semanticMode = config.getSemanticMode();
         if (semanticMode == ObjectGenerationSemanticMode.STRUCTURAL_ONLY) {
-            this.semanticStringGenerators = SemanticStringGenerators.NONE;
+            this.semanticStringGenerators = null;
             this.semanticTypedGenerators = Map.of();
         } else {
             this.semanticStringGenerators = buildSemanticStringGenerators(
@@ -728,9 +760,6 @@ final class FieldGeneratorResolver {
     @FunctionalInterface
     private interface SemanticStringGenerators {
 
-        /** Structural-only generation has no semantic string generators. */
-        SemanticStringGenerators NONE = semanticKey -> null;
-
         @Nullable Generator<?> get(String semanticKey);
     }
 
@@ -1162,7 +1191,8 @@ final class FieldGeneratorResolver {
         if (rawType != String.class) {
             return null;
         }
-        return semanticStringGenerators.get(semanticKey);
+        return Objects.requireNonNull(semanticStringGenerators, "semantic generators")
+                .get(semanticKey);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -1657,31 +1687,73 @@ final class FieldGeneratorResolver {
         }
     }
 
+    /** The generator of a member's {@link Fake}, or {@code null} where its key gives no value of the type. */
     private @Nullable Generator<?> fakeAnnotationGeneratorFor(AnnotatedElement element, Class<?> rawType) {
-        Fake annotation = element.getAnnotation(Fake.class);
-        if (annotation == null) return null;
-        String key = normalizeSemanticFieldName(annotation.value());
-        String canonicalKey = semanticRegistry.semanticKeyForFieldName(annotation.value());
-        if (canonicalKey == null) {
-            canonicalKey = key;
-        }
+        Fake annotation = Objects.requireNonNull(element.getAnnotation(Fake.class), "a @Fake member");
+        String canonicalKey = fakeKey(annotation);
         // Try typed generators first (for non-String types)
-        Map<Class<?>, Generator<?>> typedGenerators = semanticTypedGenerators.get(canonicalKey);
+        Map<Class<?>, Generator<?>> typedGenerators = fakeTypedGenerators().get(canonicalKey);
         if (typedGenerators != null) {
             Generator<?> typedGen = typedGenerators.get(rawType);
             if (typedGen != null) return typedGen;
         }
         // Fall back to string generator
-        if (rawType == String.class) {
-            Generator<?> stringGen = semanticStringGenerators.get(canonicalKey);
-            if (stringGen != null) return stringGen;
+        return rawType == String.class ? fakeStringGenerators().get(canonicalKey) : null;
+    }
+
+    private String fakeKey(Fake annotation) {
+        String canonicalKey = semanticRegistry.semanticKeyForFieldName(annotation.value());
+        return canonicalKey != null ? canonicalKey : normalizeSemanticFieldName(annotation.value());
+    }
+
+    /** Why a member's {@link Fake} gives it no value: its key names nothing, or nothing of the member's type. */
+    private String inapplicableFake(Fake annotation, Class<?> rawType) {
+        String key = fakeKey(annotation);
+        boolean known =
+                fakeTypedGenerators().containsKey(key) || fakeStringGenerators().get(key) != null;
+        return "@Fake(\"" + annotation.value() + "\") "
+                + (known ? "gives no value of type " + rawType.getTypeName() : "names no semantic generator");
+    }
+
+    private SemanticStringGenerators fakeStringGenerators() {
+        if (semanticMode != ObjectGenerationSemanticMode.STRUCTURAL_ONLY) {
+            return Objects.requireNonNull(semanticStringGenerators, "semantic generators");
         }
-        return null;
+        buildStructuralFakeGenerators();
+        return Objects.requireNonNull(structuralFakeStrings);
+    }
+
+    private Map<String, Map<Class<?>, Generator<?>>> fakeTypedGenerators() {
+        if (semanticMode != ObjectGenerationSemanticMode.STRUCTURAL_ONLY) {
+            return semanticTypedGenerators;
+        }
+        buildStructuralFakeGenerators();
+        return Objects.requireNonNull(structuralFakeTyped);
+    }
+
+    /**
+     * Builds the semantic generators of {@code @Fake} under {@code STRUCTURAL_ONLY} on its first use. A seeded
+     * resolver gives them a source of their own, derived by name, so that no other member's draws shift;
+     * an unseeded one draws on its own source, as every value it generates does.
+     */
+    private void buildStructuralFakeGenerators() {
+        if (structuralFakeStrings != null) {
+            return;
+        }
+        Random seedSource = generationSeed != null
+                ? new Random(GenerationRecipe.deriveChildSeed(generationSeed, "structural-fake-generators"))
+                : sequenceRandom;
+        structuralFakeStrings =
+                buildSemanticStringGenerators(generatorConfig, seedSource, semanticRegistry, generationSeed);
+        structuralFakeTyped = buildSemanticTypedGenerators(
+                config,
+                generatorConfig,
+                seedSource,
+                Objects.requireNonNull(builtins.get(ZoneOffset.class), "builtin ZoneOffset generator"));
     }
 
     private @Nullable Generator<?> fakeRangeGeneratorFor(AnnotatedElement element, Class<?> rawType) {
-        FakeRange annotation = element.getAnnotation(FakeRange.class);
-        if (annotation == null) return null;
+        FakeRange annotation = Objects.requireNonNull(element.getAnnotation(FakeRange.class), "a @FakeRange member");
         long min = annotation.min();
         long max = annotation.max();
         Long seed = nextDeterministicSeed(generatorConfig, sequenceRandom);
@@ -2048,10 +2120,13 @@ final class FieldGeneratorResolver {
         Generator<?> annotationGenerator = randomizerSource != null
                 ? annotationRandomizerFor(randomizerSource, ownerType, fieldName, currentDepth)
                 : null;
-        Generator<?> fakeAnnotationGenerator = element != null ? fakeAnnotationGeneratorFor(element, rawType) : null;
+        boolean hasFake = element != null && element.isAnnotationPresent(Fake.class);
+        boolean hasFakeRange = element != null && element.isAnnotationPresent(FakeRange.class);
+        Generator<?> fakeAnnotationGenerator =
+                hasFake ? fakeAnnotationGeneratorFor(Objects.requireNonNull(element), rawType) : null;
         Generator<?> fakeRangeGenerator;
         try {
-            fakeRangeGenerator = element != null ? fakeRangeGeneratorFor(element, rawType) : null;
+            fakeRangeGenerator = hasFakeRange ? fakeRangeGeneratorFor(Objects.requireNonNull(element), rawType) : null;
         } catch (IllegalArgumentException empty) {
             GenerationReporter.fallback(trace, rawType, GenerationDecision.FAILURE_FALLBACK);
             return handleCustomGeneratorFailure(
@@ -2090,9 +2165,7 @@ final class FieldGeneratorResolver {
         if (semanticGenerator != null
                 && !bvConstraints.constrained()
                 && (semanticMode == ObjectGenerationSemanticMode.STRICT
-                        || (annotationGenerator == null
-                                && fakeAnnotationGenerator == null
-                                && fakeRangeGenerator == null))) {
+                        || (annotationGenerator == null && !hasFake && !hasFakeRange))) {
             // The null decision comes first, as it does for every other route below.
             if (leavesNull(trace, fieldName, element, rawType, annotationGenerator, bvGen, false)) {
                 return null;
@@ -2103,6 +2176,33 @@ final class FieldGeneratorResolver {
         }
         if (semanticGenerator != null) {
             GenerationReporter.decision(trace, GenerationDecision.SEMANTIC_DEFERRED, "object.semantic-mode");
+        }
+
+        // ── 3ab. An annotation that names no generator for the member ─────────
+        if (hasFake && fakeAnnotationGenerator == null) {
+            GenerationReporter.fallback(trace, rawType, GenerationDecision.FAILURE_FALLBACK);
+            return handleCustomGeneratorFailure(
+                    "apply @" + Fake.class.getSimpleName(),
+                    GenerationOperation.CONSTRUCT,
+                    rawType,
+                    genericType,
+                    ownerType,
+                    fieldName,
+                    currentDepth,
+                    new IllegalArgumentException(
+                            inapplicableFake(Objects.requireNonNull(element).getAnnotation(Fake.class), rawType)));
+        }
+        if (hasFakeRange && fakeRangeGenerator == null) {
+            GenerationReporter.fallback(trace, rawType, GenerationDecision.FAILURE_FALLBACK);
+            return handleCustomGeneratorFailure(
+                    "apply @" + FakeRange.class.getSimpleName(),
+                    GenerationOperation.CONSTRUCT,
+                    rawType,
+                    genericType,
+                    ownerType,
+                    fieldName,
+                    currentDepth,
+                    new IllegalArgumentException("@FakeRange applies to no value of type " + rawType.getTypeName()));
         }
 
         // ── 3aa. Configured null/optional behavior ────────────────────────────
@@ -2279,6 +2379,8 @@ final class FieldGeneratorResolver {
                 GenerationReporter.decision(trace, GenerationDecision.CYCLE_CUT, null);
                 return CYCLE_CUT;
             }
+            // A configuration error, which no failure policy passes over, so it is checked outside the try.
+            ByNameOverrides.check(config, uniqueFieldTracker, nestedType);
             pool.begin(nestedType, poolTypeSignature);
             try {
                 Object instance = new ObjectGenerator<>(
@@ -2556,6 +2658,22 @@ final class FieldGeneratorResolver {
             }
         }
 
+        // ── 1b. By-name override of a subclass, for a field that its superclass declares ──
+        Class<?> inheritedOwner = config.inheritedByNameOverrideOwner(builtType, ownerType, fieldName);
+        if (inheritedOwner != null) {
+            var ctxInherited = config.getContextualFieldOverride(inheritedOwner, fieldName);
+            if (ctxInherited.isPresent()) {
+                GenerationReporter.override(trace, FixtureRuleKind.CONTEXT_FIELD_OVERRIDE, ctxInherited.get());
+                return withContext(
+                        ctxInherited.get(),
+                        generationContext(fieldName, ownerType, currentDepth, genericType, element));
+            }
+            Generator<?> inherited =
+                    config.getFieldOverride(inheritedOwner, fieldName).orElseThrow();
+            GenerationReporter.override(trace, FixtureRuleKind.FIELD_OVERRIDE, inherited);
+            return inherited;
+        }
+
         // ── 2. Type-level override, after every field-level override ──────────
         return typeOverrideFor(rawType, genericType, fieldName, ownerType, currentDepth, element, trace);
     }
@@ -2685,7 +2803,8 @@ final class FieldGeneratorResolver {
                         uniqueFieldTracker,
                         GenerationRecipe.deriveChildSeed(Objects.requireNonNull(generationSeed), streamIdentity),
                         typeBindings,
-                        objectPath)
+                        objectPath,
+                        builtType)
                 : this;
         return nullIfCut(memberResolver.resolveAndGenerate(
                 genericType,

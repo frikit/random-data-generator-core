@@ -137,6 +137,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Could not apply @FakeRange at` the member's path, where it threw a bare `IllegalArgumentException`, for a
   `double` or `float` one that said only `bound must be greater than origin`. **Changes the exception a caller
   catches:** code that caught the override's own exception type now finds it as the cause.
+- **Changes generated objects, before 1.0.0:** a by-name override, `objectOverride(ownerType, name, generator)`
+  or its contextual form, now reaches a field that a superclass of `ownerType` declares, on objects of `ownerType`
+  and its subclasses only. `objectOverride(Admin.class, "id", ...)` sets the `id` that `User` declares on every
+  `Admin`, where it was ignored. Configurations that worked keep their values: an override registered for the
+  declaring class still comes first, then a predicate override that matches the field; the override of the class
+  nearest the generated one comes next, and a type override after it. A name that is also a parameter of the
+  subclass's own constructor stays that parameter's override.
+- **Breaking, before 1.0.0:** a by-name override whose name matches no member of its owner type, such as
+  `objectOverride(User.class, "nmae", ...)`, now fails with an `IllegalArgumentException` that names the type and
+  the name, when generation first builds an object of that type or of a subclass and before any of its members is
+  generated. It was accepted and never used. A member is a field the type declares or inherits, a record
+  component or a constructor parameter, by name or as `constructorArg<index>`, and `name[]`, `name.key` and
+  `name.value` name its elements. The failure is a configuration error, which `objectIgnoreErrors(true)` does not
+  pass over, also for a nested type. An override for a type that generation never builds is not checked, nor is
+  one for a type that a construction adapter builds, such as a Kotlin class.
+- **Breaking, before 1.0.0:** a `@Fake` or `@FakeRange` that cannot give its member a value now fails with
+  `Could not apply @Fake at` or `Could not apply @FakeRange at` the member's path, category `CUSTOM_GENERATOR`,
+  instead of being ignored: `@Fake("nonsense")`, `@Fake("email") int`, `@Fake("email")` on an `Optional`, a `List`
+  or an array, and `@FakeRange` on a `String` or a `BigDecimal`. `objectIgnoreErrors(true)` leaves the member at its
+  default. An override of the member still comes first, and in `STRICT` mode a semantic field name still wins, so
+  the annotation is then not asked.
+- **Changes generated objects, before 1.0.0:** `ObjectGenerationSemanticMode.STRUCTURAL_ONLY` now honours `@Fake`,
+  which is an explicit annotation rather than a field-name semantic: `@Fake("email") String contact` is an email
+  address there too, where it was structural text. Its generators are built only for a type with a `@Fake`, from a
+  seed derived by name, so the values of a type without one are unchanged.
 
 ### Removed
 

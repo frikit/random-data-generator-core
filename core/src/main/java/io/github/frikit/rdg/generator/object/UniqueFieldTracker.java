@@ -175,6 +175,19 @@ final class UniqueFieldTracker {
                 + "objectUniquenessMaxAttempts, or leave the field out of objectUniqueFields");
     }
 
+    /** The owner types whose by-name overrides were found to name their members. */
+    private final Set<Class<?>> checkedByNameOverrides = new HashSet<>();
+
+    /** Whether the by-name overrides of {@code ownerType} were found to name its members. */
+    boolean checkedByNameOverrides(Class<?> ownerType) {
+        return checkedByNameOverrides.contains(ownerType);
+    }
+
+    /** Remembers that the by-name overrides of {@code ownerType} name its members. */
+    void markCheckedByNameOverrides(Class<?> ownerType) {
+        checkedByNameOverrides.add(ownerType);
+    }
+
     /** Starts the object at {@code objectPath}: what an earlier object at that path left null is forgotten. */
     void startObjectAt(String objectPath) {
         String members = objectPath + ".";

@@ -866,9 +866,9 @@ final class SemanticCoherenceAdjuster {
 
     private boolean isProtected(Slot slot) {
         Field field = slot.annotatedElement();
-        // An inherited field is also protected by an override registered for the generated type,
-        // although field overrides are resolved under the declaring class.
-        if (hasFieldOverride(slot.ownerType(), slot.fieldName())
+        // An inherited field is also protected by an override registered for the generated type or a class
+        // between it and the declaring class, which generation resolves as it does one of the declaring class.
+        if (config.inheritedByNameOverrideOwner(slot.ownerType(), field.getDeclaringClass(), slot.fieldName()) != null
                 || hasMemberOverride(slot)
                 || hasTypeOverride(slot)
                 || keepsUniqueValue(slot)

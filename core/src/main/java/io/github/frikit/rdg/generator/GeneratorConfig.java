@@ -42,6 +42,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -116,6 +117,11 @@ public final class GeneratorConfig {
             }
 
             @Override
+            public Set<String> getObjectByNameOverrideNames(GeneratorConfig config, Class<?> ownerType) {
+                return config.getObjectByNameOverrideNames(ownerType);
+            }
+
+            @Override
             public Optional<Generator<?>> getObjectFieldPredicateOverride(GeneratorConfig config, Field field) {
                 return config.getObjectFieldPredicateOverride(field);
             }
@@ -168,9 +174,9 @@ public final class GeneratorConfig {
     private final Set<String> objectRequestedUniqueFieldNames;
     private final int objectUniquenessMaxAttempts;
     private final Map<Class<?>, Generator<?>> objectTypeOverrides;
-    private final Map<String, Generator<?>> objectFieldOverrides;
+    private final Map<ObjectFieldKey, Generator<?>> objectFieldOverrides;
     private final Map<Class<?>, ContextualGenerator<?>> objectContextualTypeOverrides;
-    private final Map<String, ContextualGenerator<?>> objectContextualFieldOverrides;
+    private final Map<ObjectFieldKey, ContextualGenerator<?>> objectContextualFieldOverrides;
     private final List<FieldGeneratorOverride> objectPredicateFieldOverrides;
     private final List<ContextualFieldGeneratorOverride> objectContextualPredicateFieldOverrides;
     private final List<Predicate<Field>> objectExclusionPredicates;
@@ -775,6 +781,18 @@ public final class GeneratorConfig {
     }
 
     /**
+     * The member names that plain and contextual by-name overrides name for exactly {@code ownerType}, in
+     * alphabetical order, so that object generation can check them against the type's members.
+     */
+    Set<String> getObjectByNameOverrideNames(Class<?> ownerType) {
+        Set<String> names = new java.util.TreeSet<>();
+        Stream.concat(objectFieldOverrides.keySet().stream(), objectContextualFieldOverrides.keySet().stream())
+                .filter(key -> key.ownerType() == ownerType)
+                .forEach(key -> names.add(key.fieldName()));
+        return names;
+    }
+
+    /**
      * Return the first root-configured predicate field override matching {@code field}, if any.
      */
     Optional<Generator<?>> getObjectFieldPredicateOverride(Field field) {
@@ -1026,9 +1044,12 @@ public final class GeneratorConfig {
         return OptionalLong.empty();
     }
 
-    private static String objectFieldKey(Class<?> ownerType, String fieldName) {
-        return ownerType.getName() + "." + fieldName;
+    private static ObjectFieldKey objectFieldKey(Class<?> ownerType, String fieldName) {
+        return new ObjectFieldKey(ownerType, fieldName);
     }
+
+    /** The owner type and member name of a by-name object override. */
+    private record ObjectFieldKey(Class<?> ownerType, String fieldName) {}
 
     private record FieldGeneratorOverride(Predicate<Field> predicate, Generator<?> generator) {}
 
@@ -1066,9 +1087,9 @@ public final class GeneratorConfig {
         private Set<String> objectRequestedUniqueFieldNames = new LinkedHashSet<>();
         private int objectUniquenessMaxAttempts = DEFAULT_OBJECT_UNIQUENESS_ATTEMPTS;
         private final Map<Class<?>, Generator<?>> objectTypeOverrides = new HashMap<>();
-        private final Map<String, Generator<?>> objectFieldOverrides = new HashMap<>();
+        private final Map<ObjectFieldKey, Generator<?>> objectFieldOverrides = new HashMap<>();
         private final Map<Class<?>, ContextualGenerator<?>> objectContextualTypeOverrides = new HashMap<>();
-        private final Map<String, ContextualGenerator<?>> objectContextualFieldOverrides = new HashMap<>();
+        private final Map<ObjectFieldKey, ContextualGenerator<?>> objectContextualFieldOverrides = new HashMap<>();
         private final List<FieldGeneratorOverride> objectPredicateFieldOverrides = new ArrayList<>();
         private final List<ContextualFieldGeneratorOverride> objectContextualPredicateFieldOverrides =
                 new ArrayList<>();
@@ -1547,6 +1568,14 @@ public final class GeneratorConfig {
          * {@code ownerType}. Constructor parameters match by name only when the owner was compiled
          * with {@code -parameters}; otherwise they are addressed by position as
          * {@code constructorArg0}, {@code constructorArg1}, and so on.
+         *
+         * <p>A field that a superclass of {@code ownerType} declares is reached too, on objects of
+         * {@code ownerType} and of its subclasses, unless the name is also a parameter of
+         * {@code ownerType}'s own constructor. An override registered for the declaring class, and then a
+         * predicate override that matches the field, come before it; of the overrides of several subclasses,
+         * the one nearest the generated class applies. A name that matches no member of {@code ownerType}
+         * makes generation fail with an {@link IllegalArgumentException} when it first builds an object of
+         * {@code ownerType} or of a subclass, whatever {@link #objectIgnoreErrors(boolean)} says.
          */
         public <T extends @Nullable Object> Builder objectOverride(
                 Class<?> ownerType, String fieldName, Generator<T> generator) {
@@ -1574,7 +1603,9 @@ public final class GeneratorConfig {
         /**
          * Register a contextual field-level override for object generation. As with a plain field
          * override, the generator may return {@code null} for a reference field, so {@code T} may be
-         * nullable.
+         * nullable. It names its member, reaches an inherited field and is checked as
+         * {@link #objectOverride(Class, String, Generator)} describes; at the same owner it comes before a
+         * plain field override.
          */
         public <T extends @Nullable Object> Builder objectOverride(
                 Class<?> ownerType, String fieldName, ContextualGenerator<T> generator) {

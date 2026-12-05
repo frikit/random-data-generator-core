@@ -90,6 +90,20 @@ gives the argument too. Without compiled parameter names the engine addresses ar
 `objectOverride(Money.class, "constructorArg0", ...)` targets the first argument and exclusions by
 name, and a `@Randomizer` on a field that only the constructor fills, have no effect.
 
+A by-name override, `objectOverride(ownerType, name, generator)`, names a field that `ownerType` declares or
+inherits, a record component, a constructor parameter, or, as `name[]`, `name.key` or `name.value`, the
+elements of such a member. An override for a subclass reaches a field that its superclass declares, on objects
+of that subclass and of its own subclasses, so `objectOverride(Admin.class, "id", ...)` sets the `id` that
+`User` declares on every `Admin` and on no other `User`. An override registered for the declaring class comes
+first, then a predicate override that matches the field, then the override of the class nearest the generated
+one; a type override comes after all of them. A name that is also a parameter of the subclass's own
+constructor stays that parameter's. A name that matches no member fails, with an `IllegalArgumentException`
+that names the type and the name, when generation first builds an object of that type or of a subclass, before
+any of its members is generated: `objectOverride(User.class, "nmae", ...)` is a mistake, not a setting.
+`objectIgnoreErrors(true)` does not pass over it, and an override for a type that is never generated is not
+checked. A type that a construction adapter builds, such as a Kotlin class, names its members its own way and
+is not checked.
+
 An argument meets the Bean Validation constraints declared on its parameter and on the field it
 initializes: the nearest field with the parameter's name and declared type, on the class or a
 superclass. So a constraint on a final field reaches the argument that fills it:
@@ -163,7 +177,16 @@ Semantic modes:
   `@FakeRange` too, and the coherence pass can overwrite annotated fields. Bean Validation constraints still
   take precedence when a value is generated, and the pass writes a derived value into a constrained field only
   where the field's own constraints allow it: see [coherence and constraints](#coherence-and-constraints).
-- `STRUCTURAL_ONLY`: disable field-name semantics and use type-based generation only.
+- `STRUCTURAL_ONLY`: disable field-name semantics and use type-based generation only. An explicit `@Fake` is
+  not a field-name semantic, so it still gives its member the semantic value it names.
+
+`@Fake` and `@FakeRange` must be able to give their member a value. A `@Fake` whose key names no semantic
+generator, such as `@Fake("nonsense")`, or whose generator gives no value of the member's type, such as
+`@Fake("email") int` or `@Fake("email") Optional<String>`, and a `@FakeRange` on a member that is none of
+`int`, `long`, `double`, `float`, `short` or `byte` and their wrappers, fail with `Could not apply @Fake at`
+or `Could not apply @FakeRange at` the member's path, category `CUSTOM_GENERATOR`. An override of the member
+comes first, so the annotation is then never asked, and `objectIgnoreErrors(true)` leaves the member at its
+default.
 
 ## Semantic field defaults
 
