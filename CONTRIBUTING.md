@@ -38,7 +38,8 @@ and skips itself on an older test Java.
    ./scripts/pre_commit_check.sh
    ```
 
-   The full gate applies formatting and license headers, then verifies Markdown formatting,
+   The full gate checks that the scripts parse under the system Bash, applies formatting and license
+   headers, then verifies Markdown formatting,
    repository and docs-site links, documentation facts, pinned build inputs, compilation, module
    boundaries, public API compatibility, release SBOMs, Javadoc, all tests (forced to rerun),
    critical-path mutation testing, and exact core coverage.

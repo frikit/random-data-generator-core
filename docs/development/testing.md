@@ -52,7 +52,8 @@ Paths are under `core/src/test/java/io/github/frikit/rdg/`.
 
 `./scripts/pre_commit_check.sh` needs `JAVA_HOME` set to a JDK 21 or later. In order, it:
 
-1. checks the JDK;
+1. checks the JDK, and that every script under `scripts/` parses under `/bin/bash` when that is an older Bash
+   than the one on `PATH`;
 2. **rewrites** formatting with `spotlessApply` and `spotlessMarkdownApply`, then checks both;
 3. checks Markdown links (`verify_markdown_links.sh`), docs-site links (`verify_docs_site_links.sh`),
    documentation facts (`verify_documentation_facts.sh`) and pinned build inputs
@@ -80,6 +81,7 @@ into the site.
 | Step | Usual cause | Fix |
 | --- | --- | --- |
 | JDK check | `JAVA_HOME` is not JDK 21+ | Point `JAVA_HOME` at a JDK 21 or later. |
+| Script syntax | A script that the Bash on `PATH` accepts and the older `/bin/bash` of macOS (3.2) does not, usually an apostrophe or a backtick in a here-document inside `$(...)` | Reword the line the message names. A script with `#!/bin/bash` runs under that Bash when it is called directly. The step checks syntax only, and is skipped where `/bin/bash` is not the older one. |
 | Formatting | Unformatted code or docs | The gate already rewrote it; review and commit the result. |
 | Markdown links | A relative link to a file that does not exist | Fix the path. The documentation facts check also checks the anchors of the contributor docs. |
 | Docs-site links | A raw `.md` link or an unknown permalink in `docs-site/`, or `{{` or `{%` in an example, which Jekyll reads as Liquid | Use `{{ '/path/' \| relative_url }}` with an existing permalink. Put an example with braces between `{% raw %}` and `{% endraw %}`, each on its own line outside the code fence. |

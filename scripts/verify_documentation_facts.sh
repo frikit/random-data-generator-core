@@ -281,7 +281,7 @@ third_party = re.compile(
 def released(found, own):
     plain = found.rstrip("+")
     # The documented version, and its major line ("the 1.x line depends on core 1.x"); on a language page also the
-    # version of its modules, without a pre-release suffix, and that version's major line.
+    # version of its modules, without a pre-release suffix, and its major line.
     for version in filter(None, (documented, own.split("-")[0])):
         if plain in (version, version.split(".")[0] + ".x"):
             return True
