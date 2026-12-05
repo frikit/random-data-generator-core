@@ -268,11 +268,13 @@ public final class GeneratorConfig {
     /**
      * The child stream of a seeded parent without modules, equal field by field to what
      * {@code parent.toBuilder().seed(childSeed).build()} makes, without its two copies. That build changes
-     * only the seed, which becomes numeric, and the recipe restoration, which it clears. Without modules
-     * it resolves the empty extension registry and leaves the semantic registry as it is, and it cannot
-     * fail for a parent that was built. The parent's collections are unmodifiable copies that nothing else
-     * holds, and its other fields hold values or references that the rebuild shares too, so the child
-     * shares them all.
+     * only the random source, which becomes the numeric seed alone, and the recipe restoration, which it
+     * clears. A parent that hands out child streams has a seed and so no other source; the library's own
+     * reseeding also copies a parent with a caller-owned or secure source, which the seed replaces.
+     * Without modules it resolves the empty extension registry and leaves the semantic registry as it is,
+     * and it cannot fail for a parent that was built. The parent's collections are unmodifiable copies that
+     * nothing else holds, and its other fields hold values or references that the rebuild shares too, so
+     * the child shares them all.
      */
     private GeneratorConfig(GeneratorConfig parent, long childSeed) {
         this.seed = OptionalLong.of(childSeed);
@@ -313,11 +315,11 @@ public final class GeneratorConfig {
         this.objectTypeExclusionPredicates = parent.objectTypeExclusionPredicates;
         this.objectSubtypes = parent.objectSubtypes;
         this.locale = parent.locale;
-        this.random = parent.random;
-        this.randomFactory = parent.randomFactory;
+        this.random = null;
+        this.randomFactory = null;
         this.registryContext = parent.registryContext;
         this.clock = parent.clock;
-        this.secureRandom = parent.secureRandom;
+        this.secureRandom = false;
         this.generationProfile = parent.generationProfile;
         this.paymentCardSafetyPolicy = parent.paymentCardSafetyPolicy;
         this.bankingSafetyPolicy = parent.bankingSafetyPolicy;
@@ -883,7 +885,7 @@ public final class GeneratorConfig {
     /**
      * Obtains the configured random source.
      *
-     * <p>The builder permits exactly one explicit source specification:
+     * <p>A configuration has at most one explicit source, the one its builder was given last:
      * <ol>
      *   <li>A caller-owned instance is returned unchanged on every call.</li>
      *   <li>A configured factory is invoked on every call.</li>
@@ -976,8 +978,8 @@ public final class GeneratorConfig {
     }
 
     private boolean isPortableRecipeConfiguration() {
-        // Builder validation makes a present seed mutually exclusive with caller-owned and secure
-        // sources, so seed ownership is the only random-source condition required here.
+        // Each random-source setter of the builder clears the others, so a present seed excludes a
+        // caller-owned or secure source, and seed ownership is the only random-source condition here.
         return seed.isPresent()
                 && registryContext == DataRegistryContext.globalDefault()
                 && extensionRegistry.getModuleIds().isEmpty()
@@ -1198,12 +1200,13 @@ public final class GeneratorConfig {
         /**
          * Fix the PRNG seed for reproducible output.
          *
-         * <p>A seed cannot be combined with {@link #random(Random)},
-         * {@link #randomFactory(Supplier)}, or {@link #secureRandom()}.
+         * <p>A configuration has one random source, the one its builder was given last: a seed replaces a
+         * {@link #random(Random)}, {@link #randomFactory(Supplier)} or {@link #secureRandom()} set earlier
+         * on this builder, or copied into it by {@link GeneratorConfig#toBuilder()}.
          */
         public Builder seed(long seed) {
+            clearRandomSource();
             this.numericSeed = OptionalLong.of(seed);
-            this.stringSeed = Optional.empty();
             this.restoredFromRecipe = false;
             return this;
         }
@@ -1211,15 +1214,15 @@ public final class GeneratorConfig {
         /**
          * Derive a deterministic numeric seed from a non-blank string.
          *
-         * <p>A seed cannot be combined with another random-source specification.
+         * <p>The seed replaces a random source set earlier, as {@link #seed(long)} does.
          */
         public Builder seed(String seedText) {
             Objects.requireNonNull(seedText, "seedText");
             if (seedText.isBlank()) {
                 throw new IllegalArgumentException("seedText must not be blank");
             }
+            clearRandomSource();
             this.stringSeed = Optional.of(seedText);
-            this.numericSeed = OptionalLong.empty();
             this.restoredFromRecipe = false;
             return this;
         }
@@ -1228,12 +1231,15 @@ public final class GeneratorConfig {
          * Use a caller-owned random instance for generated values.
          *
          * <p>The instance is retained by reference, returned unchanged, and never reseeded.
-         * It cannot be combined with a seed, random factory, or secure mode. Object generation draws the
+         * It replaces a seed, random factory or secure mode set earlier, as the source set last wins.
+         * Object generation draws the
          * seed of each reseedable {@code @Randomizer} generator from it, so the same sequence repeats those
          * members too; a randomizer that controls its own randomness does not repeat.
          */
         public Builder random(Random random) {
-            this.random = Objects.requireNonNull(random, "random");
+            Objects.requireNonNull(random, "random");
+            clearRandomSource();
+            this.random = random;
             return this;
         }
 
@@ -1241,12 +1247,14 @@ public final class GeneratorConfig {
          * Inject a caller-owned random factory for advanced use cases and tests.
          *
          * <p>The factory is invoked once per {@link GeneratorConfig#createRandom()} call.
-         * Its result is not reseeded. It cannot be combined with another source specification. Object
+         * Its result is not reseeded. It replaces a seed, caller-owned instance or secure mode set
+         * earlier, as the source set last wins. Object
          * generation draws the seed of each reseedable {@code @Randomizer} generator from the source the
          * object's other members draw from, so a factory whose sources repeat repeats those members too.
          */
         public Builder randomFactory(Supplier<? extends Random> randomFactory) {
             Objects.requireNonNull(randomFactory, "randomFactory");
+            clearRandomSource();
             this.randomFactory = () -> randomFactory.get();
             return this;
         }
@@ -1254,7 +1262,8 @@ public final class GeneratorConfig {
         /**
          * Use fresh {@link SecureRandom} instances for generation.
          *
-         * <p>Secure mode cannot be combined with another random-source specification.
+         * <p>Secure mode replaces a seed, caller-owned instance or random factory set earlier, as the
+         * source set last wins.
          */
         public Builder secureRandom() {
             return secureRandom(true);
@@ -1262,10 +1271,25 @@ public final class GeneratorConfig {
 
         /**
          * Controls whether generation uses fresh {@link SecureRandom} instances.
+         *
+         * <p>{@code true} replaces a random source set earlier, as {@link #secureRandom()} does;
+         * {@code false} turns secure mode off and leaves any other source as it is.
          */
         public Builder secureRandom(boolean secureRandom) {
+            if (secureRandom) {
+                clearRandomSource();
+            }
             this.secureRandom = secureRandom;
             return this;
+        }
+
+        /** Forgets the random source set so far, so that the setter that calls this sets the only one. */
+        private void clearRandomSource() {
+            this.numericSeed = OptionalLong.empty();
+            this.stringSeed = Optional.empty();
+            this.random = null;
+            this.randomFactory = null;
+            this.secureRandom = false;
         }
 
         /**
@@ -1902,15 +1926,11 @@ public final class GeneratorConfig {
             return value;
         }
 
+        /**
+         * Builds the configuration. Its random source is the one this builder was given last, or a fresh
+         * unseeded {@link Random} for each generator when it was given none.
+         */
         public GeneratorConfig build() {
-            int configuredSources = (numericSeed.isPresent() || stringSeed.isPresent()) ? 1 : 0;
-            configuredSources += random == null ? 0 : 1;
-            configuredSources += randomFactory == null ? 0 : 1;
-            configuredSources += secureRandom ? 1 : 0;
-            if (configuredSources > 1) {
-                throw new IllegalStateException(
-                        "Configure only one random source: seed, random, randomFactory, or secureRandom");
-            }
             return new GeneratorConfig(this);
         }
     }

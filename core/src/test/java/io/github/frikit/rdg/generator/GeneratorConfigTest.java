@@ -309,9 +309,9 @@ class GeneratorConfigTest {
     }
 
     @ParameterizedTest(name = "{0} then {2}")
-    @MethodSource("conflictingRandomSources")
-    @DisplayName("build rejects conflicting random sources regardless of call order")
-    void conflictingRandomSourcesRejected(
+    @MethodSource("randomSourcePairs")
+    @DisplayName("the random source set last on a builder wins, whatever was set before")
+    void lastRandomSourceWins(
             String firstName,
             Consumer<GeneratorConfig.Builder> first,
             String secondName,
@@ -320,14 +320,53 @@ class GeneratorConfigTest {
         first.accept(builder);
         second.accept(builder);
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, builder::build);
-        assertEquals(
-                "Configure only one random source: seed, random, randomFactory, or secureRandom", error.getMessage());
+        assertOnlySource(secondName, builder.build());
     }
 
-    private static Stream<Arguments> conflictingRandomSources() {
+    @ParameterizedTest(name = "{0} then {2}")
+    @MethodSource("randomSourcePairs")
+    @DisplayName("a copy of a built configuration takes the random source its builder is given")
+    void copyTakesANewRandomSource(
+            String firstName,
+            Consumer<GeneratorConfig.Builder> first,
+            String secondName,
+            Consumer<GeneratorConfig.Builder> second) {
+        GeneratorConfig.Builder builder = GeneratorConfig.builder();
+        first.accept(builder);
+        GeneratorConfig base = builder.build();
+        GeneratorConfig.Builder copy = base.toBuilder();
+        second.accept(copy);
+
+        assertOnlySource(secondName, copy.build());
+        assertOnlySource(firstName, base);
+        assertOnlySource(firstName, base.toBuilder().build());
+    }
+
+    private static void assertOnlySource(String name, GeneratorConfig config) {
+        assertEquals(
+                name.equals("seed"),
+                config.getSeed().isPresent() && config.getStringSeed().isEmpty(),
+                name);
+        assertEquals(name.equals("seed text"), config.getStringSeed().isPresent(), name);
+        assertEquals(name.startsWith("seed"), config.getSeed().isPresent(), name);
+        assertEquals(name.equals("random"), config.getRandom().isPresent(), name);
+        assertEquals(name.equals("randomFactory"), config.getRandomFactory().isPresent(), name);
+        assertEquals(name.equals("secureRandom"), config.isSecureRandom(), name);
+        Random created = config.createRandom();
+        switch (name) {
+            case "seed" -> assertEquals(new Random(42L).nextLong(), created.nextLong());
+            case "seed text" ->
+                assertEquals(new Random(GeneratorConfig.deriveSeed("forty-two")).nextLong(), created.nextLong());
+            case "random" -> assertSame(config.getRandom().orElseThrow(), created);
+            case "randomFactory" -> assertEquals(new Random(11L).nextLong(), created.nextLong());
+            default -> assertTrue(created instanceof SecureRandom);
+        }
+    }
+
+    private static Stream<Arguments> randomSourcePairs() {
         var sources = java.util.List.of(
                 new RandomSourceConfiguration("seed", builder -> builder.seed(42L)),
+                new RandomSourceConfiguration("seed text", builder -> builder.seed("forty-two")),
                 new RandomSourceConfiguration("random", builder -> builder.random(new Random(7L))),
                 new RandomSourceConfiguration("randomFactory", builder -> builder.randomFactory(() -> new Random(11L))),
                 new RandomSourceConfiguration("secureRandom", GeneratorConfig.Builder::secureRandom));
@@ -341,6 +380,40 @@ class GeneratorConfigTest {
                                 sources.get(first).configure(),
                                 sources.get(second).name(),
                                 sources.get(second).configure())));
+    }
+
+    @Test
+    @DisplayName("secureRandom(false) turns secure mode off and leaves another random source alone")
+    void secureRandomOffLeavesOtherSources() {
+        Random owned = new Random(7L);
+
+        assertOnlySource(
+                "seed", GeneratorConfig.builder().seed(42L).secureRandom(false).build());
+        assertSame(
+                owned,
+                GeneratorConfig.builder()
+                        .random(owned)
+                        .secureRandom(false)
+                        .build()
+                        .createRandom());
+        GeneratorConfig unseeded =
+                GeneratorConfig.builder().secureRandom().secureRandom(false).build();
+        assertFalse(unseeded.isSecureRandom());
+        assertFalse(unseeded.createRandom() instanceof SecureRandom);
+        assertTrue(unseeded.getSeed().isEmpty());
+    }
+
+    @Test
+    @DisplayName("a rejected random source leaves the builder's source as it was")
+    void rejectedSourceLeavesTheBuilderAlone() {
+        GeneratorConfig.Builder builder = GeneratorConfig.builder().seed(42L);
+
+        assertThrows(NullPointerException.class, () -> builder.random(null));
+        assertThrows(NullPointerException.class, () -> builder.randomFactory(null));
+        assertThrows(NullPointerException.class, () -> builder.seed((String) null));
+        assertThrows(IllegalArgumentException.class, () -> builder.seed(" "));
+
+        assertOnlySource("seed", builder.build());
     }
 
     @Test

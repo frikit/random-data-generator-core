@@ -39,6 +39,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -134,6 +135,31 @@ class GeneratorConfigChildStreamTest {
             assertNotSame(parent, copy);
             assertEquals(seed, copy.getSeed().getAsLong());
             assertSameFields(parent.toBuilder().seed(seed).build(), copy);
+        }
+    }
+
+    @Test
+    @DisplayName("the internal seed copy of a parent with another random source has the seed alone, as the rebuild")
+    void internalSeedCopyReplacesAnotherRandomSource() throws IllegalAccessException {
+        List<GeneratorConfig> parents = List.of(
+                GeneratorConfig.builder()
+                        .random(new Random(7L))
+                        .locale(Locale.JAPAN)
+                        .build(),
+                GeneratorConfig.builder().randomFactory(() -> new Random(11L)).build(),
+                GeneratorConfig.builder().secureRandom().build(),
+                GeneratorConfig.defaults());
+
+        for (GeneratorConfig parent : parents) {
+            GeneratorConfig copy = io.github.frikit.rdg.internal.ConfigAccess.withSeed(parent, 5L);
+
+            assertSameFields(parent.toBuilder().seed(5L).build(), copy);
+            assertEquals(5L, copy.getSeed().getAsLong());
+            assertTrue(copy.getRandom().isEmpty());
+            assertTrue(copy.getRandomFactory().isEmpty());
+            assertFalse(copy.isSecureRandom());
+            assertEquals(new Random(5L).nextLong(), copy.createRandom().nextLong());
+            assertEquals(parent.getLocale(), copy.getLocale());
         }
     }
 

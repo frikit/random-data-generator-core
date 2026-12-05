@@ -109,9 +109,9 @@ and others) lives in [random-data-generator-benchmarks](https://github.com/friki
 Unseeded generators use the JDK's fast `Random` by default, which is appropriate for fixture and fake-data
 generation. Use `GeneratorConfig.builder().seed(...)` when output must be reproducible,
 `GeneratorConfig.builder().random(myRandom)` when a client owns the PRNG instance, `randomFactory(...)` for a fresh
-custom source per generator, or `secureRandom()` when a consumer explicitly needs a `SecureRandom` source. These
-source choices are mutually exclusive; `build()` rejects mixed configurations instead of applying call-order
-precedence.
+custom source per generator, or `secureRandom()` when a consumer explicitly needs a `SecureRandom` source. A
+configuration has one of these sources: the one set last on its builder replaces the others, so
+`config.toBuilder().seed(7L)` reseeds a copy of a configuration whatever source it had.
 
 `Generator.filter(predicate)` is bounded by default and throws if no generated value matches after 10,000 attempts.
 Use `filter(predicate, maxAttempts)` when a domain-specific predicate is intentionally rare.

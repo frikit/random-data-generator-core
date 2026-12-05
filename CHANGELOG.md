@@ -91,6 +91,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `gender` and `nationality` of `FullNameGenerator.NameOptions`, `words` of `SentenceGenerator.SentenceOptions` and
   `sentences` of `ParagraphGenerator.ParagraphOptions`. `null` leaves the choice to the generator, as it always did,
   and null-marked code can now pass it; Kotlin reads the four accessors as nullable.
+- **Breaking, before 1.0.0:** the random source set last on a `GeneratorConfig.Builder` wins. `seed(long)`,
+  `seed(String)`, `random(Random)`, `randomFactory(Supplier)` and `secureRandom()` each replace the source set
+  before, on the same builder or in the configuration that `toBuilder()` copied, so `config.toBuilder().seed(7L)`
+  and `config.toBuilder().random(source)` work for any configuration. `build()` threw
+  `IllegalStateException: Configure only one random source` for two sources and no longer does;
+  `secureRandom(false)` turns secure mode off and leaves another source alone.
+- **Changes seeded output, before 1.0.0:** `GeneratorProfile.applyTo(config)` keeps the random source of the
+  configuration it is given. `STRICT.applyTo` and `FAST.applyTo` replaced a seed with `1` and `0`, and threw for a
+  configuration with a caller-owned `Random`, a random factory or `secureRandom()`; they now set their seed only
+  where the configuration has no source, so a seeded configuration gives the values of its own seed with the
+  profile's ranges. `createConfig()` and `applyToBuilder(builder)` set the profile's seed as before, which now
+  replaces a source set earlier on the builder. `GeneratorProfile` constants no longer have class bodies.
 
 ### Removed
 
