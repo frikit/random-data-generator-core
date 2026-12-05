@@ -912,6 +912,81 @@ public final class GeneratorConfig {
     }
 
     /**
+     * Describes this configuration for a log line: its settings as values, and its callbacks,
+     * overrides, exclusions and subtypes as counts.
+     *
+     * <p>Unique fields are the ones requested on the builder, without the semantic names that
+     * {@link #getObjectUniqueFieldNames()} adds. The random source is named by its kind, with a numeric seed printed as it is; a seed set as
+     * text prints as {@code seed text}, without the text or the number derived from it. Nothing is
+     * called on a caller's {@link Random}, random factory, clock, listener, module or generator, apart
+     * from the clock's zone and the modules' identifiers, so the result does not depend on when it
+     * is made. The format is for people and may change in any release; do not parse it.
+     *
+     * @return a one-line description of this configuration
+     */
+    @Override
+    public String toString() {
+        int overrides = objectTypeOverrides.size()
+                + objectFieldOverrides.size()
+                + objectContextualTypeOverrides.size()
+                + objectContextualFieldOverrides.size()
+                + objectPredicateFieldOverrides.size()
+                + objectContextualPredicateFieldOverrides.size();
+        // An excluded field name is also one of the field predicates.
+        int exclusions = objectExclusionPredicates.size() + objectTypeExclusionPredicates.size();
+        return "GeneratorConfig[randomSource=" + randomSourceDescription()
+                + ", locale=" + locale.toLanguageTag()
+                + ", charset=" + charset.name()
+                + ", stringLength=" + minStringLength + ".." + maxStringLength
+                + ", collectionSize=" + minCollectionSize + ".." + maxCollectionSize
+                + ", clockZone=" + clock.getZone()
+                + ", generationProfile=" + generationProfile
+                + ", providerDatasetVersion=" + providerDatasetVersion
+                + ", modules=" + extensionRegistry.getModuleIds()
+                + ", restoredFromRecipe=" + restoredFromRecipe
+                + ", objectMaxDepth=" + objectMaxDepth
+                + ", objectConstructionPolicy=" + objectConstructionPolicy
+                + ", objectSemanticMode=" + objectSemanticMode
+                + ", objectNullProbability=" + objectNullProbability
+                + ", objectOptionalEmptyProbability=" + objectOptionalEmptyProbability
+                + ", objectIgnoreErrors=" + objectIgnoreErrors
+                + ", objectOverrideDefaultInitialization=" + objectOverrideDefaultInitialization
+                + ", objectDateRange=" + (objectDateMin == null ? "default" : objectDateMin + ".." + objectDateMax)
+                + ", objectUniqueFields=" + objectRequestedUniqueFieldNames
+                + ", objectUniquenessMaxAttempts=" + objectUniquenessMaxAttempts
+                + ", objectOverrides=" + overrides
+                + ", objectExclusions=" + exclusions
+                + ", objectSubtypes=" + objectSubtypes.size()
+                + ", paymentCardSafetyPolicy=" + paymentCardSafetyPolicy
+                + ", bankingSafetyPolicy=" + bankingSafetyPolicy
+                + ", businessTaxIdentifierSafetyPolicy=" + businessTaxIdentifierSafetyPolicy
+                + ", cryptoAddressSafetyPolicy=" + cryptoAddressSafetyPolicy
+                + ", securitiesIdentifierSafetyPolicy=" + securitiesIdentifierSafetyPolicy
+                + ", phoneNumberSafetyPolicy=" + phoneNumberSafetyPolicy
+                + ", nationalIdSafetyPolicy=" + nationalIdSafetyPolicy
+                + ", identityDocumentSafetyPolicy=" + identityDocumentSafetyPolicy
+                + ", emailDomainPolicy=" + emailDomainPolicy
+                + ", networkSafetyPolicy=" + networkSafetyPolicy
+                + "]";
+    }
+
+    private String randomSourceDescription() {
+        if (random != null) {
+            return "caller-owned Random";
+        }
+        if (randomFactory != null) {
+            return "random factory";
+        }
+        if (stringSeed.isPresent()) {
+            return "seed text";
+        }
+        if (seed.isPresent()) {
+            return "seed " + seed.getAsLong();
+        }
+        return secureRandom ? "SecureRandom" : "unseeded Random";
+    }
+
+    /**
      * Returns a portable replay recipe when every output-affecting input is serializable.
      *
      * <p>The clock is captured when this method is called. For temporal replay, call

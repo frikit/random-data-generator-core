@@ -13,6 +13,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   A seeded configuration gives the values of `new EnumGenerator<>(type, seed)`. **Breaking for Java source, before
   1.0.0:** `new EnumGenerator<>(type, null)` no longer compiles, because the `null` matches both two-argument
   constructors; write `(Long) null` or use `new EnumGenerator<>(type)`.
+- `GeneratorConfig.toString()` describes a configuration on one line, where it printed only the class name and a
+  hash: the kind of random source, the locale, ranges, profile, modules, object settings and safety policies, with
+  overrides, exclusions and subtypes as counts. A numeric seed is printed; a seed given as text is shown as
+  `seed text`, without the text. It reads nothing from a caller's `Random`, random factory, clock or listener but
+  the clock's zone. The format is for logs and may change.
 
 ### Changed
 

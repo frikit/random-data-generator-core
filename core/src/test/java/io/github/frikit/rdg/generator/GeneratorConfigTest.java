@@ -21,6 +21,7 @@ import io.github.frikit.rdg.generator.finance.PaymentCardSafetyPolicy;
 import io.github.frikit.rdg.generator.finance.SecuritiesIdentifierSafetyPolicy;
 import io.github.frikit.rdg.generator.location.PhoneNumberSafetyPolicy;
 import io.github.frikit.rdg.generator.network.NetworkSafetyPolicy;
+import io.github.frikit.rdg.generator.object.ObjectConstructionPolicy;
 import io.github.frikit.rdg.generator.object.ObjectGenerationSemanticMode;
 import io.github.frikit.rdg.generator.object.SemanticFieldRegistry;
 import io.github.frikit.rdg.generator.user.IdentityDocumentSafetyPolicy;
@@ -38,6 +39,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -1097,6 +1099,188 @@ class GeneratorConfigTest {
             context.registerSemanticAliases("countingkey", "countingField");
         }
     }
+
+    @Test
+    @DisplayName("toString describes the default configuration")
+    void toStringDescribesTheDefaults() {
+        GeneratorConfig config =
+                GeneratorConfig.builder().clock(new UnreadableClock()).build();
+
+        assertEquals(
+                "GeneratorConfig[randomSource=unseeded Random, locale=en-US, charset=US-ASCII, stringLength=5..20,"
+                        + " collectionSize=1..10, clockZone=Z, generationProfile=custom,"
+                        + " providerDatasetVersion=builtin-v1, modules=[], restoredFromRecipe=false,"
+                        + " objectMaxDepth=" + config.getObjectMaxDepth()
+                        + ", objectConstructionPolicy=SAFE_CONSTRUCTORS, objectSemanticMode=RELAXED,"
+                        + " objectNullProbability=0.0, objectOptionalEmptyProbability=0.0, objectIgnoreErrors=false,"
+                        + " objectOverrideDefaultInitialization=false, objectDateRange=default, objectUniqueFields=[],"
+                        + " objectUniquenessMaxAttempts=" + config.getObjectUniquenessMaxAttempts()
+                        + ", objectOverrides=0, objectExclusions=0, objectSubtypes=0,"
+                        + " paymentCardSafetyPolicy=TEST_SAFE_NON_ROUTABLE, bankingSafetyPolicy=DISABLED,"
+                        + " businessTaxIdentifierSafetyPolicy=" + config.getBusinessTaxIdentifierSafetyPolicy()
+                        + ", cryptoAddressSafetyPolicy=DISABLED,"
+                        + " securitiesIdentifierSafetyPolicy=" + config.getSecuritiesIdentifierSafetyPolicy()
+                        + ", phoneNumberSafetyPolicy=TEST_SAFE_WHERE_AVAILABLE, nationalIdSafetyPolicy=DISABLED,"
+                        + " identityDocumentSafetyPolicy=DISABLED, emailDomainPolicy=TEST_SAFE_RESERVED_DOMAINS,"
+                        + " networkSafetyPolicy=TEST_SAFE_RESERVED]",
+                config.toString());
+    }
+
+    @Test
+    @DisplayName("toString gives every setting as a value and every override, exclusion and subtype as a count")
+    void toStringDescribesEverySetting() {
+        AtomicInteger configured = new AtomicInteger();
+        GeneratorConfig config = GeneratorConfig.builder()
+                .seed(42L)
+                .locale(Locale.JAPAN)
+                .charset(StandardCharsets.UTF_8)
+                .stringLength(3, 9)
+                .collectionSize(2, 4)
+                .clock(new UnreadableClock())
+                .generationProfile("nightly")
+                .providerDatasetVersion("dataset-7")
+                .install(new CountingModule("counting", configured))
+                .objectMaxDepth(6)
+                .objectConstructionPolicy(ObjectConstructionPolicy.UNSAFE_CONSTRUCTOR_BYPASS)
+                .objectSemanticMode(ObjectGenerationSemanticMode.STRICT)
+                .objectNullProbability(0.25)
+                .objectOptionalEmptyProbability(0.5)
+                .objectIgnoreErrors(true)
+                .objectOverrideDefaultInitialization(true)
+                .objectDateRange(LocalDate.of(2022, 1, 1), LocalDate.of(2022, 12, 31))
+                .objectUniqueField("accountId")
+                .objectUniquenessMaxAttempts(13)
+                .objectOverride(String.class, () -> "type")
+                .objectOverride(Long.class, () -> 7L)
+                .objectOverride(Owner.class, "name", () -> "field")
+                .objectOverride(Integer.class, (ContextualGenerator<Integer>) context -> 3)
+                .objectOverride(Owner.class, "score", (ContextualGenerator<Integer>) context -> 5)
+                .objectOverride(field -> field.getName().startsWith("a"), () -> "predicate")
+                .objectOverride(field -> field.getName().startsWith("b"), (ContextualGenerator<String>) c -> "b")
+                .objectExclude(field -> field.getName().startsWith("x"))
+                .objectExcludeField("secret")
+                .objectExcludeField("internalNote")
+                .objectExcludeType(Short.class)
+                .objectSubtype(List.class, java.util.ArrayList.class)
+                .paymentCardSafetyPolicy(PaymentCardSafetyPolicy.STRIPE_SANDBOX)
+                .bankingSafetyPolicy(BankingSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .cryptoAddressSafetyPolicy(CryptoAddressSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .phoneNumberSafetyPolicy(PhoneNumberSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .nationalIdSafetyPolicy(NationalIdSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .identityDocumentSafetyPolicy(IdentityDocumentSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .networkSafetyPolicy(NetworkSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .build();
+
+        assertEquals(
+                "GeneratorConfig[randomSource=seed 42, locale=ja-JP, charset=UTF-8, stringLength=3..9,"
+                        + " collectionSize=2..4, clockZone=Z, generationProfile=nightly,"
+                        + " providerDatasetVersion=dataset-7, modules=[counting], restoredFromRecipe=false,"
+                        + " objectMaxDepth=6, objectConstructionPolicy=UNSAFE_CONSTRUCTOR_BYPASS,"
+                        + " objectSemanticMode=STRICT, objectNullProbability=0.25, objectOptionalEmptyProbability=0.5,"
+                        + " objectIgnoreErrors=true, objectOverrideDefaultInitialization=true,"
+                        + " objectDateRange=2022-01-01..2022-12-31, objectUniqueFields=[accountid],"
+                        + " objectUniquenessMaxAttempts=13, objectOverrides=7, objectExclusions=4, objectSubtypes=1,"
+                        + " paymentCardSafetyPolicy=STRIPE_SANDBOX, bankingSafetyPolicy=REALISTIC_UNCLASSIFIED,"
+                        + " businessTaxIdentifierSafetyPolicy=" + config.getBusinessTaxIdentifierSafetyPolicy()
+                        + ", cryptoAddressSafetyPolicy=REALISTIC_UNCLASSIFIED,"
+                        + " securitiesIdentifierSafetyPolicy=" + config.getSecuritiesIdentifierSafetyPolicy()
+                        + ", phoneNumberSafetyPolicy=REALISTIC_UNCLASSIFIED,"
+                        + " nationalIdSafetyPolicy=REALISTIC_UNCLASSIFIED,"
+                        + " identityDocumentSafetyPolicy=REALISTIC_UNCLASSIFIED,"
+                        + " emailDomainPolicy=TEST_SAFE_RESERVED_DOMAINS, networkSafetyPolicy=REALISTIC_UNCLASSIFIED]",
+                config.toString());
+    }
+
+    @Test
+    @DisplayName("toString names the random source by its kind, and leaves seed text and caller objects out")
+    void toStringNamesTheRandomSource() {
+        Random owned = new Random(1L) {
+            @Override
+            public String toString() {
+                throw new AssertionError("toString read the caller's Random");
+            }
+        };
+        Supplier<Random> factory = new Supplier<>() {
+            @Override
+            public Random get() {
+                throw new AssertionError("toString drew from the random factory");
+            }
+
+            @Override
+            public String toString() {
+                throw new AssertionError("toString read the random factory");
+            }
+        };
+        GenerationFailureListener listener = new GenerationFailureListener() {
+            @Override
+            public void onFailure(io.github.frikit.rdg.generator.failure.GenerationFailureDiagnostic diagnostic) {}
+
+            @Override
+            public String toString() {
+                throw new AssertionError("toString read the listener");
+            }
+        };
+        GeneratorConfig fromText = GeneratorConfig.builder()
+                .seed("customer-4711@example.test")
+                .generationFailureListener(listener)
+                .build();
+        GeneratorConfig restored = GenerationRecipe.parse(
+                        fromText.getGenerationRecipe().orElseThrow().serialize())
+                .toGeneratorConfig();
+
+        assertTrue(fromText.toString().startsWith("GeneratorConfig[randomSource=seed text, "), fromText::toString);
+        assertFalse(fromText.toString().contains("4711"), fromText::toString);
+        assertFalse(
+                fromText.toString().contains(Long.toString(fromText.getSeed().getAsLong())), fromText::toString);
+        assertTrue(restored.toString().startsWith("GeneratorConfig[randomSource=seed text, "), restored::toString);
+        assertTrue(restored.toString().contains(", restoredFromRecipe=true, "), restored::toString);
+        assertFalse(restored.toString().contains("4711"), restored::toString);
+        assertEquals(
+                "randomSource=caller-owned Random",
+                sourceOf(GeneratorConfig.builder().random(owned).build()));
+        assertEquals(
+                "randomSource=random factory",
+                sourceOf(GeneratorConfig.builder().randomFactory(factory).build()));
+        assertEquals(
+                "randomSource=SecureRandom",
+                sourceOf(GeneratorConfig.builder().secureRandom().build()));
+        assertEquals(
+                "randomSource=seed -3",
+                sourceOf(GeneratorConfig.builder().seed(-3L).build()));
+        assertEquals("randomSource=unseeded Random", sourceOf(GeneratorConfig.defaults()));
+    }
+
+    private static String sourceOf(GeneratorConfig config) {
+        String text = config.toString();
+        return text.substring("GeneratorConfig[".length(), text.indexOf(", locale="));
+    }
+
+    /** A clock that fails if anything but its zone is read, so that toString cannot depend on the time. */
+    private static final class UnreadableClock extends Clock {
+
+        @Override
+        public ZoneId getZone() {
+            return java.time.ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            throw new AssertionError("toString changed the clock's zone");
+        }
+
+        @Override
+        public Instant instant() {
+            throw new AssertionError("toString read the clock");
+        }
+
+        @Override
+        public String toString() {
+            throw new AssertionError("toString printed the clock");
+        }
+    }
+
+    /** An owner type for field overrides, which name a field by its owner's class name. */
+    private static final class Owner {}
 
     private record RandomSourceConfiguration(String name, Consumer<GeneratorConfig.Builder> configure) {}
 }
