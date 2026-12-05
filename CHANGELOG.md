@@ -165,7 +165,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A `Collection<T>` or `Iterable<T>` member is now generated as a mutable `ArrayList`, and a `java.util.Locale` and
   a `java.util.Currency` member have built-in generators: a locale is one of the supported locales
   (`SupportedLocale`), a currency one of the configured locale. Each of these failed as an unsupported type
-  before. Their values come from a source derived by name, so the other members of a seeded object keep theirs.
+  before. The `strict()` diagnostics of `ObjectFaker` follow the elements of a `Collection` or `Iterable` member as
+  they do a list's. Their values come from a source derived by name, so the other members of a seeded object keep theirs.
   The cause of an unsupported-type failure now names the override that would give the member a value, such as
   `objectOverride(Order.class, "attachment", generator)` or `objectOverride(File.class, generator)`.
 - **Changes generated objects, before 1.0.0:** a member declared as `List<T>` is now a mutable `ArrayList` and one

@@ -858,6 +858,9 @@ final class FixtureRuleAnalysis {
                 elements(declaredType, rawType, element, bindings, Queue.class, path, depth, inProgress);
             } else if (Map.class.isAssignableFrom(rawType)) {
                 elements(declaredType, rawType, element, bindings, Map.class, path, depth, inProgress);
+            } else if (rawType == java.util.Collection.class || rawType == Iterable.class) {
+                // Generation makes such a member a list.
+                elements(declaredType, rawType, element, bindings, rawType, path, depth, inProgress);
             } else if (!rawType.isEnum()
                     && resolved.isResolved()
                     && !(resolved.kind() == ResolvedType.Kind.CLASS && rawType.getTypeParameters().length > 0)) {

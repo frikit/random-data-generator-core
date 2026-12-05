@@ -22,6 +22,7 @@ import jakarta.validation.constraints.Null;
 import jakarta.validation.constraints.Size;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -927,6 +928,14 @@ class ObjectFakerStrictDiagnosticsTest {
     }
 
     @Test
+    @DisplayName("a Collection or Iterable member is followed as the list that generation makes")
+    void collectionAndIterableAreFollowedAsLists() {
+        assertTrue(onlyProblem(new ObjectFaker<>(LooseCollections.class).ruleFor("id", () -> "x"))
+                .reason()
+                .endsWith("applies at 'bag[].id', 'seq[].id'"));
+    }
+
+    @Test
     @DisplayName("a sorted container without an order, and a map with an unresolved key, hold no element")
     void unorderedSortedContainersAndUnresolvedMapsHoldNoElement() {
         assertTrue(onlyProblem(new ObjectFaker<>(SortedHolder.class).ruleFor("id", () -> "x"))
@@ -1519,6 +1528,11 @@ class ObjectFakerStrictDiagnosticsTest {
         public int compareTo(RankedPurchase other) {
             return 0;
         }
+    }
+
+    static final class LooseCollections extends BaseEntity {
+        Collection<Purchase> bag;
+        Iterable<Purchase> seq;
     }
 
     static final class SortedHolder extends BaseEntity {
