@@ -16,6 +16,7 @@ import io.github.frikit.rdg.generator.failure.GenerationFailureContext;
 import io.github.frikit.rdg.generator.object.exception.ObjectGenerationException;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Null;
 import jakarta.validation.constraints.Size;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentSkipListSet;
@@ -47,6 +48,20 @@ class ObjectGeneratorRequiredContentTest {
                 assertTrue(maybe.code().isPresent(), "seed " + seed);
                 assertTrue(maybe.tag().isPresent(), "seed " + seed);
             }
+        }
+
+        @Test
+        @DisplayName("contradicting constraints on the content fail with the member's context")
+        void contradictingContentConstraintsFailWithContext() {
+            GeneratorConfig present = GeneratorConfig.builder().seed(1L).build();
+
+            ObjectGenerationException error = assertThrows(
+                    ObjectGenerationException.class,
+                    () -> new ObjectGenerator<>(Contradicting.class, present).generate());
+
+            GenerationFailureContext context = error.getContext().orElseThrow();
+            assertEquals(GenerationFailureCategory.CONSTRAINT_CONFLICT, context.category());
+            assertTrue(context.path().startsWith("Contradicting.code"), context.path());
         }
 
         @Test
@@ -151,6 +166,8 @@ class ObjectGeneratorRequiredContentTest {
     record Maybe(Optional<@NotNull String> code, Optional<@NotEmpty String> tag) {}
 
     record Wrapped(@NotNull Optional<String> code, Optional<String> free) {}
+
+    record Contradicting(Optional<@Null @NotNull String> code) {}
 
     enum Nothing {}
 

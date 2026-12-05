@@ -1443,8 +1443,14 @@ final class FieldGeneratorResolver {
     /** Whether the content of an optional member carries a constraint that requires a value. */
     private static boolean contentRequired(@Nullable AnnotatedElement element, ResolvedType valueType) {
         // A content with no annotated type reads as unconstrained.
-        return BeanValidationSupport.constraintModelFor(typeArgumentElement(element, 0), resolvedRawClass(valueType))
-                .required();
+        try {
+            return BeanValidationSupport.constraintModelFor(
+                            typeArgumentElement(element, 0), resolvedRawClass(valueType))
+                    .required();
+        } catch (BeanValidationSupport.ConstraintConflictException conflict) {
+            // Constraints that contradict each other are reported where the content is generated, as before.
+            return false;
+        }
     }
 
     private boolean shouldReturnEmptyOptional(@Nullable AnnotatedElement element) {
