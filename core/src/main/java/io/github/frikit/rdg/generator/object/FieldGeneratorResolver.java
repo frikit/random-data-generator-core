@@ -48,9 +48,11 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Parameter;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.net.MalformedURLException;
@@ -2394,6 +2396,20 @@ final class FieldGeneratorResolver {
             } catch (RuntimeException unsupported) {
                 return handleUnsupportedType(rawType, genericType, ownerType, fieldName, currentDepth, unsupported);
             }
+            subclasses = subclassesOfDeclaredArguments(subclasses, resolvedType);
+            if (subclasses.isEmpty()) {
+                return handleUnsupportedType(
+                        rawType,
+                        genericType,
+                        ownerType,
+                        fieldName,
+                        currentDepth,
+                        new UnsupportedOperationException("Of the classes " + nestedType.getName()
+                                + " permits, none is a "
+                                + mostSpecific(resolvedType).declaredType().getTypeName()
+                                + "; give the member a value with objectOverride(" + ownerType.getSimpleName()
+                                + ".class, \"" + fieldName + "\", generator)"));
+            }
             Class<?> chosen = chooseSubclass(subclasses, resolvedType);
             Generator<?> chosenOverride =
                     typeOverrideFor(chosen, genericType, fieldName, ownerType, currentDepth, element, trace);
@@ -2757,6 +2773,94 @@ final class FieldGeneratorResolver {
      * a cycle, so it is left out while another class remains, and a recursive hierarchy such as an
      * expression tree ends in a leaf.
      */
+    /**
+     * The classes of a sealed member that may be of its type arguments: a class whose arguments for the
+     * sealed type differ from the member's, such as {@code Words implements Answer<String>} for an
+     * {@code Answer<Integer>} member, is left out, as reading its value as the member's type would fail. A
+     * class is left out only where the difference is certain: a type variable of the class, a raw
+     * implementation and a variable that this object does not bind, read as its bound, may stand for any
+     * argument, and a bounded wildcard takes any class within its bound.
+     * The order of the classes is kept, so a member that leaves none out draws as it did.
+     */
+    private List<Class<?>> subclassesOfDeclaredArguments(List<Class<?>> subclasses, ResolvedType resolvedType) {
+        ResolvedType generationType = mostSpecific(resolvedType);
+        if (generationType.kind() != ResolvedType.Kind.PARAMETERIZED) {
+            return subclasses;
+        }
+        List<Class<?>> matching = new ArrayList<>(subclasses.size());
+        for (Class<?> subclass : subclasses) {
+            if (!differsFromArguments(subclass, generationType)) {
+                matching.add(subclass);
+            }
+        }
+        return matching.size() == subclasses.size() ? subclasses : matching;
+    }
+
+    /** Whether the arguments a class gives a parameterized type certainly differ from the type's own. */
+    private boolean differsFromArguments(Class<?> subclass, ResolvedType declared) {
+        Map<TypeVariable<?>, Type> subclassBindings = ResolvedType.bindingsFor(subclass);
+        TypeVariable<?>[] parameters = Objects.requireNonNull(declared.rawClass(), "a sealed type is resolved")
+                .getTypeParameters();
+        for (int i = 0; i < parameters.length; i++) {
+            Type given = subclassBindings.get(parameters[i]);
+            // A variable of a sealed type in between holds the argument that the class gives it.
+            while (given instanceof TypeVariable<?> variable && subclassBindings.containsKey(variable)) {
+                given = subclassBindings.get(variable);
+            }
+            if (given != null && certainlyDiffers(given, declared.arguments().get(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a type that a class gives certainly differs from a declared argument. Java's type arguments
+     * are invariant, so two classes differ even where one extends the other.
+     */
+    private boolean certainlyDiffers(Type given, ResolvedType declared) {
+        ResolvedType wanted = declared;
+        // A variable stands for an argument only where this object binds it, not where it is read as its bound.
+        while (wanted.kind() == ResolvedType.Kind.TYPE_VARIABLE
+                && typeBindings.containsKey((TypeVariable<?>) wanted.declaredType())) {
+            wanted = Objects.requireNonNull(wanted.effectiveType(), "a member's arguments are resolved");
+        }
+        Class<?> givenClass = argumentClass(given);
+        if (givenClass == null) {
+            return false;
+        }
+        if (wanted.kind() == ResolvedType.Kind.WILDCARD) {
+            // A bounded wildcard takes a class within its bound: below it for extends, above it for super.
+            Class<?> bound = resolvedRawClass(wanted);
+            return ((WildcardType) wanted.declaredType()).getLowerBounds().length == 1
+                    ? !givenClass.isAssignableFrom(bound)
+                    : !bound.isAssignableFrom(givenClass);
+        }
+        if (wanted.kind() != ResolvedType.Kind.CLASS && wanted.kind() != ResolvedType.Kind.PARAMETERIZED) {
+            return false;
+        }
+        if (givenClass != wanted.rawClass()) {
+            return true;
+        }
+        if (given instanceof ParameterizedType givenType && wanted.kind() == ResolvedType.Kind.PARAMETERIZED) {
+            Type[] givenArguments = givenType.getActualTypeArguments();
+            for (int i = 0; i < givenArguments.length; i++) {
+                if (certainlyDiffers(givenArguments[i], wanted.arguments().get(i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** The class that a type argument names, or {@code null} for a variable, a wildcard or an array. */
+    private static @Nullable Class<?> argumentClass(Type type) {
+        if (type instanceof Class<?> named) {
+            return named;
+        }
+        return type instanceof ParameterizedType parameterized ? (Class<?>) parameterized.getRawType() : null;
+    }
+
     private Class<?> chooseSubclass(List<Class<?>> subclasses, ResolvedType resolvedType) {
         List<Class<?>> open = new ArrayList<>(subclasses.size());
         for (Class<?> subclass : subclasses) {

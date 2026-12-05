@@ -172,6 +172,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   declared as `Map<K, V>` a mutable `LinkedHashMap`, as a `Set<T>` member already was a `LinkedHashSet`. They were
   unmodifiable views, so a test that added to them threw `UnsupportedOperationException`. The elements and their
   order are unchanged.
+- **Changes generated objects, before 1.0.0:** a sealed member with type arguments, such as `Answer<Integer>`, no
+  longer takes a permitted class whose own arguments for the sealed type differ, such as
+  `Words implements Answer<String>`, whose value made reading the member throw `ClassCastException`. A class
+  that passes on its own type variable or implements the raw type still counts, and a bounded wildcard takes a
+  class within its bound. Such a member that left a class out draws from fewer classes, so its value for a seed changes; a
+  member where every class matches is unchanged. A member that no permitted class matches fails as an
+  unsupported type at its path.
 
 ### Removed
 

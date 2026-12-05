@@ -339,9 +339,22 @@ A sealed root is generated from its seed as a root of the chosen class would be,
 class counts as being generated, so the members of a recursive root leave it out of their choices while
 another class remains. A type override for the chosen class generates it, an enum included. A generic
 subclass takes the type arguments of the declared type: a `Result<String>` member generated as
-`record Ok<T>(T value) implements Result<T>` holds a `String`. The arguments are passed as declared and not
-checked against the subclass. A root is a raw class, so the subclasses of a generic sealed root take no
-arguments, and one that uses its type parameters fails as an unsupported type. The implementation of an
+`record Ok<T>(T value) implements Result<T>` holds a `String`. The arguments are not checked against the
+subclass's own bounds.
+
+A class whose own arguments for the sealed type differ from the member's is left out of the choice: an
+`Answer<Integer>` member never takes `record Words(String value) implements Answer<String>`, whose value would
+not be an `Integer`. Arguments match only when they are the same class, as Java's are invariant, so an
+`Answer<Number>` member does not take a class that is an `Answer<Integer>` either. A bounded wildcard takes a
+class within its bound: `Answer<? extends Number>` takes an `Answer<Integer>`, and `Answer<? super Integer>`
+an `Answer<Number>`. A class is left out only where the difference is certain, so a class that passes on its
+own type variable, as `Ok<T>` does, and one that implements the raw type stay, and a type variable that no
+enclosing object binds, read as its bound, keeps every class. Where no class remains, generation fails as an
+unsupported type at the member's path, whose cause names the `objectOverride` that would give the member a
+value. A member whose classes all match draws as before.
+
+A root is a raw class, so the subclasses of a generic sealed root take no arguments, and one that uses its
+type parameters fails as an unsupported type. The implementation of an
 `objectSubtype` mapping takes the arguments of a generic member in the same way.
 
 A concrete sealed class is generated as itself, and a sealed JDK type, such as
