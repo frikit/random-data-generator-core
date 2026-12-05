@@ -2,7 +2,8 @@
  * Publishing conventions for random-data-generator's published modules.
  *
  * Applies maven-publish + signing, attaches sources/javadoc jars, sets the
- * Automatic-Module-Name manifest attribute, and creates the "mavenJava"
+ * Automatic-Module-Name and Implementation-Version manifest attributes and the
+ * version of the module descriptor, and creates the "mavenJava"
  * publication with the module's Central-Portal-ready POM. Signing activates
  * only when GPG_SIGNING_KEY and GPG_SIGNING_PASSWORD are present in the
  * environment (CI release workflow).
@@ -13,6 +14,7 @@
  * to https://central.sonatype.com.
  */
 import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.jvm.tasks.Jar
 
 plugins {
@@ -55,6 +57,12 @@ afterEvaluate {
             from(rootProject.file("LICENSE")) {
                 into("META-INF")
             }
+        }
+
+        // The version of the module descriptor (javac --module-version), which the library reads on the
+        // module path, where a class has no manifest version (GenerationRecipe.currentLibraryVersion).
+        tasks.named<JavaCompile>("compileJava").configure {
+            options.javaModuleVersion.set(project.version.toString())
         }
 
         tasks.named<Jar>("jar").configure {

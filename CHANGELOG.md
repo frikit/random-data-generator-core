@@ -161,4 +161,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `generateWithNickname`. `DomainGenerator.getLocaleTLD`, which returns the locale's TLD without drawing, is
   `getLocaleTld`. Every remaining method draws as before, so seeded output is unchanged.
 
+### Fixed
+
+- A recipe written by a named-module consumer names the release that wrote it. On the module path
+  `GenerationRecipe.currentLibraryVersion()`, and so the `library-version` line of every recipe, was `development`,
+  because a class of a named module has no manifest version. The module descriptor of the jar now carries the
+  version (`io.github.frikit.rdg@<version>`), and the library reads it there first. On the class path the version
+  comes from the manifest, as before.
+
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main

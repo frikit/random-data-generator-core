@@ -3,7 +3,8 @@
 This Gradle composite verifies Java 21 named-module behavior against the locally published
 `random-data-generator-core` artifact, whose module is `io.github.frikit.rdg`.
 
-- `open-consumer` proves safe constructor and mutable-field access with a qualified `opens` clause.
+- `open-consumer` proves safe constructor and mutable-field access with a qualified `opens` clause, and that
+  on the module path the library reports the version the build resolved, which a recipe records.
 - `closed-consumer` proves that a missing `opens` clause fails with the exact actionable directive.
 
 Run it through `../../scripts/verify_examples_local.sh`, or after publishing the requested version to Maven

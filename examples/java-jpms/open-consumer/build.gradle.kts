@@ -28,3 +28,8 @@ application {
     mainModule.set("io.github.frikit.rdg.examples.jpms.open")
     mainClass.set("io.github.frikit.rdg.examples.jpms.openconsumer.OpenConsumer")
 }
+
+// The consumer checks that the module reports the version this build resolved.
+tasks.named<JavaExec>("run") {
+    args(rdgVersion.get())
+}

@@ -37,11 +37,12 @@ To point the examples at a different artifact version, set `RDG_VERSION` or the 
 Each example's README lists what its tests show.
 
 - Java + Gradle: `examples/java-gradle` — the `Generators` factories, `ObjectModel`, scoped locale data,
-  `ObjectFaker.strict()` fixture diagnostics, the generation report, and sealed interfaces
+  `ObjectFaker.strict()` fixture diagnostics, the generation report, sealed interfaces, and the library version
+  on the class path
 - Java + Maven: `examples/java-maven` — the `Generators` factories, `ObjectModel`,
   `ObjectFaker.strict()` fixture diagnostics, the generation report, and sealed interfaces
-- Java 21 + Gradle named modules: `examples/java-jpms` — qualified `opens` for object generation, and the
-  failure without it
+- Java 21 + Gradle named modules: `examples/java-jpms` — qualified `opens` for object generation, the
+  failure without it, and the library version on the module path
 
 ## Run commands
 
