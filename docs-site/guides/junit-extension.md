@@ -17,7 +17,9 @@ testImplementation("io.github.frikit:random-data-generator-junit:$rdgJavaVersion
 ```
 
 `random-data-generator-junit` is built and tested against JUnit 6 (Jupiter 6.1) and exposes `junit-jupiter-api`
-as an API dependency; JUnit 5 is not supported. A project that stays on JUnit 5, for example
+as an API dependency; JUnit 5 is not supported. Each release is built and tested against one JUnit version, which
+the [versioning policy](https://github.com/frikit/random-data-generator-java/blob/main/VERSIONING.md#platform-requirements)
+of random-data-generator-java names; earlier versions of JUnit 6 are untested. A project that stays on JUnit 5, for example
 through Spring Boot 3.5 dependency management, can still pass a seeded `GeneratorConfig` from
 `random-data-generator-core` to its generators.
 
@@ -79,10 +81,13 @@ random-data-generator: test 'totalsAreNonNegative(GeneratorConfig)' failed with 
 random-data-generator: recipe clock 2026-09-27T08:25:06.360709Z (Europe/London) was read when the failure was reported; the test ran with a live clock, so time-relative data may not replay exactly. Set rdg.junit.snapshot-clock=true for time-sensitive tests.
 Replay with Gradle: RDG_JUNIT_RECIPE=base64:... ./gradlew test --tests 'com.example.OrderServiceTest' --rerun
 Replay with Maven: mvn test -Dtest='com.example.OrderServiceTest' -Drdg.junit.recipe=base64:...
+random-data-generator: the replay commands are written for sh, bash and zsh; in PowerShell or cmd.exe, set the same environment variables and properties in that shell's syntax.
 Replay recipe:
 format=rdg-recipe
 ...
 ```
+
+The seeds are written in ASCII digits whatever the default locale, so the hint is always a Java literal.
 
 ### How the failure line names an invocation
 
@@ -109,6 +114,47 @@ no generated value depends on it. To print JUnit's display name instead, set
 `rdg.junit.redact-invocation-names=false` (`RDG_JUNIT_REDACT_INVOCATION_NAMES=false`); `true` is
 the default, and other values are rejected.
 
+### Failures outside a test method
+
+JUnit reports some failures for a class or a `@TestFactory` method instead of a test. The extension reports
+the seed of those in the same form, with the report entries and the replay commands, once each:
+
+- A failing `@BeforeAll` or `@AfterAll` method, or a failing constructor under `@TestInstance(PER_CLASS)`,
+  reports the [class-scoped seed](#test-method-and-class-scoped-configurations) of its class. Its replay
+  commands set only `RDG_JUNIT_CLASS_RECIPE` (Maven: `-Drdg.junit.class-recipe`), so the tests of the replay
+  keep the seeds they would have had:
+
+  ```text
+  random-data-generator: a @BeforeAll method of 'DiscountTest' failed with class-scoped seed -4291135988941929283. Annotate 'DiscountTest' with @RdgSeed(-4291135988941929283L) to reproduce this run.
+  ```
+
+- A failing `@TestFactory` method, and a failing constructor, `@BeforeEach` or `@AfterEach` method that runs
+  for it, report the seed of the `@TestFactory` method, as a failing test does.
+- A dynamic test that throws reports the seed of its `@TestFactory` method. It is named by that method and its
+  position, `[2]`, or `[2.1]` inside a dynamic container, and by its display name with
+  `rdg.junit.redact-invocation-names=false`. JUnit shows an extension that a dynamic test threw, and not how it
+  ended, so this report says `threw an exception` where the others say `failed`. It is printed also when the
+  `InvocationInterceptor` of an extension registered before `RdgExtension` consumes the exception and the
+  dynamic test passes:
+
+  ```text
+  random-data-generator: dynamic test 'generated(RandomDataGenerator) [2]' threw an exception with seed 8155926046530546882. Annotate its @TestFactory method with @RdgSeed(8155926046530546882L) to reproduce this run.
+  ```
+
+Apart from a dynamic test, only a failure is reported. An aborted method, such as one whose assumption failed,
+reports nothing, and so does an exception that another `LifecycleMethodExecutionExceptionHandler` consumes or
+turns into an abort; an abort that another extension turns into a failure is reported as that failure. The
+extension decides this when JUnit closes the class or the `@TestFactory` method, so these reports appear then,
+not when the method throws. A class that fails with an exception that none of its methods threw, for example
+in another extension's callback after a handler recovered from a `@BeforeAll` method, is reported without a
+method, as `'DiscountTest' failed with class-scoped seed ...`. A dynamic test that is aborted reports nothing.
+
+Four failures stay unreported, because JUnit shows them to no extension: a `@MethodSource` factory that
+throws or whose stream fails, a `@TestFactory` method whose stream of dynamic tests fails while JUnit reads it,
+the factory of a `@ParameterizedClass`, and its `@BeforeParameterizedClassInvocation` and
+`@AfterParameterizedClassInvocation` methods. Where such code must replay, pin its class with `@RdgSeed` or set
+`rdg.junit.seed`.
+
 ## Replay without editing the test source
 
 Copy the printed command when rerunning a CI failure. Both commands carry the complete, redacted
@@ -128,6 +174,26 @@ JVM, not on the forked test JVM, so the value never reaches the extension. In a 
 Gradle build, run the owning project's task (`./gradlew :orders:test --tests ...`) so projects
 without a matching test do not fail the filter; in a multi-module Maven build, add
 `-pl <module>` or `-Dsurefire.failIfNoSpecifiedTests=false`.
+
+The commands are written for `sh`, `bash` and `zsh`, as the failure output says; in PowerShell or cmd.exe, set
+the same environment variables and properties in that shell's syntax. A command replays the failing run where
+it is pasted. A recipe beside a seed override is a configuration error, so when the environment of the failing
+run had `RDG_JUNIT_SEED`, the commands of a failing test start with `env -u RDG_JUNIT_SEED`, which runs them
+without it:
+
+```bash
+env -u RDG_JUNIT_SEED RDG_JUNIT_RECIPE=base64:... ./gradlew test --tests 'com.example.OrderServiceTest' --rerun
+```
+
+A seed from the `rdg.junit.seed` setting is a configuration parameter, which no command line can remove, so
+the failure output then names it as the setting to remove before a replay:
+
+```text
+random-data-generator: this run took its seed from rdg.junit.seed, and a replay recipe beside a seed is a configuration error. Remove rdg.junit.seed, which is a JUnit configuration parameter, a system property of the test JVM or an entry of junit-platform.properties, before you run a replay command.
+```
+
+A run with both prints both: the setting took precedence, and once it is removed the variable would be the
+seed beside the recipe.
 
 A replayed recipe must be `rdg-recipe/v3`. A `krandom-recipe` recipe, which kRandom wrote, is a configuration
 error: it replays only with the kRandom release that its `library-version` line names.
@@ -252,6 +318,31 @@ void createSession(GeneratorConfig.Builder builder) {
 }
 ```
 
+### Parameters that Spring or JUnit supply
+
+JUnit fails a parameter that two resolvers support, so the extension leaves a parameter of these three types to
+JUnit or to Spring where they supply it:
+
+- **JUnit:** a parameter that takes an argument of a `@ParameterizedTest`, or of the constructor of a
+  `@ParameterizedClass`, and one with `@AggregateWith`.
+- **Spring:** a parameter that Spring's `SpringExtension`, or a subclass of it, accepts when that extension is
+  registered for the call. The extension then asks that registered extension's own `supportsParameter`, so it
+  follows Spring's rule in the version on the class path: `@Autowired`, `@Qualifier`, `@Value` or a bean
+  override such as `@MockitoBean` on the parameter, and every parameter of a constructor that Spring
+  autowires. It sees a registration through `@ExtendWith` on the test class, an enclosing class or the test
+  method (also through `@SpringBootTest` or the starter's `@RdgTest`), a static `@RegisterExtension` field, and
+  an instance `@RegisterExtension` field where JUnit has registered it. A constructor sees the registrations of
+  its own class and of the classes around it, not those of a `@Nested` class inside it.
+
+Everywhere else the extension resolves every parameter of the three types, whatever annotations it carries, and
+the parameters beside those that Spring or JUnit take still come from the extension. Some registrations are out
+of its sight: a `SpringExtension` registered through the service loader or with `@ExtendWith` on a field or a
+parameter. There, and for a `@BeforeParameterizedClassInvocation` or `@AfterParameterizedClassInvocation`
+method that takes an argument of its class of one of the three types, a parameter that both support fails with
+"Discovered multiple competing ParameterResolvers". Declare Spring's extension in one of the ways above, or
+inject Spring's bean into a field (`@Autowired GeneratorConfig applicationConfig;`), which never competes. The
+Javadoc of `RdgExtension` gives the rule in full.
+
 ## Test-method and class-scoped configurations
 
 Where a parameter is declared decides which configuration it receives:
@@ -348,7 +439,9 @@ Give each thread a session of its own instead, for example `RandomDataGenerator.
 
 JUnit extensions stack, so the extension combines with the starter's `@RdgTest` slice: keep
 the auto-configured beans for application wiring and use the injected `GeneratorConfig`
-parameter for per-test deterministic fixtures.
+parameter for per-test deterministic fixtures. A parameter that Spring supplies, such as an `@Autowired`
+one, is the application's bean, and a plain one beside it is the extension's, as
+[above](#parameters-that-spring-or-junit-supply):
 
 ```java
 @RdgTest
@@ -359,8 +452,9 @@ class UserFixtureTest {
     RdgObjectFakerFactory factory;
 
     @Test
-    void generateUser(GeneratorConfig config) {
-        // factory-driven beans + a per-test reproducible config
+    void generateUser(@Autowired GeneratorConfig applicationConfig, GeneratorConfig config) {
+        // applicationConfig: the starter's bean, from the rdg.* properties
+        // config: this test's seed, reported when the test fails
     }
 }
 ```

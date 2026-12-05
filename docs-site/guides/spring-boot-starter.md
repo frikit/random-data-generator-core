@@ -9,6 +9,9 @@ permalink: /guides/spring-boot-starter/
 Use `random-data-generator-spring-boot-starter` when a Spring Boot 4.x application should get a shared random-data-generator configuration and ready-to-inject generators from application properties.
 
 The starter is built against Spring Boot 4.x and exposes `spring-boot-autoconfigure` transitively, so consumer applications must be on Spring Boot 4.x as well.
+Each release is built and tested against one Spring Boot version; the
+[versioning policy](https://github.com/frikit/random-data-generator-java/blob/main/VERSIONING.md#platform-requirements)
+of random-data-generator-java names it and says what a build on the BOM of an earlier Spring Boot 4 has to do.
 
 ## Dependency
 
@@ -71,6 +74,13 @@ Invalid combinations fail at context startup with an actionable message: a recip
 property it defines, a `rdg.clock-zone` without `rdg.clock`, or malformed recipe/clock
 values.
 
+An invalid pair of string or collection bounds fails at startup with a message that names both properties and
+both values, and says which value is a default. A bound that is valid alone can conflict with the default of
+the other one: with only `rdg.min-string-length=25` set, the message starts
+`Invalid rdg.min-string-length=25 and rdg.max-string-length=20 (the default, as the property is not set): `,
+followed by the reason. An invalid `rdg.object-max-depth` or `rdg.object-null-probability` names its property in
+the same way, as in `Invalid rdg.object-max-depth=0: `.
+
 When the resulting configuration is seed-owned, the starter logs its effective recipe at `INFO` on
 startup, including a ready-to-paste `rdg.recipe=base64:...` value. Without `rdg.clock` the
 recorded clock instant is the startup time; pin `rdg.clock` when replay must reproduce
@@ -95,16 +105,16 @@ import org.springframework.stereotype.Service;
 
 @Service
 class DemoDataService {
-    private final ProviderHub providers;
+    private final Generator<?> emails;
     private final RdgObjectFakerFactory fakers;
 
     DemoDataService(ProviderHub providers, RdgObjectFakerFactory fakers) {
-        this.providers = providers;
+        this.emails = providers.get("person.email", Generator.class);
         this.fakers = fakers;
     }
 
     String email() {
-        return providers.get("person.email", Generator.class).generate().toString();
+        return emails.generate().toString();
     }
 
     UserDto user() {
@@ -114,6 +124,14 @@ class DemoDataService {
 ```
 
 Override any bean when an application needs a custom `GeneratorConfig`, `ProviderHub`, or object faker factory.
+
+The service looks the provider up once and keeps it. Every `ProviderHub.get(...)` call asks the provider's
+factory for a provider, and a factory that builds a new one from the configuration on every call, as the one of
+the built-in `person.email` does, starts the seeded sequence again. With `rdg.seed` set,
+`providers.get("person.email", Generator.class).generate()` in a request handler therefore returns the same
+value on every call, while a provider kept in a field gives the sequence of the seed. A factory that a
+[customizer](#registering-providers) registers decides this for itself: one that returns the same generator on
+every call continues it.
 
 ### Seeded factories and named streams
 
@@ -209,7 +227,9 @@ The starter itself does not depend on Jackson. Spring Boot 4 defaults to **Jacks
 (`tools.jackson`), and the separate `random-data-generator-jackson` module is a Jackson 3 module too. When Spring
 Boot auto-configures Jackson (`spring-boot-jackson`), it builds a `JsonMapper` and registers every
 `JacksonModule` bean with it, so a `RdgJacksonModule` bean makes Boot's mapper serialize random-data-generator
-schemas as JSON Schema:
+schemas as JSON Schema. The module writes that document whole and with Jackson's defaults, so Boot's inclusion
+rules, serializers and modules do not apply inside it; see
+[the document is written whole]({{ '/guides/jackson-integration/' | relative_url }}#the-document-is-written-whole):
 
 ```java
 @Configuration(proxyBeanMethods = false)
