@@ -15,7 +15,8 @@ import java.time.LocalDate;
  *
  * @param orderNumber     order identifier
  * @param status          order lifecycle status
- * @param orderedOn       order creation date
+ * @param orderedOn       order creation date; {@link OrderInfoGenerator} draws it from the two years before the
+ *                        configured clock's day, from the same day two years earlier to yesterday
  * @param currencyCode    ISO currency code
  * @param quantity        purchased quantity
  * @param unitPrice       single-item price

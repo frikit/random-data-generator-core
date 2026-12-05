@@ -136,6 +136,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   of `rdg/commerce/formats/default.txt` is `{adjective} {product} in {color}.`; it serves `en_US` and every locale
   without a commerce format of its own, and `CommerceDataProvider.getProductDescriptionFormat()` returns it. The
   words drawn are the same, and the formats of the other locales are unchanged.
+- **Changes seeded values, before 1.0.0:** `OrderInfoGenerator` places an order in the two years before the
+  configured clock's day: `OrderInfo.orderedOn` is from the same day two years earlier to yesterday, in the clock's
+  zone. It was any day from 1970 to 2100, whatever the clock, so more than half of the orders, and of the shipments,
+  invoices and payments built on them, were in the future, including ones whose status said they had happened. With
+  seed 42 and a clock on 2026-06-15 the first two orders are dated `2024-09-18` and `2024-10-06`. The dates that
+  `ShipmentInfoGenerator`, `InvoiceInfoGenerator` and `PaymentInfoGenerator` derive from it keep their rules
+  (shipped up to two days after the order, issued up to four days after it, and so on), so they follow it, and a
+  few of them, such as a delivery date, can fall after the clock's day. Every seeded `orderedOn` changes, with the
+  derived dates of those records; their other members keep their values. The order date now follows the clock, so
+  fix it with `GeneratorConfig.Builder.clock` when a seed must give the same dates on another day.
 
 ### Removed
 
