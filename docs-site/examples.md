@@ -20,7 +20,7 @@ PhoneNumberGenerator phones = new PhoneNumberGenerator(cfg);
 StreetAddressGenerator addresses = new StreetAddressGenerator(cfg);
 
 Map<String, Object> user = Map.of(
-        "id", Generators.ofUuid().generate().toString(),
+        "id", Generators.ofUuid(cfg).generate().toString(),
         "name", names.generate(),
         "email", emails.generate(),
         "phone", phones.generate(),
@@ -62,14 +62,17 @@ assert payment.billingAddress().equals(payment.payer().address());
 ```java
 Field f = Generators.ofField(cfg);
 
-Schema orders = Generators.ofSchema(cfg, Map.of(
-        "orderId", f.bind("code.uuid"),
-        "customer", f.bind("person.full_name"),
-        "email", f.bind("person.email"),
-        "currency", f.bind("finance.currency"),
-        "amount", f.bind("finance.money"),
-        "shipTo", f.bind("address.street_address")
-));
+// A schema keeps the order of the map it is given: a LinkedHashMap fixes the column order,
+// where Map.of(...) would give another order in another JVM run.
+Map<String, SchemaValueProvider> columns = new LinkedHashMap<>();
+columns.put("orderId", f.bind("code.uuid"));
+columns.put("customer", f.bind("person.full_name"));
+columns.put("email", f.bind("person.email"));
+columns.put("currency", f.bind("finance.currency"));
+columns.put("amount", f.bind("finance.money"));
+columns.put("shipTo", f.bind("address.street_address"));
+
+Schema orders = Generators.ofSchema(cfg, columns);
 
 List<Map<String, @Nullable Object>> batch = orders.nextRecords(50);
 ```
