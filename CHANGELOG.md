@@ -179,6 +179,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   class within its bound. Such a member that left a class out draws from fewer classes, so its value for a seed changes; a
   member where every class matches is unchanged. A member that no permitted class matches fails as an
   unsupported type at its path.
+- **Breaking, before 1.0.0:** a sorted set, a sorted map or a `PriorityQueue` of elements that are not
+  `Comparable` is ordered by the elements' `toString()` only where that text is the same in every run: a JDK type,
+  or a record that keeps the `toString()` Java generates, whose components are primitives, enums, JDK types or such
+  records. A record that holds an array, whose text holds the array's identity hash code, and a class or record
+  that writes its own `toString()` now fail as an unsupported type at the member's path, where the same seed could
+  give a different order before. Orders that were already the same in every run are unchanged.
 
 ### Removed
 

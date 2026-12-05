@@ -47,6 +47,8 @@ import java.lang.reflect.AnnotatedType;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
@@ -79,6 +81,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.GregorianCalendar;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
@@ -1493,20 +1496,88 @@ final class FieldGeneratorResolver {
     }
 
     /**
-     * Sorted containers need an element order. Comparable elements use their natural order and
-     * other types their value-based {@code toString()}. Types that only inherit
-     * {@link Object#toString()} would be ordered by identity hash codes, which differ between runs.
+     * Sorted containers need an element order. Comparable elements use their natural order and other
+     * types their {@code toString()}, where the library can vouch for that text, as
+     * {@link #hasCertainText} decides. Other text may hold an identity hash code, such as that of an array
+     * in a record's text, which differs between runs, so the order would too.
      */
     static boolean hasDeterministicOrder(ResolvedType elementType) {
         Class<?> type = resolvedRawClass(elementType);
-        return Comparable.class.isAssignableFrom(type) || overridesToString(type);
+        return Comparable.class.isAssignableFrom(type)
+                || overridesToString(type) && hasCertainText(elementType, new HashSet<>());
+    }
+
+    /**
+     * Whether a type's {@code toString()} is a function of its value that the library knows: a primitive,
+     * a JDK type that keeps the JDK's text, an enum's name among them, whose type arguments qualify too,
+     * as a collection's text holds its elements', or a record that keeps the text Java generates for it,
+     * whose components all qualify. A class's own text, {@link Object#toString()} and an array's text do
+     * not qualify.
+     */
+    private static boolean hasCertainText(ResolvedType type, Set<Class<?>> seen) {
+        ResolvedType resolved = mostSpecific(type);
+        Class<?> raw = resolved.rawClass();
+        if (raw == null) {
+            return false;
+        }
+        if (raw.isPrimitive()) {
+            return true;
+        }
+        Method toString = toStringMethod(raw);
+        if (raw.isRecord()) {
+            return recordHasCertainText(raw, resolved, Objects.requireNonNull(toString), seen);
+        }
+        // An interface declares no toString() of its own; a JDK one is generated as a JDK class.
+        Class<?> writer = toString == null ? raw : toString.getDeclaringClass();
+        if (writer == Object.class || writer.getClassLoader() != null) {
+            return false;
+        }
+        for (ResolvedType argument : resolved.arguments()) {
+            if (!hasCertainText(argument, seen)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Whether a record keeps the {@code toString()} that Java generates, which is final, and whose text
+     * is its components' text. A record already being checked, a component of its own type, qualifies
+     * if the rest does.
+     */
+    private static boolean recordHasCertainText(
+            Class<?> record, ResolvedType resolved, Method toString, Set<Class<?>> seen) {
+        if (!Modifier.isFinal(toString.getModifiers())) {
+            return false;
+        }
+        if (!seen.add(record)) {
+            return true;
+        }
+        Map<TypeVariable<?>, Type> bindings = new HashMap<>();
+        TypeVariable<?>[] parameters = record.getTypeParameters();
+        for (int i = 0; i < resolved.arguments().size(); i++) {
+            bindings.put(
+                    parameters[i], mostSpecific(resolved.arguments().get(i)).declaredType());
+        }
+        for (RecordComponent component : record.getRecordComponents()) {
+            if (!hasCertainText(ResolvedType.resolve(component.getGenericType(), bindings), seen)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean overridesToString(Class<?> type) {
+        Method toString = toStringMethod(type);
+        return toString != null && toString.getDeclaringClass() != Object.class;
+    }
+
+    /** A type's public {@code toString()}, or {@code null} for an interface, which declares none. */
+    private static @Nullable Method toStringMethod(Class<?> type) {
         try {
-            return type.getMethod("toString").getDeclaringClass() != Object.class;
+            return type.getMethod("toString");
         } catch (NoSuchMethodException interfaceWithoutToString) {
-            return false;
+            return null;
         }
     }
 
@@ -2497,7 +2568,7 @@ final class FieldGeneratorResolver {
             }
             ResolvedType elem = containerArgument(genericType, Set.class, 0);
             if (isSortedContainer(rawType) && !hasDeterministicOrder(elem)) {
-                return unsupported(trace, rawType, genericType, ownerType, fieldName, currentDepth);
+                return unordered(trace, rawType, genericType, ownerType, fieldName, currentDepth, elem);
             }
             GenerationReporter.collection(trace, rawType);
             int elementCount = nextCollectionSize(bvConstraints);
@@ -2551,7 +2622,7 @@ final class FieldGeneratorResolver {
             }
             ResolvedType elem = containerArgument(genericType, containerContract, 0);
             if (isSortedContainer(rawType) && !hasDeterministicOrder(elem)) {
-                return unsupported(trace, rawType, genericType, ownerType, fieldName, currentDepth);
+                return unordered(trace, rawType, genericType, ownerType, fieldName, currentDepth, elem);
             }
             GenerationReporter.collection(trace, rawType);
             int elementCount = nextCollectionSize(bvConstraints);
@@ -2588,7 +2659,7 @@ final class FieldGeneratorResolver {
         ResolvedType k = containerArgument(genericType, Map.class, 0);
         ResolvedType v = containerArgument(genericType, Map.class, 1);
         if (isSortedContainer(rawType) && !hasDeterministicOrder(k)) {
-            return unsupported(trace, rawType, genericType, ownerType, fieldName, currentDepth);
+            return unordered(trace, rawType, genericType, ownerType, fieldName, currentDepth, k);
         }
         GenerationReporter.collection(trace, rawType);
         Map<Object, Object> map;
@@ -2651,6 +2722,30 @@ final class FieldGeneratorResolver {
     }
 
     /** An unsupported type, reported as a fallback before the failure policy decides. */
+    /** A sorted container whose elements have no order that is the same in every run. */
+    private @Nullable Object unordered(
+            GenerationReporter.@Nullable Trace trace,
+            Class<?> rawType,
+            Type genericType,
+            Class<?> ownerType,
+            String fieldName,
+            int currentDepth,
+            ResolvedType elementType) {
+        GenerationReporter.fallback(trace, rawType, GenerationDecision.UNSUPPORTED_TYPE);
+        return handleUnsupportedType(
+                rawType,
+                genericType,
+                ownerType,
+                fieldName,
+                currentDepth,
+                new UnsupportedOperationException("A sorted container needs an order for "
+                        + mostSpecific(elementType).declaredType().getTypeName()
+                        + ", which is not Comparable and whose toString() may differ between runs; make it"
+                        + " Comparable, keep the toString() Java generates for a record of such values, or give"
+                        + " the member a value with objectOverride(" + ownerType.getSimpleName() + ".class, \""
+                        + fieldName + "\", generator)"));
+    }
+
     private @Nullable Object unsupported(
             GenerationReporter.@Nullable Trace trace,
             Class<?> rawType,

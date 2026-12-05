@@ -68,6 +68,13 @@ enums, arrays, `Optional`, nested objects and sealed types, a member may be a co
   is a `LinkedHashMap`, and `Queue<T>` is an `ArrayDeque`; a sorted interface is a `TreeSet` or a `TreeMap`. A
   concrete class, such as `LinkedList<T>`, is that class. Every one of them is mutable, so a test can add to
   what it was given.
+- A sorted set, a sorted map's keys and a `PriorityQueue` keep the natural order of `Comparable` elements.
+  Other elements are ordered by their `toString()` only where that text is the same in every run: a JDK
+  type, such as `Locale`, or a record that keeps the `toString()` Java generates for it, whose components are
+  primitives, enums without a `toString()` of their own, JDK types or such records. A record that holds an
+  array is not, because Java writes the array's identity hash code into its text, and neither is a class
+  that writes its own text. Such a member fails as an unsupported type at its path, before any element is
+  generated, with a cause that says how to give it an order.
 - A `Locale` is one of the locales the library supports (`SupportedLocale`), and a `java.util.Currency` a
   currency of the configured locale.
 
