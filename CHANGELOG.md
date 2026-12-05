@@ -150,6 +150,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `America/New_York`, `America/Chicago`, `America/Denver` and `America/Los_Angeles` for the United States. Its
   order changed from one run of the JVM to the next, so the first zone of the set, or the set printed, differed
   between runs. It still returns an unmodifiable `Set` of the same zones, and no generated value changes.
+- **Changes seeded values, before 1.0.0:** `CommerceGenerator.generatePrice(min, max)` and
+  `DurationGenerator.between(min, max)` stay within their bounds. `generatePrice` rounds a bound with more than two
+  decimal places inward, the lower one up and the upper one down to a whole cent, before it draws, and rejects a
+  range that then holds no cent: `generatePrice(1.005, 1.014)` always gives `1.01`, and `[1.234, 1.236]` fails with
+  an `IllegalArgumentException`. It rounded only the drawn price, which could leave the range: `[1.005, 1.006]` gave
+  `1.01`, above the maximum, and `[0.001, 0.002]` gave `0.00`. `between` rounds a bound with a fraction of a second
+  inward to whole seconds, and rejects a range that then holds no whole second: `between(1.5 s, 3.9 s)` gives 2 or
+  3 seconds, and `[1.5 s, 1.9 s]` fails. It truncated both bounds, so `between(1.5 s, 1.9 s)` gave one second,
+  below the minimum. Bounds of whole cents, and of whole seconds, keep their seeded values, as do
+  `generatePrice()`, `generate()` and `betweenSeconds`; seeded values change only for a price bound with more than
+  two decimal places and a duration `min` with a fraction of a second.
 
 ### Removed
 

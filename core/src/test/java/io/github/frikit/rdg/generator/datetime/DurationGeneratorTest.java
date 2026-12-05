@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -78,14 +80,67 @@ class DurationGeneratorTest {
     }
 
     @Test
-    @DisplayName("between(Duration,Duration) truncates sub-second components")
-    void betweenDurationTruncatesNanos() {
-        DurationGenerator gen = new DurationGenerator();
+    @DisplayName("between(Duration,Duration) rounds the lower bound up and the upper bound down to whole seconds")
+    void betweenDurationRoundsBoundsInward() {
+        DurationGenerator gen =
+                new DurationGenerator(GeneratorConfig.builder().seed(42L).build());
         Duration min = Duration.ofSeconds(5).plusNanos(900_000_000);
         Duration max = Duration.ofSeconds(6).plusNanos(100_000_000);
-        Duration result = gen.between(min, max);
-        assertEquals(Duration.ofSeconds(result.toSeconds()), result);
-        assertTrue(result.toSeconds() >= 5 && result.toSeconds() <= 6);
+        for (int i = 0; i < 100; i++) {
+            assertEquals(Duration.ofSeconds(6), gen.between(min, max));
+            Duration d = gen.between(Duration.ofMillis(1_500), Duration.ofMillis(3_900));
+            assertTrue(d.equals(Duration.ofSeconds(2)) || d.equals(Duration.ofSeconds(3)), d.toString());
+        }
+        assertEquals(Duration.ofSeconds(7), gen.between(Duration.ofMillis(6_001), Duration.ofSeconds(7)));
+        assertEquals(Duration.ofSeconds(7), gen.between(Duration.ofSeconds(7), Duration.ofMillis(7_999)));
+    }
+
+    @Test
+    @DisplayName("between(Duration,Duration) rejects a range that holds no whole second")
+    void betweenDurationWithoutAWholeSecondIsRejected() {
+        DurationGenerator gen = new DurationGenerator();
+        Duration[][] ranges = {
+            {Duration.ofMillis(1_500), Duration.ofMillis(1_900)},
+            {Duration.ofMillis(900), Duration.ofMillis(950)},
+            {Duration.ofMillis(1), Duration.ofMillis(1)},
+            {Duration.ofSeconds(Long.MAX_VALUE, 1), Duration.ofSeconds(Long.MAX_VALUE, 999_999_999)}
+        };
+        for (Duration[] range : ranges) {
+            IllegalArgumentException failure =
+                    assertThrows(IllegalArgumentException.class, () -> gen.between(range[0], range[1]));
+            assertEquals("[" + range[0] + ", " + range[1] + "] holds no whole second", failure.getMessage());
+        }
+    }
+
+    @Test
+    @DisplayName("between(Duration,Duration) reaches the largest whole second")
+    void betweenDurationAtTheLargestSecond() {
+        DurationGenerator gen = new DurationGenerator();
+        Duration largest = Duration.ofSeconds(Long.MAX_VALUE);
+        assertEquals(largest, gen.between(largest, Duration.ofSeconds(Long.MAX_VALUE, 999_999_999)));
+        assertEquals(
+                largest,
+                gen.between(
+                        Duration.ofSeconds(Long.MAX_VALUE - 1, 1), Duration.ofSeconds(Long.MAX_VALUE, 999_999_999)));
+    }
+
+    @Test
+    @DisplayName("between(Duration,Duration) keeps the seeded values of whole-second bounds")
+    void seededBetweenWholeSeconds() {
+        DurationGenerator gen =
+                new DurationGenerator(GeneratorConfig.builder().seed(42L).build());
+        List<Duration> durations = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            durations.add(gen.between(Duration.ofMinutes(5), Duration.ofMinutes(15)));
+        }
+        assertEquals(
+                List.of(
+                        Duration.parse("PT10M4S"),
+                        Duration.parse("PT7M17S"),
+                        Duration.parse("PT7M36S"),
+                        Duration.parse("PT6M8S"),
+                        Duration.parse("PT9M56S")),
+                durations);
     }
 
     @Test
