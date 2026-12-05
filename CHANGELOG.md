@@ -95,6 +95,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   these two calls changes, and so does each later value of the same generator, which now follows one draw (`HSL`)
   or two (`HSLA`) where it followed four or five. The other formats, `generateGrayscale()` and
   `generate(ColorFormat)` keep their values.
+- **Changes seeded values, before 1.0.0:** `DateGenerator.generateTimestamp()` and `generateUnixTime()`, and the
+  `datetime.timestamp` provider that calls them, give midnight UTC of the generated date. They converted the date
+  in the zone of the configured clock, which by default is the JVM's default time zone, so one seed gave another
+  timestamp on each machine: seed 42 gave `798249600` in UTC, `798274800` in `America/Los_Angeles` and
+  `798228900` in `Asia/Kathmandu`, and now gives `798249600` in all of them. The values are those a UTC clock
+  gave before, from `0` to `4133894400` in steps of one day; under a clock in another zone each value moves by
+  that zone's offset. The dates themselves are unchanged.
 
 ### Removed
 

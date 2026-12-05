@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
+import java.time.ZoneOffset;
 import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
@@ -49,7 +50,7 @@ import java.util.Random;
  * <p><strong>Timestamps:</strong>
  * <pre>{@code
  * DateGenerator gen = new DateGenerator();
- * long timestamp = gen.generateTimestamp();  // Unix timestamp in seconds
+ * long timestamp = gen.generateTimestamp();  // Unix timestamp in seconds, midnight UTC of a date
  * }</pre>
  *
  * <p><strong>Constrained Dates:</strong>
@@ -276,22 +277,25 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
     }
 
     /**
-     * Generates a random Unix timestamp in seconds.
-     * <p>Range: January 1, 1970 to December 31, 2100
+     * Generates a random Unix timestamp in seconds: midnight UTC of a generated date.
+     *
+     * <p>The date is converted in UTC, never in the configured clock's zone or the JVM's default time zone,
+     * so the same seed gives the same timestamp wherever it runs.
+     *
+     * <p>Range: {@code 0} (January 1, 1970) to {@code 4133894400} (December 31, 2100), in steps of one
+     * day. A generator built with {@link #DateGenerator(LocalDate, LocalDate)} gives the midnights of its
+     * own range, which are negative before 1970.
      *
      * @return a Unix timestamp
      */
     public long generateTimestamp() {
-        LocalDate date = generate();
-        // Use midnight for the timestamp
-        LocalDateTime dateTime = date.atStartOfDay();
-        return dateTime.atZone(clock.getZone()).toEpochSecond();
+        return generate().atStartOfDay(ZoneOffset.UTC).toEpochSecond();
     }
 
     /**
      * Alias for {@link #generateTimestamp()} to match Faker-style unix-time naming.
      *
-     * @return Unix timestamp in seconds
+     * @return Unix timestamp in seconds, midnight UTC of a generated date
      */
     public long generateUnixTime() {
         return generateTimestamp();

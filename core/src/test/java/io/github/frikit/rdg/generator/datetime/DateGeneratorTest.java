@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -188,14 +189,15 @@ class DateGeneratorTest {
 
     @Test
     void testGenerateTimestamp() {
-        DateGenerator generator = new DateGenerator();
-        long timestamp = generator.generateTimestamp();
-        assertTrue(timestamp > 0, "Timestamp should be positive");
-        long minTimestamp =
-                LocalDate.of(1970, 1, 1).atStartOfDay(ZoneId.systemDefault()).toEpochSecond();
-        long maxTimestamp =
-                LocalDate.of(2100, 12, 31).atStartOfDay(ZoneId.systemDefault()).toEpochSecond();
-        assertTrue(timestamp >= minTimestamp && timestamp <= maxTimestamp, "Timestamp out of range: " + timestamp);
+        DateGenerator generator =
+                new DateGenerator(GeneratorConfig.builder().seed(42L).build());
+        long lastDay = LocalDate.of(2100, 12, 31).atStartOfDay(ZoneOffset.UTC).toEpochSecond();
+        assertEquals(4_133_894_400L, lastDay);
+        for (int i = 0; i < 1_000; i++) {
+            long timestamp = generator.generateTimestamp();
+            assertTrue(timestamp >= 0 && timestamp <= lastDay, "Timestamp out of range: " + timestamp);
+            assertEquals(0, timestamp % 86_400, "Timestamp should be a midnight in UTC: " + timestamp);
+        }
     }
 
     @Test
@@ -343,14 +345,30 @@ class DateGeneratorTest {
     }
 
     @Test
-    void testTimestampUsesConfiguredClockZone() {
-        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("America/Los_Angeles"));
-        GeneratorConfig config =
-                GeneratorConfig.builder().seed(556L).clock(clock).build();
-        LocalDate generatedDate = new DateGenerator(config).generate();
+    void testTimestampIsMidnightUtcOfTheDateInEveryClockZone() {
+        for (String zone : new String[] {"UTC", "Pacific/Kiritimati", "America/Los_Angeles", "Asia/Kathmandu"}) {
+            Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of(zone));
+            GeneratorConfig config =
+                    GeneratorConfig.builder().seed(42L).clock(clock).build();
+            LocalDate generatedDate = new DateGenerator(config).generate();
 
-        long expected = generatedDate.atStartOfDay(clock.getZone()).toEpochSecond();
-        assertEquals(expected, new DateGenerator(config).generateTimestamp());
+            assertEquals(LocalDate.of(1995, 4, 19), generatedDate, zone);
+            assertEquals(798_249_600L, new DateGenerator(config).generateTimestamp(), zone);
+            assertEquals(798_249_600L, new DateGenerator(config).generateUnixTime(), zone);
+            assertEquals(
+                    generatedDate.atStartOfDay(ZoneOffset.UTC).toEpochSecond(),
+                    new DateGenerator(config).generateTimestamp(),
+                    zone);
+        }
+    }
+
+    @Test
+    void testTimestampOfARangeBeforeTheEpochIsNegative() {
+        LocalDate lastDayOf1969 = LocalDate.of(1969, 12, 31);
+        DateGenerator generator = new DateGenerator(lastDayOf1969, lastDayOf1969);
+
+        assertEquals(-86_400L, generator.generateTimestamp());
+        assertEquals(-86_400L, generator.generateUnixTime());
     }
 
     @Test
