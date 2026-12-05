@@ -7,11 +7,14 @@ package io.github.frikit.rdg.examples.jpms.openconsumer;
 
 import io.github.frikit.rdg.generator.GenerationRecipe;
 import io.github.frikit.rdg.generator.GeneratorConfig;
+import io.github.frikit.rdg.generator.datetime.SqlDateGenerator;
 import io.github.frikit.rdg.generator.object.ObjectGenerator;
+import java.time.LocalDate;
 
 /**
- * Verifies reflective construction from a package opened to the random-data-generator-core module, and that
- * the module knows its own version.
+ * Verifies reflective construction from a package opened to the random-data-generator-core module, that the
+ * module knows its own version, and that a module which requires only it can use the {@code java.sql} values
+ * its generators return.
  */
 public final class OpenConsumer {
 
@@ -24,6 +27,7 @@ public final class OpenConsumer {
      */
     public static void main(String[] args) {
         verifyLibraryVersion(args[0]);
+        verifySqlTypesAreReadable();
 
         GeneratorConfig config = GeneratorConfig.builder()
                 .objectOverride(String.class, () -> "jpms-value")
@@ -34,6 +38,19 @@ public final class OpenConsumer {
                 || !"jpms-value".equals(fixture.constructorValue)
                 || !"jpms-value".equals(fixture.mutableValue)) {
             throw new AssertionError("Qualified opens did not permit safe reflective construction");
+        }
+    }
+
+    /**
+     * This module does not require {@code java.sql} itself: it reads {@code java.sql.Date} because
+     * {@code io.github.frikit.rdg} requires that module transitively.
+     */
+    private static void verifySqlTypesAreReadable() {
+        LocalDate min = LocalDate.of(2020, 1, 1);
+        LocalDate max = LocalDate.of(2020, 12, 31);
+        LocalDate date = new SqlDateGenerator(min, max).generate().toLocalDate();
+        if (date.isBefore(min) || date.isAfter(max)) {
+            throw new AssertionError("A generated java.sql.Date is outside its range: " + date);
         }
     }
 

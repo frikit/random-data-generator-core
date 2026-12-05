@@ -92,8 +92,8 @@ japicmp compares the `random-data-generator-core` jar with the released jar from
 on any binary- or source-incompatible change to public or protected API in the packages that the released
 module descriptor exports. Packages that it does not export are not checked. Each of these packages must
 stay exported, the module keeps its JPMS name, and it keeps each `requires transitive` of the released
-descriptor: a module that requires `io.github.frikit.rdg` reads `org.jspecify` through it, and would stop
-compiling without it. The full report is in
+descriptor: a module that requires `io.github.frikit.rdg` reads `java.sql` and `org.jspecify` through it,
+and would stop compiling without them. The full report is in
 `build/reports/api-compatibility/core/`. The integration modules in the `random-data-generator-java`,
 `-kotlin` and `-scala` repositories run their own checks.
 
@@ -113,7 +113,7 @@ A failure names each broken declaration on its own line:
 
 ```text
 random-data-generator-core breaks the 1.0.0 public API (3 incompatible changes):
-  org.jspecify: no longer required transitively by module io.github.frikit.rdg
+  java.sql: no longer required transitively by module io.github.frikit.rdg
   io.github.frikit.rdg.generator.color.ColorGenerator#generateColorName(): METHOD_RETURN_TYPE_CHANGED (breaks binary and source)
   io.github.frikit.rdg.generator.color.ColorGenerator#generateSafeColorName(): METHOD_REMOVED (breaks binary and source)
 ```
