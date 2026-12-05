@@ -128,6 +128,27 @@ class StreetAddressGeneratorTest {
     }
 
     @Test
+    @DisplayName("a locale without a country ends a full address with the display name of an ISO 3166-1 country")
+    void languageOnlyLocaleNamesAnIsoCountry() {
+        Locale locale = new Locale("it");
+        Set<String> names = new HashSet<>();
+        for (String code : Locale.getISOCountries()) {
+            names.add(", " + new Locale("", code).getDisplayCountry(locale));
+        }
+        StreetAddressGenerator gen = new StreetAddressGenerator(
+                GeneratorConfig.builder().locale(locale).seed(42L).build());
+
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 300; i++) {
+            String address = gen.generateFullAddress();
+            String name = names.stream().filter(address::endsWith).findFirst().orElse(null);
+            assertNotNull(name, address);
+            seen.add(name);
+        }
+        assertTrue(seen.size() > 100, "countries drawn: " + seen.size());
+    }
+
+    @Test
     @DisplayName("locale-specific German street names appear")
     void germanLocaleNames() {
         StreetAddressGenerator gen = new StreetAddressGenerator(Locale.GERMANY);

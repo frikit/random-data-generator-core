@@ -269,7 +269,8 @@ public final class StreetAddressGenerator implements Generator<String> {
      * the state (its code where it has one) and the postal code come from one place, so they agree.
      * Elsewhere they are drawn independently from the locale's city and state data and its
      * postal-code format. The country is the locale's country; a locale without one takes the
-     * country of its postal places, and without those a random country.
+     * country of its postal places, and without those a random ISO 3166-1 country, named in the locale's
+     * language.
      *
      * @return full address string
      */
@@ -292,7 +293,7 @@ public final class StreetAddressGenerator implements Generator<String> {
             sb.append(" ").append(postalCodeGenerator.generate());
         }
         if (country != null) {
-            sb.append(", ").append(country.name());
+            sb.append(", ").append(country.next().name());
         }
         return sb.toString();
     }

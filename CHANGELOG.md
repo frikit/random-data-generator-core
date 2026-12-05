@@ -211,5 +211,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - A UK postcode whose outward code ends in a letter drew that letter from the letters of the inward code. It now
     draws one the position allows: `ABCDEFGHJKPSTUW` in third place (`A9A`) and `ABEHMNPRVWXY` in fourth (`AA9A`).
     Under seed 42, `WC0E 6SE` becomes `WC0R 6SE`; the other four layouts do not change.
+- **Changes seeded output, before 1.0.0:** for a locale without a country and without postal places, such as `it`,
+  `AddressInfoGenerator` drew the country's name and its code separately, so an address could name Uganda with the
+  code `GL`. It now draws one ISO 3166-1 country for each address: `AddressInfo.countryAbbr()` is its code and
+  `AddressInfo.country()` its name in the locale's language, as the JDK gives it, which seed 42 in `it` gives as
+  `Isole Åland` and `AX`. `StreetAddressGenerator.generateFullAddress()` names the country the same way. The name
+  no longer comes from the locale's country list (`Vocabulary.COUNTRY`), so a registered list does not name it, and
+  an address draws one number for its country where `AddressInfoGenerator` drew two. Locales with a country, and
+  those that resolve postal places, such as `en` and `de`, do not change.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main
