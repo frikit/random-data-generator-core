@@ -93,8 +93,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   level as a share of 255 in whole percent. They returned a random colour, `hsl(3,4%,89%)` and
   `hsla(3,4%,89%,0.309)` for that seed, from three more draws that the gray did not use. Every seeded value of
   these two calls changes, and so does each later value of the same generator, which now follows one draw (`HSL`)
-  or two (`HSLA`) where it followed four or five. The other formats, `generateGrayscale()` and
-  `generate(ColorFormat)` keep their values.
+  or two (`HSLA`) where it followed four or five; with a caller-owned `Random`, every later value of the shared
+  sequence shifts by those draws. The other formats, `generateGrayscale()` and `generate(ColorFormat)` keep their
+  values.
 - **Changes seeded values, before 1.0.0:** `DateGenerator.generateTimestamp()` and `generateUnixTime()`, and the
   `datetime.timestamp` provider that calls them, give midnight UTC of the generated date. They converted the date
   in the zone of the configured clock, which by default is the JVM's default time zone, so one seed gave another
@@ -110,8 +111,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   follow, as `past(3650)` and `future(3650)`. Every seeded value of the four methods changes, as the range they
   draw from is one day shorter: with seed 42 on 2026-06-04 the first `future(7)` is `2026-06-09` where it was
   `2026-06-12`, and the first `past(7)` is `2026-06-01` where it was `2026-06-03`. A limit of one draws nothing, so
-  the values after a `past(1)` or `future(1)` of the same generator move up by one draw. `n` below one is rejected
-  as before.
+  the values after a `past(1)` or `future(1)` of the same generator, or of the caller-owned `Random` it draws from,
+  move up by one draw. `n` below one is rejected as before.
 - **Breaking, before 1.0.0:** `new DateGenerator(min, max)` rejects a missing bound with a `NullPointerException`
   and a `min` after `max` with an `IllegalArgumentException` that names both dates. A reversed range failed only
   at the first `generate()`, with `bound must be positive`, a `null` `max` failed there with no message, and a
@@ -128,8 +129,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   The name, the description and the material were three separate draws, so the record named one product,
   described another and listed a material that was not the one in the name: `Premium Cotton Shoes` beside
   `A Sleek Shoes in silver.`. The description, the category and, where it differed, the material of every seeded
-  `ProductInfo` change, with the `product` of each `OrderInfo`; the name, the UPC and the ISBN keep their values,
-  and so do the other members of an `OrderInfo`.
+  `ProductInfo` change, with the `product` of each `OrderInfo`. With a seed, the name, the UPC and the ISBN keep
+  their values, and so do the other members of an `OrderInfo`. With a caller-owned `Random`, which the parts of a
+  record share, a `ProductInfo` takes three draws fewer, so the values drawn after it shift: its UPC and ISBN, the
+  rest of an `OrderInfo`, and every later record.
 - **Changes seeded values, before 1.0.0:** the English product description has no article:
   `CommerceGenerator.generateProductDescription()` gives `Rustic Keyboard in red.` where it gave
   `A Rustic Keyboard in red.`, which read `A Ergonomic Keyboard` and `A Sleek Shoes` for other draws. The format
@@ -144,8 +147,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `ShipmentInfoGenerator`, `InvoiceInfoGenerator` and `PaymentInfoGenerator` derive from it keep their rules
   (shipped up to two days after the order, issued up to four days after it, and so on), so they follow it, and a
   few of them, such as a delivery date, can fall after the clock's day. Every seeded `orderedOn` changes, with the
-  derived dates of those records; their other members keep their values. The order date now follows the clock, so
-  fix it with `GeneratorConfig.Builder.clock` when a seed must give the same dates on another day.
+  derived dates of those records. With a seed, their other members keep their values; with a caller-owned
+  `Random` the order date takes one draw where it took three, so the values drawn after it shift. The order date
+  now follows the clock, so fix it with `GeneratorConfig.Builder.clock` when a seed must give the same dates on
+  another day.
 - **Changes returned values, before 1.0.0:** `TimezoneGenerator.localeZones()` iterates in a fixed order, the order `generate()` picks from:
   `America/New_York`, `America/Chicago`, `America/Denver` and `America/Los_Angeles` for the United States. Its
   order changed from one run of the JVM to the next, so the first zone of the set, or the set printed, differed
@@ -160,7 +165,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   3 seconds, and `[1.5 s, 1.9 s]` fails. It truncated both bounds, so `between(1.5 s, 1.9 s)` gave one second,
   below the minimum. Bounds of whole cents, and of whole seconds, keep their seeded values, as do
   `generatePrice()`, `generate()` and `betweenSeconds`; seeded values change only for a price bound with more than
-  two decimal places and a duration `min` with a fraction of a second.
+  two decimal places and a duration `min` with a fraction of a second. A duration range that now holds a single
+  second, such as `[5.9 s, 6.1 s]`, gives it without drawing, so the values after it from the same generator, or
+  from the caller-owned `Random` it draws from, move up by one draw.
 - `new UtilDateGenerator(min, max)` and `new SqlTimestampGenerator(min, max)` reject a range that holds a day
   outside the epoch milliseconds a `long` can hold (from `-292275055-05-17` to `+292278994-08-16`) with an
   `IllegalArgumentException` that names the range. `(LocalDate.MIN, LocalDate.MAX)` was accepted and failed at
