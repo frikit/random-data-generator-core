@@ -180,5 +180,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `ß`, `æ`, `œ`, `ø`, `ł`, `đ`, `ð`, `þ` and `ı` become `ss`, `ae`, `oe`, `o`, `l`, `d`, `d`, `th` and `i`. Letters of
   other scripts still separate words, and a text without a Latin letter or a digit still gives `n-a`. The slugs of
   `generate()` are ASCII words and do not change.
+- `EmailGenerator`, `CompanyEmailGenerator` and `ContactInfoGenerator` joined a first and a last name into a local
+  part of any length, so names registered through a `DataRegistryContext` could give an address whose local part
+  passed the 64 characters of RFC 5321, which Hibernate Validator's `@Email` rejects. The local part is now cut to
+  64 characters, and a `.` or `_` that the cut leaves at its end is dropped. The built-in names are shorter than
+  that, so no seeded value of a built-in locale changes.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main

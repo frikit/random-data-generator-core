@@ -10,7 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.frikit.rdg.generator.DataRegistryContext;
 import io.github.frikit.rdg.generator.GeneratorConfig;
+import io.github.frikit.rdg.generator.locale.LocaleDataBundle;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.Email;
@@ -18,6 +20,8 @@ import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
+import java.util.Set;
+import java.util.TreeSet;
 import org.hibernate.validator.HibernateValidator;
 import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 import org.junit.jupiter.api.DisplayName;
@@ -63,6 +67,33 @@ class CompanyEmailGeneratorTest {
         }
         String exact = gen.generate("b".repeat(63));
         assertTrue(exact.endsWith("@" + "b".repeat(63) + ".test"), exact);
+    }
+
+    @Test
+    @DisplayName("registered names longer than a local part give one of 64 characters that @Email accepts")
+    void longRegisteredNamesKeepTheLocalPartLimit() {
+        String first = "a".repeat(63);
+        String last = "b".repeat(70);
+        DataRegistryContext context = DataRegistryContext.builder()
+                .registerLocaleData(LocaleDataBundle.builder(Locale.US)
+                        .firstNames(new String[] {first}, new String[] {first})
+                        .lastNames(last)
+                        .build())
+                .build();
+        CompanyEmailGenerator gen = new CompanyEmailGenerator(GeneratorConfig.builder()
+                .seed(42L)
+                .locale(Locale.US)
+                .registryContext(context)
+                .build());
+
+        Set<String> localParts = new TreeSet<>();
+        for (int i = 0; i < 60; i++) {
+            String email = gen.generate("Acme");
+            assertTrue(VALIDATOR.validate(new Address(email)).isEmpty(), email);
+            localParts.add(email.substring(0, email.indexOf('@')));
+        }
+        // first.last loses the dot the cut would leave at its end; initial + last and first + last keep 64.
+        assertEquals(Set.of(first, "a" + "b".repeat(63), first + "b"), localParts);
     }
 
     @Test
