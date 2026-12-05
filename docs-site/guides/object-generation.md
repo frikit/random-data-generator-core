@@ -50,7 +50,13 @@ value: a member with a semantic name, such as `email`, takes it as a `String not
 pass leaves such a member `null` rather than derive a value for it. A member with an override keeps the
 override's value. A primitive, a required member (`@NotNull`), a member with a `@Randomizer` or with a
 constraint that gives its value, such as `@Email`, and the elements of a collection are never `null` this
-way, and an `Optional` takes `objectOptionalEmptyProbability` instead.
+way, and an `Optional` takes `objectOptionalEmptyProbability` instead. An `Optional` whose content is
+required, such as `Optional<@NotNull String>`, is never empty, because Bean Validation reads empty content as
+`null`; `@NotNull Optional<String>` constrains the optional itself and can still be empty. A required enum
+with no constants has no value to give, so it fails with the category `CONSTRAINT_CONFLICT`; one that is
+not required is left `null`. A concrete sorted set, such as a `ConcurrentSkipListSet`, keeps one element per
+key of its order, so generation tops it up in that order until it holds its size, or fails with
+`CONSTRAINT_CONFLICT` when `@Size(min)` cannot be reached.
 
 An override that throws fails generation with an `ObjectGenerationException` that names the member, as in
 `Could not generate the override at 'OrderDto.status'`, whose cause is the override's own exception and whose

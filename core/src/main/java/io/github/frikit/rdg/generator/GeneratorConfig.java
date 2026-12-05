@@ -1479,7 +1479,10 @@ public final class GeneratorConfig {
         }
 
         /**
-         * Sets the probability that {@code Optional<T>} fields are generated as {@code Optional.empty()}.
+         * Sets the probability that {@code Optional<T>} fields are generated as {@code Optional.empty()}. An
+         * optional whose content is required, such as {@code Optional<@NotNull String>}, is never empty, as
+         * Bean Validation reads empty content as {@code null}; a constraint on the optional itself, such as
+         * {@code @NotNull Optional<String>}, leaves the probability as it is.
          */
         public Builder objectOptionalEmptyProbability(double objectOptionalEmptyProbability) {
             this.objectOptionalEmptyProbability =

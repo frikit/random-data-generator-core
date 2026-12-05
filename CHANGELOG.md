@@ -185,6 +185,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   records. A record that holds an array, whose text holds the array's identity hash code, and a class or record
   that writes its own `toString()` now fail as an unsupported type at the member's path, where the same seed could
   give a different order before. Orders that were already the same in every run are unchanged.
+- **Changes generated objects, before 1.0.0:** generation no longer breaks three declared constraints. An
+  `Optional<@NotNull T>` member, or one with any other constraint that requires its content, is never drawn
+  empty, as Bean Validation reads empty content as `null`; with a positive `objectOptionalEmptyProbability` such a
+  member draws one number fewer, so the members after it may change. A constraint on the optional itself, such as
+  `@NotNull Optional<String>`, keeps the empty draw. A required enum with no constants fails as a
+  `CONSTRAINT_CONFLICT` instead of being left `null`. A concrete sorted set, such as a `ConcurrentSkipListSet`,
+  whose order treats two generated elements as equal is topped up in that order, so it holds its size and its
+  `@Size(min)`, or fails as a `CONSTRAINT_CONFLICT`; it held fewer elements before. Other sets draw as before.
 
 ### Removed
 

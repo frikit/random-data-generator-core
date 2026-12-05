@@ -1439,6 +1439,13 @@ final class FieldGeneratorResolver {
         return shouldReturnNull(element, rawType, annotationGenerator, bvGen, false);
     }
 
+    /** Whether the content of an optional member carries a constraint that requires a value. */
+    private static boolean contentRequired(@Nullable AnnotatedElement element, ResolvedType valueType) {
+        // A content with no annotated type reads as unconstrained.
+        return BeanValidationSupport.constraintModelFor(typeArgumentElement(element, 0), resolvedRawClass(valueType))
+                .required();
+    }
+
     private boolean shouldReturnEmptyOptional(@Nullable AnnotatedElement element) {
         if (element == null || element instanceof AnnotatedType) {
             return false;
@@ -1752,6 +1759,36 @@ final class FieldGeneratorResolver {
      * Fills a collection or reports that it cannot hold the generated values, so that the failure policy
      * discards it whole. A queue, for example, rejects the null left for a cut nested object.
      */
+    /**
+     * Adds generated elements to a set until it holds {@code elementCount} of them or the attempts, shared
+     * between calls, run out, and tells whether a cycle cut them short. An element the set rejects, such
+     * as the null left for a cut nested object in a set sorted by natural order, fails as an insertion.
+     */
+    private boolean addElements(
+            Set<Object> set,
+            int elementCount,
+            int[] attempts,
+            int maxAttempts,
+            ResolvedType elem,
+            String fieldName,
+            Class<?> ownerType,
+            int currentDepth,
+            @Nullable AnnotatedElement element) {
+        while (set.size() < elementCount && attempts[0]++ < maxAttempts) {
+            Object value = resolveAndGenerate(
+                    elem, fieldName + "[]", ownerType, currentDepth, typeArgumentElement(element, 0));
+            if (value == CYCLE_CUT) {
+                return true;
+            }
+            try {
+                set.add(value);
+            } catch (RuntimeException rejected) {
+                throw new CollectionInsertionFailure(rejected);
+            }
+        }
+        return false;
+    }
+
     private static void addAllOrThrow(Collection<Object> target, List<Object> values) {
         try {
             target.addAll(values);
@@ -2320,12 +2357,13 @@ final class FieldGeneratorResolver {
                 return unsupported(trace, rawType, genericType, ownerType, fieldName, currentDepth);
             }
             GenerationReporter.step(trace, GenerationStep.OPTIONAL, rawType);
-            if (shouldReturnEmptyOptional(element)) {
+            ResolvedType valueType = containerArgument(genericType, Optional.class, 0);
+            // Content that is required, as in Optional<@NotNull String>, is validated as null when empty.
+            if (!contentRequired(element, valueType) && shouldReturnEmptyOptional(element)) {
                 GenerationReporter.decision(
                         trace, GenerationDecision.OPTIONAL_EMPTY, "object.optional-empty-probability");
                 return Optional.empty();
             }
-            ResolvedType valueType = containerArgument(genericType, Optional.class, 0);
             Object value = resolveAndGenerate(
                     valueType, fieldName + ".value", ownerType, currentDepth, typeArgumentElement(element, 0));
             return Optional.ofNullable(nullIfCut(value));
@@ -2390,6 +2428,16 @@ final class FieldGeneratorResolver {
         // ── 5. Enum ───────────────────────────────────────────────────────────
         if (rawType.isEnum()) {
             GenerationReporter.step(trace, GenerationStep.ENUM, rawType);
+            if (bvConstraints.required() && rawType.getEnumConstants().length == 0) {
+                return handleConstraintConflict(
+                        rawType,
+                        genericType,
+                        ownerType,
+                        fieldName,
+                        currentDepth,
+                        new BeanValidationSupport.ConstraintConflictException(rawType.getName()
+                                + " has no constants, so no value meets the member's required constraint"));
+            }
             return generateEnum(rawType, genericType, ownerType, fieldName, currentDepth);
         }
 
@@ -2575,34 +2623,38 @@ final class FieldGeneratorResolver {
             // A sorted set keeps one element per ordering key, so count distinct elements by that order.
             Set<Object> values =
                     isSortedContainer(rawType) ? new TreeSet<>(sortedOrderFor(elem)) : new LinkedHashSet<>();
-            int attempts = 0;
+            int[] attempts = {0};
             int maxAttempts = Math.max(10, elementCount * 10);
-            boolean cut = false;
-            while (values.size() < elementCount && attempts++ < maxAttempts) {
-                Object value = resolveAndGenerate(
-                        elem, fieldName + "[]", ownerType, currentDepth, typeArgumentElement(element, 0));
-                if (value == CYCLE_CUT) {
-                    cut = true;
-                    break;
-                }
-                try {
-                    values.add(value);
-                } catch (RuntimeException rejected) {
-                    // A set sorted by natural order rejects the null left for a cut nested object.
-                    return handleCollectionInsertionFailure(ownerType, fieldName, genericType, currentDepth, rejected);
-                }
-            }
-            // A set of a type already being built is empty whatever size it declares.
-            BeanValidationSupport.ConstraintConflictException shortfall =
-                    cut ? null : sizeShortfall(values.size(), bvConstraints);
-            if (shortfall != null) {
-                return handleConstraintConflict(rawType, genericType, ownerType, fieldName, currentDepth, shortfall);
-            }
             try {
+                boolean cut = addElements(
+                        values, elementCount, attempts, maxAttempts, elem, fieldName, ownerType, currentDepth, element);
                 Set<Object> set = toSetType(rawType, elem, new ArrayList<>(values));
-                return set != null
-                        ? set
-                        : handleNonConstructibleCollection(rawType, genericType, ownerType, fieldName, currentDepth);
+                if (set == null) {
+                    return handleNonConstructibleCollection(rawType, genericType, ownerType, fieldName, currentDepth);
+                }
+                // A set of a type already being built is empty whatever size it declares.
+                if (!cut) {
+                    // A concrete sorted set, such as a ConcurrentSkipListSet, keeps one element per key of its own
+                    // order, which may be fewer than were counted, so it is topped up in that order. Any other set
+                    // holds what was counted, and draws nothing more.
+                    addElements(
+                            set,
+                            elementCount,
+                            attempts,
+                            maxAttempts,
+                            elem,
+                            fieldName,
+                            ownerType,
+                            currentDepth,
+                            element);
+                    BeanValidationSupport.ConstraintConflictException shortfall =
+                            sizeShortfall(set.size(), bvConstraints);
+                    if (shortfall != null) {
+                        return handleConstraintConflict(
+                                rawType, genericType, ownerType, fieldName, currentDepth, shortfall);
+                    }
+                }
+                return set;
             } catch (CollectionInsertionFailure failure) {
                 return handleCollectionInsertionFailure(
                         ownerType, fieldName, genericType, currentDepth, failure.insertionCause());
