@@ -88,12 +88,13 @@ class ObjectGeneratorConfigurationMappingTest {
     }
 
     @Test
-    @DisplayName("object pool and max depth control recursive object graphs")
-    void objectPoolAndDepthControlObjectGraphs() {
-        GeneratorConfig poolConfig = GeneratorConfig.builder().objectPoolSize(0).build();
-        CircularNode node = assertDoesNotThrow(
-                () -> Generators.ofObject(CircularNode.class, poolConfig).generate());
+    @DisplayName("the cycle guard and max depth control recursive object graphs")
+    void cycleGuardAndDepthControlObjectGraphs() {
+        CircularNode node = assertDoesNotThrow(() -> Generators.ofObject(
+                        CircularNode.class, GeneratorConfig.builder().build())
+                .generate());
         assertNotNull(node);
+        assertNull(node.getNext(), "a node is being built, so its next node is not");
 
         GeneratorConfig depthConfig =
                 GeneratorConfig.builder().objectMaxDepth(1).build();

@@ -41,7 +41,7 @@ dependencies {
 | `.stringLengthRange(min, max)` | `.stringLength(min, max)` |
 | `.collectionSizeRange(min, max)` | `.collectionSize(min, max)` |
 | `.randomizationDepth(d)` | `.objectMaxDepth(d)` |
-| `.objectPoolSize(n)` | `.objectPoolSize(n)` |
+| `.objectPoolSize(n)` | No counterpart: no instance is reused, and a member whose type is already being generated is left `null` |
 | `.ignoreRandomizationErrors(true)` | `.objectIgnoreErrors(true)` |
 | `.excludeField(named("password"))` | `.objectExcludeField("password")` |
 | `.randomize(String.class, () -> "x")` | `.objectOverride(String.class, () -> "x")` |

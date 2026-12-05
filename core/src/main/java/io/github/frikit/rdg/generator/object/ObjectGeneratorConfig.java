@@ -31,7 +31,6 @@ import java.util.function.Predicate;
 final class ObjectGeneratorConfig {
 
     static final int DEFAULT_MAX_DEPTH = GeneratorConfig.DEFAULT_OBJECT_MAX_DEPTH;
-    static final int DEFAULT_OBJECT_POOL_SIZE = GeneratorConfig.DEFAULT_OBJECT_POOL_SIZE;
 
     private final GeneratorConfig generatorConfig;
 
@@ -136,10 +135,6 @@ final class ObjectGeneratorConfig {
 
     public GeneratorConfig getGeneratorConfig() {
         return generatorConfig;
-    }
-
-    public int getObjectPoolSize() {
-        return generatorConfig.getObjectPoolSize();
     }
 
     public boolean isOverrideDefaultInitialization() {
@@ -262,10 +257,6 @@ final class ObjectGeneratorConfig {
 
         public Builder maxDepth(int maxDepth) {
             return apply(builder -> builder.objectMaxDepth(maxDepth));
-        }
-
-        public Builder objectPoolSize(int objectPoolSize) {
-            return apply(builder -> builder.objectPoolSize(objectPoolSize));
         }
 
         public Builder overrideDefaultInitialization(boolean overrideDefaultInitialization) {

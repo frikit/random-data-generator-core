@@ -2208,15 +2208,25 @@ class ObjectGeneratorTest {
 
         record ElementPair(ElementLeft left, ElementRight right) {}
 
-        static class SavedSelf {
-            static SavedSelf current;
+        /** The field {@code id} of both classes, so that the two share its unique values. */
+        static class SavedBase {
+            static SavedBase current;
 
-            final SavedSelf saved;
-            SavedSelf id;
+            Object id;
+        }
 
-            SavedSelf(SavedSelf id) {
+        static class SavedOuter extends SavedBase {
+            final SavedInner saved;
+
+            SavedOuter(SavedInner id) {
                 this.id = id;
                 saved = id;
+                current = this;
+            }
+        }
+
+        static class SavedInner extends SavedBase {
+            SavedInner() {
                 current = this;
             }
         }
@@ -2970,17 +2980,19 @@ class ObjectGeneratorTest {
         @Test
         @DisplayName("a value a nested object's field registers is not its parent's constructor argument's own")
         void nestedRegistrationOfTheArgumentItselfIsNotGivenBack() {
-            SavedSelf.current = null;
-            ObjectGenerator<SavedSelf> generator = new ObjectGenerator<>(
-                    SavedSelf.class,
+            SavedBase.current = null;
+            ObjectGenerator<SavedOuter> generator = new ObjectGenerator<>(
+                    SavedOuter.class,
                     unique("id")
                             .objectOverride(
                                     FieldPredicates.named("id"),
-                                    context -> context.getDepth() == 0 ? SavedSelf.current.saved : SavedSelf.current)
+                                    context -> context.getDepth() == 0
+                                            ? ((SavedOuter) SavedBase.current).saved
+                                            : SavedBase.current)
                             .build());
 
             assertEquals(
-                    "SavedSelf.id",
+                    "SavedOuter.id",
                     assertThrows(ObjectGenerationException.class, generator::generate)
                             .getContext()
                             .orElseThrow()

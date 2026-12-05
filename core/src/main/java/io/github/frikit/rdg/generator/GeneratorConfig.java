@@ -74,7 +74,6 @@ public final class GeneratorConfig {
     public static final String STRING_SEED_DERIVATION = "fnv1a64-v1";
 
     public static final int DEFAULT_OBJECT_MAX_DEPTH = 5;
-    public static final int DEFAULT_OBJECT_POOL_SIZE = 10;
     private static final int DEFAULT_OBJECT_UNIQUENESS_ATTEMPTS = 256;
 
     private static final long FNV1A_64_OFFSET_BASIS = 0xcbf29ce484222325L;
@@ -152,7 +151,6 @@ public final class GeneratorConfig {
     private final int minCollectionSize;
     private final int maxCollectionSize;
     private final int objectMaxDepth;
-    private final int objectPoolSize;
     private final boolean objectOverrideDefaultInitialization;
     private final ObjectConstructionPolicy objectConstructionPolicy;
     private final boolean objectIgnoreErrors;
@@ -209,7 +207,6 @@ public final class GeneratorConfig {
         this.minCollectionSize = b.minCollectionSize;
         this.maxCollectionSize = b.maxCollectionSize;
         this.objectMaxDepth = b.objectMaxDepth;
-        this.objectPoolSize = b.objectPoolSize;
         this.objectOverrideDefaultInitialization = b.objectOverrideDefaultInitialization;
         this.objectConstructionPolicy = b.objectConstructionPolicy;
         this.objectIgnoreErrors = b.objectIgnoreErrors;
@@ -283,7 +280,6 @@ public final class GeneratorConfig {
         this.minCollectionSize = parent.minCollectionSize;
         this.maxCollectionSize = parent.maxCollectionSize;
         this.objectMaxDepth = parent.objectMaxDepth;
-        this.objectPoolSize = parent.objectPoolSize;
         this.objectOverrideDefaultInitialization = parent.objectOverrideDefaultInitialization;
         this.objectConstructionPolicy = parent.objectConstructionPolicy;
         this.objectIgnoreErrors = parent.objectIgnoreErrors;
@@ -593,13 +589,6 @@ public final class GeneratorConfig {
      */
     public int getObjectMaxDepth() {
         return objectMaxDepth;
-    }
-
-    /**
-     * Maximum number of completed instances retained per type during object generation.
-     */
-    public int getObjectPoolSize() {
-        return objectPoolSize;
     }
 
     /**
@@ -944,7 +933,6 @@ public final class GeneratorConfig {
                 .setting("collection.min", Integer.toString(minCollectionSize))
                 .setting("collection.max", Integer.toString(maxCollectionSize))
                 .setting("object.max-depth", Integer.toString(objectMaxDepth))
-                .setting("object.pool-size", Integer.toString(objectPoolSize))
                 .setting(
                         "object.override-default-initialization", Boolean.toString(objectOverrideDefaultInitialization))
                 .setting("object.ignore-errors", Boolean.toString(objectIgnoreErrors))
@@ -1058,7 +1046,6 @@ public final class GeneratorConfig {
         private int minCollectionSize = 1;
         private int maxCollectionSize = 10;
         private int objectMaxDepth = DEFAULT_OBJECT_MAX_DEPTH;
-        private int objectPoolSize = DEFAULT_OBJECT_POOL_SIZE;
         private boolean objectOverrideDefaultInitialization;
         private ObjectConstructionPolicy objectConstructionPolicy = ObjectConstructionPolicy.SAFE_CONSTRUCTORS;
         private boolean objectIgnoreErrors;
@@ -1122,7 +1109,6 @@ public final class GeneratorConfig {
             this.minCollectionSize = source.minCollectionSize;
             this.maxCollectionSize = source.maxCollectionSize;
             this.objectMaxDepth = source.objectMaxDepth;
-            this.objectPoolSize = source.objectPoolSize;
             this.objectOverrideDefaultInitialization = source.objectOverrideDefaultInitialization;
             this.objectConstructionPolicy = source.objectConstructionPolicy;
             this.objectIgnoreErrors = source.objectIgnoreErrors;
@@ -1314,17 +1300,6 @@ public final class GeneratorConfig {
                 throw new IllegalArgumentException("objectMaxDepth must be >= 1");
             }
             this.objectMaxDepth = objectMaxDepth;
-            return this;
-        }
-
-        /**
-         * Maximum number of completed instances retained per type for cycle handling.
-         */
-        public Builder objectPoolSize(int objectPoolSize) {
-            if (objectPoolSize < 0) {
-                throw new IllegalArgumentException("objectPoolSize must be >= 0");
-            }
-            this.objectPoolSize = objectPoolSize;
             return this;
         }
 

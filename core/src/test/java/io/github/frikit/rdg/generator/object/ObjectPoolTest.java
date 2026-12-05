@@ -6,8 +6,6 @@
 package io.github.frikit.rdg.generator.object;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,119 +15,60 @@ import org.junit.jupiter.api.Test;
 @DisplayName("ObjectPool")
 class ObjectPoolTest {
 
+    private static final String STRING = String.class.getTypeName();
+
     @Test
-    @DisplayName("isInProgress returns false before begin is called")
+    @DisplayName("a type is not in progress before it begins")
     void notInProgressInitially() {
         ObjectPool pool = new ObjectPool();
-        assertFalse(pool.isInProgress(String.class));
+
+        assertFalse(pool.isInProgress(String.class, STRING));
     }
 
     @Test
-    @DisplayName("isInProgress returns true after begin is called")
-    void inProgressAfterBegin() {
+    @DisplayName("a type is in progress from begin to end")
+    void inProgressFromBeginToEnd() {
         ObjectPool pool = new ObjectPool();
-        pool.begin(String.class);
-        assertTrue(pool.isInProgress(String.class));
+
+        pool.begin(String.class, STRING);
+        assertTrue(pool.isInProgress(String.class, STRING));
+
+        pool.end(String.class, STRING);
+        assertFalse(pool.isInProgress(String.class, STRING));
     }
 
     @Test
-    @DisplayName("isInProgress returns false after end is called")
-    void notInProgressAfterEnd() {
+    @DisplayName("ending one type leaves another in progress")
+    void typesAreTrackedApart() {
         ObjectPool pool = new ObjectPool();
-        pool.begin(String.class);
-        pool.end(String.class, "hello");
-        assertFalse(pool.isInProgress(String.class));
+        pool.begin(String.class, STRING);
+        pool.begin(Integer.class, Integer.class.getTypeName());
+
+        pool.end(String.class, STRING);
+
+        assertFalse(pool.isInProgress(String.class, STRING));
+        assertTrue(pool.isInProgress(Integer.class, Integer.class.getTypeName()));
     }
 
     @Test
-    @DisplayName("getCached returns null before any instance is completed")
-    void cachedNullInitially() {
+    @DisplayName("generic specializations of one class are tracked apart")
+    void genericSpecializationsAreTrackedApart() {
         ObjectPool pool = new ObjectPool();
-        assertNull(pool.getCached(Integer.class));
-    }
-
-    @Test
-    @DisplayName("getCached returns the instance passed to end")
-    void cachedAfterEnd() {
-        ObjectPool pool = new ObjectPool();
-        Object obj = new Object();
-        pool.begin(Object.class);
-        pool.end(Object.class, obj);
-        assertSame(obj, pool.getCached(Object.class));
-    }
-
-    @Test
-    @DisplayName("end with null instance does not cache null")
-    void endWithNullNotCached() {
-        ObjectPool pool = new ObjectPool();
-        pool.begin(Double.class);
-        pool.end(Double.class, null);
-        assertFalse(pool.isInProgress(Double.class), "type should no longer be in-progress");
-        assertNull(pool.getCached(Double.class), "null instance must not be cached");
-    }
-
-    @Test
-    @DisplayName("pool tracks multiple types independently")
-    void multipleTypesTrackedIndependently() {
-        ObjectPool pool = new ObjectPool();
-        pool.begin(String.class);
-        pool.begin(Integer.class);
-        assertTrue(pool.isInProgress(String.class));
-        assertTrue(pool.isInProgress(Integer.class));
-        assertFalse(pool.isInProgress(Double.class));
-        pool.end(String.class, "value");
-        assertFalse(pool.isInProgress(String.class));
-        assertTrue(pool.isInProgress(Integer.class));
-    }
-
-    @Test
-    @DisplayName("pool with size 0 never caches completed instances")
-    void zeroSizedPoolDoesNotCache() {
-        ObjectPool pool = new ObjectPool(0);
-        pool.begin(String.class);
-        pool.end(String.class, "value");
-        assertNull(pool.getCached(String.class));
-    }
-
-    @Test
-    @DisplayName("pool evicts oldest entries when capacity is exceeded")
-    void poolEvictsOldestEntries() {
-        ObjectPool pool = new ObjectPool(2);
-        Object first = new Object();
-        Object second = new Object();
-        Object third = new Object();
-
-        pool.begin(Object.class);
-        pool.end(Object.class, first);
-        pool.begin(Object.class);
-        pool.end(Object.class, second);
-        pool.begin(Object.class);
-        pool.end(Object.class, third);
-
-        assertSame(third, pool.getCached(Object.class), "most recent cached instance should be returned");
-    }
-
-    @Test
-    @DisplayName("pool keeps distinct resolved generic types independent")
-    void resolvedGenericTypesAreIndependent() {
-        ObjectPool pool = new ObjectPool();
-        String stringBox = "string box";
-        String stringSignature = "example.Box<java.lang.String>";
-        String integerSignature = "example.Box<java.lang.Integer>";
+        String stringSignature = "Box<java.lang.String>";
+        String integerSignature = "Box<java.lang.Integer>";
 
         pool.begin(Object.class, stringSignature);
-        pool.end(Object.class, stringSignature, stringBox);
-        pool.begin(Object.class, integerSignature);
 
-        assertTrue(pool.isInProgress(Object.class, integerSignature));
-        assertFalse(pool.isInProgress(Object.class, stringSignature));
-        assertSame(stringBox, pool.getCached(Object.class, stringSignature));
-        assertNull(pool.getCached(Object.class, integerSignature));
+        assertTrue(pool.isInProgress(Object.class, stringSignature));
+        assertFalse(pool.isInProgress(Object.class, integerSignature));
     }
 
     @Test
-    @DisplayName("negative pool size throws IllegalArgumentException")
-    void negativePoolSizeThrows() {
-        assertThrows(IllegalArgumentException.class, () -> new ObjectPool(-1));
+    @DisplayName("a type and a signature are required")
+    void typeAndSignatureAreRequired() {
+        ObjectPool pool = new ObjectPool();
+
+        assertThrows(NullPointerException.class, () -> pool.begin(null, STRING));
+        assertThrows(NullPointerException.class, () -> pool.isInProgress(String.class, null));
     }
 }

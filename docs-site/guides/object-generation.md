@@ -345,11 +345,19 @@ rejects an element does: with `COLLECTION_INSERTION` context at the container's 
 `Top.mid.queue`. With `objectIgnoreErrors(true)`, the whole container is `null` and
 `generationFailureListener` is told. A `LinkedList` is a list, so it holds the `null` elements.
 
-Cycles are cut separately. Below the limit, a member that would repeat a nested type already being
-generated, such as `next.next` of a self-typed `@NotNull Node next`, is left `null` whatever its
-constraints. At the limit it fails like any other required member, and a larger `objectMaxDepth` then
-lets generation succeed without giving it a value. An element cut this way is `null` too, so a queue of
-the cycle's type fails as above, and so does a sorted set of it when the type is `Comparable`.
+Cycles are cut separately, at every depth and before the limit is asked. A member whose type is already
+being generated on its path is left `null` whatever its constraints, and the root counts as being
+generated for the whole call: the `next` of a self-typed `@NotNull Node next` is `null` in the root, and for
+`class Order { List<Line> lines; }` and `class Line { Order order; }` every line is generated and its `order`
+is `null`. A collection, array, map or optional of such a type is empty, whatever `@Size` or `@NotEmpty` it
+declares, so the `children` of a `Category` root is an empty list and a queue or a sorted set of the type
+does not fail. A collection or map class that holds elements of its own type, such as
+`class Tree extends ArrayList<Tree>`, is cut the same way and is generated empty. A type is open again once
+its object is done, so two members of one type side by side are both generated, each as an object of its
+own: no generated object is used twice, and none points back at an object above it. Set such a link
+yourself, with an `ObjectFaker` rule that reads the finished object or after generation. A
+[sealed type](#sealed-types) chooses a class that is not on the path while one remains, and at the limit it
+is cut by the limit.
 
 `ObjectFaker` rules and ignores on nested paths run after generation, so they do not prevent the
 failure: raise `objectMaxDepth` as well, or use `objectOverride`.
@@ -557,8 +565,8 @@ Rules, includes and ignores are numbered in the order they are registered, acros
 Rules run in this order: root rules and root context rules during generation, as field overrides; then
 nested rules, nested context rules and dependent rules, each kind in registration order; then nested
 includes prune and nested ignores clear. A root rule, a root ignore and include mode apply by the member's
-declaring class and name, so they also reach that member in a nested object of the root's type, or of
-another subclass of the class that declares an inherited member: `ruleFor("id", () -> 42L)` on
+declaring class and name, so they also reach that member in a nested object of a subclass of the root's
+type, or of another subclass of the class that declares an inherited member: `ruleFor("id", () -> 42L)` on
 `Order extends BaseEntity` also sets the `id` of a `Customer extends BaseEntity` generated inside it. A dependent rule,
 such as `ruleFor("id", order -> 42L)`, applies at its own path only. A nested rule past `objectMaxDepth` is
 used: it creates the objects on its path that generation leaves `null`, there or at a cycle or an

@@ -81,8 +81,9 @@ import org.objenesis.ObjenesisStd;
  *   <li><b>Constrained sizes</b> — a collection, array, or map with {@code @Size} or
  *       {@code @NotEmpty} takes the configured collection size within the declared bounds, or the
  *       declared bound nearest it where the two do not overlap.</li>
- *   <li><b>Circular references</b> — detected via an internal object pool and broken by
- *       returning a previously cached instance (or {@code null}) instead of recursing.</li>
+ *   <li><b>Circular references</b> — a member whose type is already being built on its path,
+ *       the root's type included, is left {@code null}, and a collection, array, map or optional of
+ *       such a type is left empty. No instance is used twice.</li>
  * </ul>
  *
  * <p>With a portable seeded {@link GeneratorConfig}, each field, record component, and
@@ -302,7 +303,7 @@ public final class ObjectGenerator<T> implements Generator<T> {
                     type,
                     config,
                     0,
-                    new ObjectPool(config.getObjectPoolSize()),
+                    new ObjectPool(),
                     nextGenerationSeed(),
                     uniqueFieldTracker,
                     typeBindings,
@@ -331,7 +332,7 @@ public final class ObjectGenerator<T> implements Generator<T> {
                     type,
                     config,
                     0,
-                    new ObjectPool(config.getObjectPoolSize()),
+                    new ObjectPool(),
                     nextGenerationSeed(),
                     uniqueFieldTracker,
                     typeBindings,
@@ -372,12 +373,7 @@ public final class ObjectGenerator<T> implements Generator<T> {
             reportRoot(type, null, null);
         }
         FieldGeneratorResolver resolver = new FieldGeneratorResolver(
-                config,
-                Objects.requireNonNull(pool, "pool must not be null"),
-                uniqueFieldTracker,
-                generationSeed,
-                typeBindings,
-                objectPath);
+                config, rootInProgress(), uniqueFieldTracker, generationSeed, typeBindings, objectPath);
         SemanticCoherenceAdjuster coherenceAdjuster =
                 new SemanticCoherenceAdjuster(config, uniqueFieldTracker, generationSeed, depth, objectPath);
         try {
@@ -391,6 +387,18 @@ public final class ObjectGenerator<T> implements Generator<T> {
         } catch (ModuleAccessException e) {
             throw moduleAccessFailure(e.getDeclaringType(), e);
         }
+    }
+
+    /**
+     * The types being built on this path. A root counts as being built for the whole call, as a nested
+     * object does while its member is resolved, so a member of the root's type is not built again.
+     */
+    private ObjectPool rootInProgress() {
+        ObjectPool activePool = Objects.requireNonNull(pool, "pool must not be null");
+        if (depth == 0) {
+            activePool.begin(type, ResolvedType.resolvedSignature(type, typeBindings));
+        }
+        return activePool;
     }
 
     // Lenient mode deliberately returns the null fallback of a failed root factory from a
@@ -478,9 +486,7 @@ public final class ObjectGenerator<T> implements Generator<T> {
         ObjectPool activePool = Objects.requireNonNull(pool, "pool must not be null");
         String poolTypeSignature = ResolvedType.resolvedSignature(chosen, ResolvedType.bindingsFor(chosen));
         activePool.begin(chosen, poolTypeSignature);
-        T value = generateAs(chosen);
-        activePool.end(chosen, poolTypeSignature, value);
-        return value;
+        return generateAs(chosen);
     }
 
     private ObjectGenerationException unsupportedRootFailure(RuntimeException cause) {
@@ -569,12 +575,7 @@ public final class ObjectGenerator<T> implements Generator<T> {
 
     private T populateWithPool(T instance) {
         FieldGeneratorResolver resolver = new FieldGeneratorResolver(
-                config,
-                Objects.requireNonNull(pool, "pool must not be null"),
-                uniqueFieldTracker,
-                generationSeed,
-                typeBindings,
-                objectPath);
+                config, rootInProgress(), uniqueFieldTracker, generationSeed, typeBindings, objectPath);
         try {
             populateClass(
                     instance,

@@ -90,8 +90,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   value. `UNSUPPORTED_TYPE` is left for a declared type that nothing generates. A `generationFailureListener` can
   now tell the three apart without reading the message; an exhaustive `switch` over the enum needs the two new
   cases.
+- **Changes generated objects, before 1.0.0:** a cycle in a generated object graph is cut one way. A member whose
+  type is already being generated on its path is left `null`, whatever its constraints, and a collection, array,
+  map or optional of such a type is left empty, whatever `@Size` or `@NotEmpty` it declares. The root counts as
+  being generated, so a member of the root's own type is `null` where the first one used to be generated, and for
+  `Order { List<Line> lines }` and `Line { Order order }` every line is generated with a `null` order, where the
+  first line used to hold a second, empty order and the later lines shared it. No generated object is used twice:
+  a member no longer takes an object that an earlier member or element of the same type finished, so the members
+  of a list no longer point at each other. The cut comes before `objectMaxDepth` is asked, so a required member
+  of a type that is being generated no longer fails at the limit, and a `Queue`, `Deque` or sorted set of such a
+  type is empty where it failed with `COLLECTION_INSERTION`. A class mapped with `objectSubtype` counts as being
+  generated as its own type, as a sealed type's choice does. A collection or map class that holds elements of
+  its own type, such as `class Tree extends ArrayList<Tree>`, is generated empty where it overflowed the stack,
+  in `ObjectFaker.assertConfigurationIsValid()` too. Objects without a cycle keep their values. An `ObjectFaker`
+  root rule no longer reaches a nested object of the root's own type, since generation builds none; it still
+  reaches one that a nested rule builds.
 
 ### Removed
+
+- **Breaking, before 1.0.0:** `objectPoolSize`, which sized the reuse of finished objects that is gone:
+  `GeneratorConfig.Builder.objectPoolSize`, `GeneratorConfig.getObjectPoolSize`,
+  `GeneratorConfig.DEFAULT_OBJECT_POOL_SIZE` and the recipe line `setting.object.pool-size`. A recipe that an
+  earlier build wrote carries the line, and is rejected at replay with `Unsupported recipe setting`.
 
 - **Breaking, before 1.0.0:** the four seeding settings that only replayed kRandom 3.x output. Their `true`
   default is now the only behaviour: convenience methods advance their child stream, Gaussian draws use

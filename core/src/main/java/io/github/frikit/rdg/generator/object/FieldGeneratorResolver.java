@@ -130,10 +130,12 @@ import org.jspecify.annotations.Nullable;
  *   <li>{@code Map<K,V>}: auto-populated with the shared collection-size defaults</li>
  *   <li>{@code Optional<T>}: populated as {@code Optional.ofNullable(value)}, optionally
  *       respecting the configured empty-rate</li>
+ *   <li>Cycle guard: a type that {@link ObjectPool} says is already being built on the path is not
+ *       built again. The member is {@code null}, and a collection, array, map or optional of the type
+ *       is empty</li>
  *   <li>Depth guard: if {@code currentDepth >= maxDepth} return primitive zero / {@code null}, or
  *       fail with field context when the member itself is required</li>
- *   <li>Nested class or record: delegate to a child {@link ObjectGenerator} (cycle-safe via
- *       {@link ObjectPool})</li>
+ *   <li>Nested class or record: delegate to a child {@link ObjectGenerator}</li>
  *   <li>Unsupported type: fail with field context, or return primitive zero / {@code null}
  *       in explicit lenient mode</li>
  * </ol>
@@ -198,6 +200,13 @@ final class FieldGeneratorResolver {
 
     private final ObjectGeneratorConfig config;
     private final GeneratorConfig generatorConfig;
+    /**
+     * What resolution gives for a value whose type is already being built on the path. A member takes it
+     * as {@code null}; a collection, array, map or optional takes it as the end of its elements, and
+     * comes out empty.
+     */
+    private static final Object CYCLE_CUT = new Object();
+
     private final ObjectPool pool;
     private final UniqueFieldTracker uniqueFieldTracker;
     private final @Nullable Long generationSeed;
@@ -1826,7 +1835,16 @@ final class FieldGeneratorResolver {
             Class<?> ownerType,
             int currentDepth,
             @Nullable AnnotatedElement element) {
-        return resolveAndGenerate(genericType, rawType, fieldName, ownerType, currentDepth, element, element, null);
+        return nullIfCut(
+                resolveAndGenerate(genericType, rawType, fieldName, ownerType, currentDepth, element, element, null));
+    }
+
+    /**
+     * What a member holds for a value: {@code null} where its type is already being built on the path,
+     * which only a container tells apart from a generated {@code null}, to come out empty.
+     */
+    private static @Nullable Object nullIfCut(@Nullable Object value) {
+        return value == CYCLE_CUT ? null : value;
     }
 
     /**
@@ -1999,7 +2017,7 @@ final class FieldGeneratorResolver {
             ResolvedType valueType = containerArgument(genericType, Optional.class, 0);
             Object value = resolveAndGenerate(
                     valueType, fieldName + ".value", ownerType, currentDepth, typeArgumentElement(element, 0));
-            return Optional.ofNullable(value);
+            return Optional.ofNullable(nullIfCut(value));
         }
         if (shouldReturnNull(element, rawType, annotationGenerator, bvGen, bvConstraints.required())) {
             GenerationReporter.step(trace, GenerationStep.NULL, "null");
@@ -2072,6 +2090,149 @@ final class FieldGeneratorResolver {
             return generateArray(resolvedType, rawType, ownerType, fieldName, currentDepth, element, bvConstraints);
         }
 
+        // ── 6b. Set, list, queue or map ───────────────────────────────────────
+        if (Set.class.isAssignableFrom(rawType)
+                || List.class.isAssignableFrom(rawType)
+                || Queue.class.isAssignableFrom(rawType)
+                || Map.class.isAssignableFrom(rawType)) {
+            if (rawType.getClassLoader() == null) {
+                return generateContainer(
+                        genericType, rawType, fieldName, ownerType, currentDepth, element, bvConstraints, trace);
+            }
+            // A collection or map class of the application may hold elements of its own type, as
+            // Tree extends ArrayList<Tree> does, which would never end. It counts as being built while its
+            // elements are, so that such an element is cut, and the collection comes out empty.
+            String containerSignature = resolvedType.resolvedSignature();
+            if (pool.isInProgress(rawType, containerSignature)) {
+                GenerationReporter.step(trace, GenerationStep.COLLECTION, rawType);
+                GenerationReporter.decision(trace, GenerationDecision.CYCLE_CUT, null);
+                return CYCLE_CUT;
+            }
+            pool.begin(rawType, containerSignature);
+            try {
+                return generateContainer(
+                        genericType, rawType, fieldName, ownerType, currentDepth, element, bvConstraints, trace);
+            } finally {
+                pool.end(rawType, containerSignature);
+            }
+        }
+
+        if (!resolvedType.isResolved()
+                || (resolvedType.kind() == ResolvedType.Kind.CLASS && rawType.getTypeParameters().length > 0)) {
+            return unsupported(trace, rawType, genericType, ownerType, fieldName, currentDepth);
+        }
+
+        // ── 7. Cycle and depth guards ─────────────────────────────────────────
+        // Abstract/interface field types may be mapped to a concrete implementation
+        // via GeneratorConfig.objectSubtype / ObjectGeneratorConfig.subtype, and an
+        // unmapped sealed one takes one of its concrete subclasses.
+        Class<?> nestedType = config.resolveSubtype(rawType);
+        boolean sealed = SealedTypes.isSealed(nestedType, uniqueFieldTracker);
+        // A mapped class is generated as its own type, so a member of that type inside it sees it.
+        String poolTypeSignature =
+                nestedType == rawType ? poolTypeSignature(resolvedType) : subclassSignature(resolvedType, nestedType);
+        // A type already being built is cut before the depth limit is asked, so that it is cut the same
+        // way at every depth. A sealed type's choice is drawn below the limit only.
+        if (!sealed && isNestableType(nestedType) && pool.isInProgress(nestedType, poolTypeSignature)) {
+            GenerationReporter.step(trace, GenerationStep.OBJECT, nestedType);
+            GenerationReporter.decision(trace, GenerationDecision.CYCLE_CUT, null);
+            return CYCLE_CUT;
+        }
+        if (currentDepth >= config.getMaxDepth()) {
+            GenerationReporter.fallback(trace, rawType, GenerationDecision.DEPTH_CUT);
+            GenerationReporter.setting(trace, "object.max-depth");
+            return bvConstraints.required() && !(element instanceof AnnotatedType)
+                    ? handleRequiredMemberAtMaxDepth(rawType, genericType, ownerType, fieldName, currentDepth)
+                    : PRIMITIVE_DEFAULTS.getOrDefault(rawType, null);
+        }
+
+        // ── 8. Nested class or record ─────────────────────────────────────────
+        if (sealed) {
+            List<Class<?>> subclasses;
+            try {
+                subclasses = SealedTypes.concreteSubclasses(nestedType, config, uniqueFieldTracker);
+            } catch (RuntimeException unsupported) {
+                return handleUnsupportedType(rawType, genericType, ownerType, fieldName, currentDepth, unsupported);
+            }
+            Class<?> chosen = chooseSubclass(subclasses, resolvedType);
+            Generator<?> chosenOverride =
+                    typeOverrideFor(chosen, genericType, fieldName, ownerType, currentDepth, element, trace);
+            if (chosenOverride != null) {
+                return generateIfRequestedUnique(
+                        chosenOverride, chosen, genericType, ownerType, fieldName, currentDepth);
+            }
+            if (chosen.isEnum()) {
+                GenerationReporter.step(trace, GenerationStep.ENUM, chosen);
+                return generateEnum(chosen, genericType, ownerType, fieldName, currentDepth);
+            }
+            nestedType = chosen;
+            // The chosen class is generated as its own type, so a member of that type inside it sees it.
+            poolTypeSignature = subclassSignature(resolvedType, chosen);
+        }
+        if (isNestableType(nestedType)) {
+            GenerationReporter.step(trace, GenerationStep.OBJECT, nestedType);
+            if (pool.isInProgress(nestedType, poolTypeSignature)) {
+                // Every class of a sealed type is being built, so the one drawn is cut.
+                GenerationReporter.decision(trace, GenerationDecision.CYCLE_CUT, null);
+                return CYCLE_CUT;
+            }
+            pool.begin(nestedType, poolTypeSignature);
+            try {
+                Object instance = new ObjectGenerator<>(
+                                nestedType,
+                                config,
+                                currentDepth + 1,
+                                pool,
+                                nextDeterministicSeed(generatorConfig, sequenceRandom),
+                                uniqueFieldTracker,
+                                nestedTypeBindings(resolvedType, nestedType),
+                                memberPath(fieldName))
+                        .generate();
+                pool.end(nestedType, poolTypeSignature);
+                // What the nested object added belongs to it, not to this member, even if it is this very value.
+                uniqueFieldTracker.forgetLastAdded();
+                return instance;
+            } catch (ObjectGenerationException e) {
+                pool.end(nestedType, poolTypeSignature);
+                GenerationReporter.failed(currentTrace, GenerationDecision.FAILURE_FALLBACK);
+                return failurePolicy.handle(
+                        contextualizeNestedFailure(
+                                e, nestedType, ownerType, fieldName, memberPath(fieldName), genericType, currentDepth),
+                        null);
+            } catch (Exception e) {
+                pool.end(nestedType, poolTypeSignature);
+                GenerationReporter.failed(currentTrace, GenerationDecision.FAILURE_FALLBACK);
+                return failurePolicy.handle(
+                        nestedFailure(
+                                GenerationFailureCategory.REFLECTION,
+                                GenerationOperation.GENERATE,
+                                memberPath(fieldName),
+                                ownerType,
+                                genericType.getTypeName(),
+                                currentDepth,
+                                e),
+                        null);
+            }
+        }
+
+        // ── 9. Unsupported type ───────────────────────────────────────────────
+        return unsupported(trace, rawType, genericType, ownerType, fieldName, currentDepth);
+    }
+
+    /**
+     * Generates a set, list, queue or map with its elements. An element whose type is already being built
+     * on the path would repeat that type without end, so the first such element ends the container, which
+     * comes out empty whatever size it declares.
+     */
+    private @Nullable Object generateContainer(
+            Type genericType,
+            Class<?> rawType,
+            String fieldName,
+            Class<?> ownerType,
+            int currentDepth,
+            @Nullable AnnotatedElement element,
+            BeanValidationSupport.ConstraintModel bvConstraints,
+            GenerationReporter.@Nullable Trace trace) {
         // ── 6b. Set ───────────────────────────────────────────────────────────
         if (Set.class.isAssignableFrom(rawType)) {
             if (!hasResolvedArguments(genericType, Set.class)) {
@@ -2088,9 +2249,14 @@ final class FieldGeneratorResolver {
                     isSortedContainer(rawType) ? new TreeSet<>(sortedOrderFor(elem)) : new LinkedHashSet<>();
             int attempts = 0;
             int maxAttempts = Math.max(10, elementCount * 10);
+            boolean cut = false;
             while (values.size() < elementCount && attempts++ < maxAttempts) {
                 Object value = resolveAndGenerate(
                         elem, fieldName + "[]", ownerType, currentDepth, typeArgumentElement(element, 0));
+                if (value == CYCLE_CUT) {
+                    cut = true;
+                    break;
+                }
                 try {
                     values.add(value);
                 } catch (RuntimeException rejected) {
@@ -2098,7 +2264,9 @@ final class FieldGeneratorResolver {
                     return handleCollectionInsertionFailure(ownerType, fieldName, genericType, currentDepth, rejected);
                 }
             }
-            BeanValidationSupport.ConstraintConflictException shortfall = sizeShortfall(values.size(), bvConstraints);
+            // A set of a type already being built is empty whatever size it declares.
+            BeanValidationSupport.ConstraintConflictException shortfall =
+                    cut ? null : sizeShortfall(values.size(), bvConstraints);
             if (shortfall != null) {
                 return handleConstraintConflict(rawType, genericType, ownerType, fieldName, currentDepth, shortfall);
             }
@@ -2130,8 +2298,12 @@ final class FieldGeneratorResolver {
             int elementCount = nextCollectionSize(bvConstraints);
             List<Object> els = new ArrayList<>(elementCount);
             for (int i = 0; i < elementCount; i++) {
-                els.add(resolveAndGenerate(
-                        elem, fieldName + "[]", ownerType, currentDepth, typeArgumentElement(element, 0)));
+                Object value = resolveAndGenerate(
+                        elem, fieldName + "[]", ownerType, currentDepth, typeArgumentElement(element, 0));
+                if (value == CYCLE_CUT) {
+                    break;
+                }
+                els.add(value);
             }
             try {
                 Collection<Object> collection = List.class.isAssignableFrom(rawType)
@@ -2150,158 +2322,75 @@ final class FieldGeneratorResolver {
         }
 
         // ── 6d. Map ───────────────────────────────────────────────────────────
-        if (Map.class.isAssignableFrom(rawType)) {
-            if (!hasResolvedArguments(genericType, Map.class)) {
-                return unsupported(trace, rawType, genericType, ownerType, fieldName, currentDepth);
-            }
-            ResolvedType k = containerArgument(genericType, Map.class, 0);
-            ResolvedType v = containerArgument(genericType, Map.class, 1);
-            if (isSortedContainer(rawType) && !hasDeterministicOrder(k)) {
-                return unsupported(trace, rawType, genericType, ownerType, fieldName, currentDepth);
-            }
-            GenerationReporter.collection(trace, rawType);
-            Map<Object, Object> map;
-            try {
-                map = toMapType(rawType, k);
-            } catch (CollectionConstructionFailure failure) {
-                return handleCollectionConstructionFailure(
-                        ownerType, fieldName, genericType, currentDepth, failure.constructionCause());
-            }
-            if (map == null) {
-                return handleNonConstructibleCollection(rawType, genericType, ownerType, fieldName, currentDepth);
-            }
-            int elementCount = nextCollectionSize(bvConstraints);
-            int attempts = 0;
-            int maxAttempts = Math.max(10, elementCount * 10);
-            while (map.size() < elementCount && attempts++ < maxAttempts) {
-                Object key = resolveAndGenerate(
-                        k, fieldName + ".key", ownerType, currentDepth, typeArgumentElement(element, 0));
-                Object val = resolveAndGenerate(
-                        v, fieldName + ".value", ownerType, currentDepth, typeArgumentElement(element, 1));
-                if (key != null) {
-                    String entryPath = memberPath(fieldName) + "[" + map.size() + "]";
-                    try {
-                        map.put(key, val);
-                    } catch (RuntimeException e) {
-                        GenerationReporter.failed(currentTrace, GenerationDecision.FAILURE_FALLBACK);
-                        String declaredType = genericType.getTypeName();
-                        GenerationFailureContext context = new GenerationFailureContext(
-                                GenerationFailureCategory.COLLECTION_INSERTION,
-                                GenerationOperation.INSERT,
-                                entryPath,
-                                ownerType,
-                                declaredType,
-                                currentDepth,
-                                -1);
-                        return failurePolicy.handle(
-                                new ObjectGenerationException(
-                                        "Could not insert map entry at '" + entryPath + "' (declared type "
-                                                + declaredType + ", depth " + currentDepth + ")",
-                                        context,
-                                        e),
-                                null);
-                    }
-                }
-            }
-            BeanValidationSupport.ConstraintConflictException shortfall = sizeShortfall(map.size(), bvConstraints);
-            if (shortfall != null) {
-                return handleConstraintConflict(rawType, genericType, ownerType, fieldName, currentDepth, shortfall);
-            }
-            if (rawType == Map.class) {
-                return Collections.unmodifiableMap(map);
-            }
-            return map;
-        }
-
-        if (!resolvedType.isResolved()
-                || (resolvedType.kind() == ResolvedType.Kind.CLASS && rawType.getTypeParameters().length > 0)) {
+        if (!hasResolvedArguments(genericType, Map.class)) {
             return unsupported(trace, rawType, genericType, ownerType, fieldName, currentDepth);
         }
-
-        // ── 7. Depth guard ────────────────────────────────────────────────────
-        if (currentDepth >= config.getMaxDepth()) {
-            GenerationReporter.fallback(trace, rawType, GenerationDecision.DEPTH_CUT);
-            GenerationReporter.setting(trace, "object.max-depth");
-            return bvConstraints.required() && !(element instanceof AnnotatedType)
-                    ? handleRequiredMemberAtMaxDepth(rawType, genericType, ownerType, fieldName, currentDepth)
-                    : PRIMITIVE_DEFAULTS.getOrDefault(rawType, null);
+        ResolvedType k = containerArgument(genericType, Map.class, 0);
+        ResolvedType v = containerArgument(genericType, Map.class, 1);
+        if (isSortedContainer(rawType) && !hasDeterministicOrder(k)) {
+            return unsupported(trace, rawType, genericType, ownerType, fieldName, currentDepth);
         }
-
-        // ── 8. Nested class or record (cycle-safe) ────────────────────────────
-        // Abstract/interface field types may be mapped to a concrete implementation
-        // via GeneratorConfig.objectSubtype / ObjectGeneratorConfig.subtype, and an
-        // unmapped sealed one takes one of its concrete subclasses.
-        Class<?> nestedType = config.resolveSubtype(rawType);
-        String poolTypeSignature = poolTypeSignature(resolvedType);
-        if (SealedTypes.isSealed(nestedType, uniqueFieldTracker)) {
-            List<Class<?>> subclasses;
-            try {
-                subclasses = SealedTypes.concreteSubclasses(nestedType, config, uniqueFieldTracker);
-            } catch (RuntimeException unsupported) {
-                return handleUnsupportedType(rawType, genericType, ownerType, fieldName, currentDepth, unsupported);
-            }
-            Class<?> chosen = chooseSubclass(subclasses, resolvedType);
-            Generator<?> chosenOverride =
-                    typeOverrideFor(chosen, genericType, fieldName, ownerType, currentDepth, element, trace);
-            if (chosenOverride != null) {
-                return generateIfRequestedUnique(
-                        chosenOverride, chosen, genericType, ownerType, fieldName, currentDepth);
-            }
-            if (chosen.isEnum()) {
-                GenerationReporter.step(trace, GenerationStep.ENUM, chosen);
-                return generateEnum(chosen, genericType, ownerType, fieldName, currentDepth);
-            }
-            nestedType = chosen;
-            // The chosen class is generated as its own type, so a member of that type inside it sees it.
-            poolTypeSignature = subclassSignature(resolvedType, chosen);
+        GenerationReporter.collection(trace, rawType);
+        Map<Object, Object> map;
+        try {
+            map = toMapType(rawType, k);
+        } catch (CollectionConstructionFailure failure) {
+            return handleCollectionConstructionFailure(
+                    ownerType, fieldName, genericType, currentDepth, failure.constructionCause());
         }
-        if (isNestableType(nestedType)) {
-            GenerationReporter.step(trace, GenerationStep.OBJECT, nestedType);
-            if (pool.isInProgress(nestedType, poolTypeSignature)) {
-                GenerationReporter.decision(trace, GenerationDecision.CYCLE_CUT, null);
-                return pool.getCached(nestedType, poolTypeSignature); // break circular reference
+        if (map == null) {
+            return handleNonConstructibleCollection(rawType, genericType, ownerType, fieldName, currentDepth);
+        }
+        int elementCount = nextCollectionSize(bvConstraints);
+        int attempts = 0;
+        int maxAttempts = Math.max(10, elementCount * 10);
+        boolean cut = false;
+        while (map.size() < elementCount && attempts++ < maxAttempts) {
+            Object key =
+                    resolveAndGenerate(k, fieldName + ".key", ownerType, currentDepth, typeArgumentElement(element, 0));
+            Object val = key == CYCLE_CUT
+                    ? CYCLE_CUT
+                    : resolveAndGenerate(
+                            v, fieldName + ".value", ownerType, currentDepth, typeArgumentElement(element, 1));
+            if (val == CYCLE_CUT) {
+                cut = true;
+                break;
             }
-            pool.begin(nestedType, poolTypeSignature);
-            try {
-                Object instance = new ObjectGenerator<>(
-                                nestedType,
-                                config,
-                                currentDepth + 1,
-                                pool,
-                                nextDeterministicSeed(generatorConfig, sequenceRandom),
-                                uniqueFieldTracker,
-                                nestedTypeBindings(resolvedType, nestedType),
-                                memberPath(fieldName))
-                        .generate();
-                pool.end(nestedType, poolTypeSignature, instance);
-                // What the nested object added belongs to it, not to this member, even if it is this very value.
-                uniqueFieldTracker.forgetLastAdded();
-                return instance;
-            } catch (ObjectGenerationException e) {
-                pool.end(nestedType, poolTypeSignature, null);
-                GenerationReporter.failed(currentTrace, GenerationDecision.FAILURE_FALLBACK);
-                return failurePolicy.handle(
-                        contextualizeNestedFailure(
-                                e, nestedType, ownerType, fieldName, memberPath(fieldName), genericType, currentDepth),
-                        null);
-            } catch (Exception e) {
-                pool.end(nestedType, poolTypeSignature, null);
-                GenerationReporter.failed(currentTrace, GenerationDecision.FAILURE_FALLBACK);
-                return failurePolicy.handle(
-                        nestedFailure(
-                                GenerationFailureCategory.REFLECTION,
-                                GenerationOperation.GENERATE,
-                                memberPath(fieldName),
-                                ownerType,
-                                genericType.getTypeName(),
-                                currentDepth,
-                                e),
-                        null);
+            if (key != null) {
+                String entryPath = memberPath(fieldName) + "[" + map.size() + "]";
+                try {
+                    map.put(key, val);
+                } catch (RuntimeException e) {
+                    GenerationReporter.failed(currentTrace, GenerationDecision.FAILURE_FALLBACK);
+                    String declaredType = genericType.getTypeName();
+                    GenerationFailureContext context = new GenerationFailureContext(
+                            GenerationFailureCategory.COLLECTION_INSERTION,
+                            GenerationOperation.INSERT,
+                            entryPath,
+                            ownerType,
+                            declaredType,
+                            currentDepth,
+                            -1);
+                    return failurePolicy.handle(
+                            new ObjectGenerationException(
+                                    "Could not insert map entry at '" + entryPath + "' (declared type " + declaredType
+                                            + ", depth " + currentDepth + ")",
+                                    context,
+                                    e),
+                            null);
+                }
             }
         }
-
-        // ── 9. Unsupported type ───────────────────────────────────────────────
-        return unsupported(trace, rawType, genericType, ownerType, fieldName, currentDepth);
+        // A map of a type already being built is empty whatever size it declares.
+        BeanValidationSupport.ConstraintConflictException shortfall =
+                cut ? null : sizeShortfall(map.size(), bvConstraints);
+        if (shortfall != null) {
+            return handleConstraintConflict(rawType, genericType, ownerType, fieldName, currentDepth, shortfall);
+        }
+        if (rawType == Map.class) {
+            return Collections.unmodifiableMap(map);
+        }
+        return map;
     }
 
     /** An unsupported type, reported as a fallback before the failure policy decides. */
@@ -2495,7 +2584,7 @@ final class FieldGeneratorResolver {
                         typeBindings,
                         objectPath)
                 : this;
-        return memberResolver.resolveAndGenerate(
+        return nullIfCut(memberResolver.resolveAndGenerate(
                 genericType,
                 rawType,
                 fieldName,
@@ -2504,7 +2593,7 @@ final class FieldGeneratorResolver {
                 element,
                 element,
                 overrideField,
-                randomizerSource);
+                randomizerSource));
     }
 
     private GenerationContext generationContext(
@@ -2893,6 +2982,10 @@ final class FieldGeneratorResolver {
         for (int i = 0; i < elementCount; i++) {
             Object el = resolveAndGenerate(
                     declaredComponentType, fieldName + "[]", ownerType, depth, arrayComponentElement(element), null);
+            if (el == CYCLE_CUT) {
+                // An array of a type already being built is empty, as a collection of it is.
+                return Array.newInstance(comp, 0);
+            }
             try {
                 Array.set(arr, i, el);
             } catch (IllegalArgumentException e) {

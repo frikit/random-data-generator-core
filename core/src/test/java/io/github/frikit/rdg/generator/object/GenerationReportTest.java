@@ -186,8 +186,7 @@ class GenerationReportTest {
         assertEquals(List.of(GenerationDecision.DEPTH_CUT), depth.decisions());
         assertEquals(List.of("object.max-depth"), depth.settings());
         assertEquals(
-                List.of(GenerationDecision.CYCLE_CUT),
-                entry(cycle, "Deep.self.self").decisions());
+                List.of(GenerationDecision.CYCLE_CUT), entry(cycle, "Deep.self").decisions());
         assertEquals(
                 List.of(GenerationDecision.NULL_PROBABILITY),
                 entry(absent, "Absent.text").decisions());
