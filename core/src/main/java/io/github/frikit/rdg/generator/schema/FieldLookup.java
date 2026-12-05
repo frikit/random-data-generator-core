@@ -27,9 +27,10 @@ import java.util.function.Function;
 /**
  * Resolves string field references to concrete value providers.
  *
- * <p>In a {@link Schema} with a portable seeded configuration, which gives each value a stream named by its
- * record index and column, a built-in reference, and one that {@code registerProvider} adds, make their
- * generator for each value, seeded from that stream, so a column's values do not depend on other columns.
+ * <p>In a {@link Schema} with a seeded configuration, which gives each value a stream named by its record
+ * index and column, with or without a portable recipe, a built-in reference, and one that
+ * {@code registerProvider} adds, make their generator for each value, seeded from that stream, so a column's
+ * values do not depend on other columns.
  * Elsewhere, and for a lookup whose configuration uses a caller-owned, factory-made, or secure random
  * source, each reference draws from one generator, in sequence.
  */
@@ -72,8 +73,8 @@ public final class FieldLookup {
     }
 
     /**
-     * The configuration for one value: in a schema with a portable recipe, which gives each value a stream
-     * named by its record and column, this lookup's configuration seeded from that stream, so that the value
+     * The configuration for one value: in a schema with a seed, which gives each value a stream named by
+     * its record and column, this lookup's configuration seeded from that stream, so that the value
      * depends on nothing else; otherwise null, and a shared generator gives the value in its own sequence.
      * Without modules it is the copy that a child stream's configuration is, equal to the build.
      */

@@ -15,10 +15,11 @@ Map<String, SchemaValueProvider> fields = new LinkedHashMap<>();
 fields.put("name", f.bind("person.full_name"));
 fields.put("email", f.bind("person.email"));
 fields.put("tags", f.list(f.bind("text.word"), 2, 4));
-fields.put("address", f.nested(Map.of(
-        "city", f.bind("address.city"),
-        "country", f.bind("address.country")
-)));
+
+Map<String, SchemaValueProvider> address = new LinkedHashMap<>();
+address.put("city", f.bind("address.city"));
+address.put("country", f.bind("address.country"));
+fields.put("address", f.nested(address));
 
 Schema schema = Generators.ofSchema(Locale.US, fields);
 List<Map<String, @Nullable Object>> batch = schema.nextRecords(10);
@@ -41,17 +42,30 @@ half of the time. So `nextRecord()` and `nextRecords(count)` type a record as
 the other inherited methods give the same type. Every one of these methods draws the schema's next
 records from one sequence.
 
-With a portable seeded configuration, one that has a `GenerationRecipe`, every value draws from its own
-stream, named by its record index and column, so adding a column leaves the values of the others as they
-were, and a recipe replays each column. A `Field` reference, a reference that `registerProvider(...)`
-adds, and the `#` and `?` of a template then take each value from a generator seeded from that stream.
+With a seeded configuration, every value draws from its own stream, derived from the seed and named by its
+record index and column, so adding a column leaves the values of the others as they were. That holds
+whether or not the configuration has a portable `GenerationRecipe`: an object rule or an exclusion, which
+leave it without one, moves no schema value, and a module moves only the values that read what it
+registers. Where the configuration has a recipe, the recipe replays each column. With modules
+installed, each value builds its own configuration, which runs every module's `configure` again, so such a
+schema is slower than one without modules. A `Field` reference, a reference that `registerProvider(...)` adds, and the `#` and `?` of a
+template then take each value from a generator seeded from that stream.
+
+Each member of a nested object, which `Field.nested(...)`, a map in a payload template, or an object
+property of a parsed schema gives, draws from a stream of its own in a seeded schema, derived from its
+object's stream and its name. So a member's value depends neither on the order of the members nor on which
+others there are, and the objects of a list still differ. The object keeps its members in the order of
+the map you pass, so pass a `LinkedHashMap` where the order of the keys matters: `Map.of(...)` iterates in
+an order that changes from one JVM run to the next. Without a seed, or with a caller-owned `Random`, there
+is nothing to derive from, and the members draw from the object's source in that order.
+
 The common built-in references, such as names, email addresses, street addresses, cities,
 dates, money and sentences, reuse one generator for each column and thread and reseed it for each value,
 with the same values as a new generator, so they cost little more than one shared generator. Other
 references make a generator for each value, which takes longer, as does every reference of a `Field` whose
 configuration installs modules or has its own `DataRegistryContext`. A `Field` whose configuration uses a
-caller-owned, factory-made, or secure random source keeps that source, and other schemas draw from one
-generator for each reference, in sequence.
+caller-owned, factory-made, or secure random source keeps that source, and schemas without a seed draw
+from one generator for each reference, in sequence.
 
 `Field.bind(...)` covers both scalar tokens and composite provider payloads. Composite records are
 kept as nested JSON objects in JSONL, JSON, YAML, TOML, and JSON Schema, and as JSON cell/literal
@@ -262,7 +276,8 @@ TOML has no escape for a surrogate, and strict JSON parsers reject a lone one. `
 each field name the same way, so its `properties` and `required` name the columns as the data does. Two
 field names that would be written as one, as they differ only in unpaired surrogates, such as `"a\ud800"`
 and `"a\udc00"`, are rejected with `IllegalArgumentException` when the schema or projection is built, as no
-document may hold a name twice. XML also writes U+FFFD
+document may hold a name twice. A schema's field name that holds a line break (`\n` or `\r`) is rejected
+the same way, with or without a seed, because a seeded value's stream is named by its field. XML also writes U+FFFD
 for any other character that XML 1.0 cannot represent. YAML writes DEL, the C1 controls U+0080 to U+009F,
 U+2028, U+2029, U+FFFE, and U+FFFF as escapes such as `\u0085`, in names and values, as a YAML parser
 rejects them raw, or reads U+0085, U+2028, and U+2029 as line breaks, so every string reads back as written.
@@ -315,13 +330,13 @@ Field field = Generators.ofField(Locale.US)
 
 SchemaValueProvider subject = field.template("Order {{custom.order}} for {{person.full_name}} (??-##)");
 
-SchemaValueProvider payload = field.template(Map.of(
-        "orderId", "{{custom.order}}",
-        "customer", "{{person.full_name}}",
-        "email", "{{person.email}}",
-        "reference", "ORD-##",
-        "tags", List.of("{{text.word}}", "{{text.word}}")
-));
+Map<String, Object> shell = new LinkedHashMap<>();
+shell.put("orderId", "{{custom.order}}");
+shell.put("customer", "{{person.full_name}}");
+shell.put("email", "{{person.email}}");
+shell.put("reference", "ORD-##");
+shell.put("tags", List.of("{{text.word}}", "{{text.word}}"));
+SchemaValueProvider payload = field.template(shell);
 ```
 
 String templates always render to strings. Payload templates recurse through maps, lists, and arrays; strings that contain only a single `{{token}}` resolve to the raw generated value, so numbers and nested objects stay typed inside the generated payload.

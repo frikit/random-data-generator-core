@@ -49,14 +49,23 @@ class SchemaExportFormatTest {
     @DisplayName("XML stays well-formed for characters XML 1.0 cannot represent")
     void xmlStaysWellFormed() throws Exception {
         String value = "a\u0001b\u0000c￾￿d\uD800e\uDC00f😀g\r\n\t\"'&<>h\uD800";
-        String name = "bad name \"q\" & 's'\n\t\r";
-        String xml = schemaOf(name, value).toXml(1);
+        // A schema's field name holds no line break; a projection's column, which names no stream, can.
+        String name = "bad name \"q\" & 's'\t";
+        String projectedName = name + "\n\r";
+        Map<String, Function<Integer, ?>> projected = new LinkedHashMap<>();
+        projected.put(projectedName, row -> value);
+        Map<String, String> documents = new LinkedHashMap<>();
+        documents.put(name, schemaOf(name, value).toXml(1));
+        documents.put(projectedName, SchemaProjection.of(projected).toXml(List.of(1)));
 
-        Document document =
-                DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
-        Element field = (Element) document.getElementsByTagName("field").item(0);
-        assertEquals(name, field.getAttribute("name"));
-        assertEquals("a�b�c��d�e�f😀g\r\n\t\"'&<>h�", field.getTextContent());
+        for (Map.Entry<String, String> xml : documents.entrySet()) {
+            Document document = DocumentBuilderFactory.newInstance()
+                    .newDocumentBuilder()
+                    .parse(new InputSource(new StringReader(xml.getValue())));
+            Element field = (Element) document.getElementsByTagName("field").item(0);
+            assertEquals(xml.getKey(), field.getAttribute("name"));
+            assertEquals("a�b�c��d�e�f😀g\r\n\t\"'&<>h�", field.getTextContent());
+        }
     }
 
     /**

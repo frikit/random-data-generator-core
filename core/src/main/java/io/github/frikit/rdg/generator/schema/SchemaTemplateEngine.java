@@ -58,9 +58,13 @@ final class SchemaTemplateEngine {
             return renderInterpolatedString(text, context);
         }
         if (template instanceof Map<?, ?> map) {
+            // Each member draws from a stream of its own where the schema has a seed, named as the writers
+            // write its key, so its value depends neither on the order of the map nor on its other members.
+            MemberStreams streams = new MemberStreams(context);
             Map<Object, Object> resolved = new LinkedHashMap<>(map.size());
             for (Map.Entry<?, ?> entry : map.entrySet()) {
-                resolved.put(entry.getKey(), renderPayload(entry.getValue(), context));
+                SchemaContext member = streams.member(MemberStreams.identity(String.valueOf(entry.getKey())));
+                resolved.put(entry.getKey(), renderPayload(entry.getValue(), member));
             }
             return resolved;
         }

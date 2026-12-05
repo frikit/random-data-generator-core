@@ -13,9 +13,10 @@ import java.util.Random;
  * Context passed to schema field providers.
  *
  * @param locale      locale used for locale-aware generators
- * @param random      deterministic random source for this schema field and record. Portable seeded
- *                    schemas derive it from the field name and record index; other source modes
- *                    retain their configured sequential source
+ * @param random      deterministic random source for this schema field and record. Seeded schemas
+ *                    derive it from the seed, the record index and the field name, and give each
+ *                    member of a nested object one derived from its object's source and its name;
+ *                    other source modes retain their configured sequential source
  * @param recordIndex zero-based record index in batch generation
  */
 public record SchemaContext(Locale locale, Random random, int recordIndex) {

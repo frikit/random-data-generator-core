@@ -82,6 +82,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   names, of which every letter was dropped, now derive an email and a company domain at all
   (`lyubomir.vlasov@…`). A name in a script that is not transliterated, such as Japanese, leaves the generated
   email as it is.
+- **Breaking, before 1.0.0, changes seeded schemas:** a seeded `Schema` derives every value's stream from the
+  seed, the record index and the column, whether or not its configuration has a portable recipe. A configuration
+  with an object rule, an exclusion, a subtype mapping, a module or its own `DataRegistryContext` has no recipe,
+  and its schemas drew every column from one shared sequence: a setting that has nothing to do with schemas moved
+  every value, and a column more moved the others. Such a schema now gives the values its seed gives without
+  those settings, from the same data: `seed(42)` with `objectExcludeField("ghost")` gives a `person.first_name`
+  column named `name` the value `Grace` where it gave `Victor`. Schemas of a configuration with a recipe keep
+  their values, apart from nested objects (next entry). With modules installed, each value of a seeded schema now
+  builds its own configuration, which runs every module's `configure` again, as each derived configuration does,
+  so such a schema is much slower than it was on one shared sequence.
+- **Breaking, before 1.0.0, changes seeded schemas:** each member of a nested object in a seeded schema draws from
+  a stream of its own, derived from one draw of its object's stream and the member's name. That covers the members
+  of `Field.nested(...)`, the keys of a map in a `Field.template(...)` payload, and the properties of an object
+  that `SchemaParser` reads. The members shared their object's stream and drew in the order of their map, so
+  `Field.nested(Map.of(...))` gave other values on each JVM run, and another order or a member more moved the
+  others. Seeded values inside such objects change: `seed(42)` gives the nested `address.city` column `Birmingham`
+  where it gave `Sunnyvale`. Columns that are no object keep their values, and so do schemas without a seed or
+  with a caller-owned `Random`, whose members still draw in the order of their map. An object keeps its members in
+  that order, so pass a `LinkedHashMap` where the order of the keys matters.
+- **Breaking, before 1.0.0:** `Schema` rejects a field name that holds a line break (`\n` or `\r`) with
+  `IllegalArgumentException` when it is built, with or without a seed, and `SchemaParser` rejects such a root
+  property. The name worked in an unseeded schema and failed in a seeded one on its first record, with a
+  `SchemaGenerationException` about a stream identity. `SchemaProjection` columns, which name no stream, are
+  unchanged.
 
 ### Removed
 

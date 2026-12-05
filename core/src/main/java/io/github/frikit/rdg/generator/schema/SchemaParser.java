@@ -27,6 +27,7 @@ import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -1756,7 +1757,14 @@ public final class SchemaParser {
             taken.add(name);
             taken.addAll(needed);
         });
+        Map<String, byte[]> identities = new HashMap<>();
+        for (String name : members) {
+            identities.put(name, MemberStreams.identity(name));
+        }
         return ctx -> {
+            // Each member draws from a stream of its own where the schema has a seed, so its value depends
+            // neither on the order of the properties nor on which others there are.
+            MemberStreams streams = new MemberStreams(ctx);
             Set<String> kept = new HashSet<>(members);
             while (kept.size() > most) {
                 // Only a group that no other kept property depends on can be left out.
@@ -1771,13 +1779,16 @@ public final class SchemaParser {
             Map<String, Object> object = new LinkedHashMap<>();
             for (Map.Entry<String, SchemaValueProvider> member : memberProviders.entrySet()) {
                 if (kept.contains(member.getKey())) {
-                    object.put(member.getKey(), member.getValue().generate(ctx));
+                    object.put(
+                            member.getKey(),
+                            member.getValue()
+                                    .generate(streams.member(Objects.requireNonNull(identities.get(member.getKey())))));
                 }
             }
             for (int next = 1; object.size() < fewest; next++) {
                 String name = "property" + next;
                 if (!taken.contains(name)) {
-                    object.put(name, additionalValue.generate(ctx));
+                    object.put(name, additionalValue.generate(streams.member(MemberStreams.identity(name))));
                 }
             }
             return object;

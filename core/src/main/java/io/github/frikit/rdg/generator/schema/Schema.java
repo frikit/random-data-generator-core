@@ -59,12 +59,20 @@ import org.jspecify.annotations.Nullable;
  * {@code generateList} and {@code stream()}, keep that type. Every one of these methods draws the schema's
  * next records from one sequence.
  *
- * <p>When supplied a portable seeded {@link GeneratorConfig}, every value receives a named child
- * stream derived from its record index and field name. Adding an unrelated schema column therefore
- * does not perturb existing column values. A {@link Field} reference and the {@code #} and {@code ?} of a
- * {@link Field} template make a generator for each value, seeded from that stream, unless the field's own
- * configuration uses a caller-owned, factory-made, or secure random source. Caller-owned, secure, and
- * unseeded random sources retain their documented sequential behavior.
+ * <p>When supplied a seeded {@link GeneratorConfig}, every value receives a named child stream derived from
+ * the seed, its record index and field name, whether or not the configuration has a portable
+ * {@link GenerationRecipe}. Adding an unrelated schema column therefore does not perturb existing column
+ * values, and neither does a setting that only leaves the configuration without a recipe, such as an object
+ * rule or a module. Each member of a nested object, which {@link Field#nested(Map)}, a map of a payload
+ * template, or a parsed object property gives, draws from a stream of its own, derived from its object's
+ * stream and its name, so its value depends neither on the order of the members nor on which others there
+ * are. A {@link Field} reference and the {@code #} and {@code ?} of a {@link Field} template make a generator
+ * for each value, seeded from that stream, unless the field's own configuration uses a caller-owned,
+ * factory-made, or secure random source. Caller-owned, factory-made, secure, and unseeded random sources
+ * retain their documented sequential behavior, in which the members of a nested object draw in the order
+ * of their map.
+ *
+ * <p>A field name is not blank and holds no line break, with or without a seed.
  *
  * <p>Every writer writes a date or time as the RFC 3339 text of the format its type exports, with the
  * seconds always and a fraction only where it is not zero: a {@code ZonedDateTime} with its offset and no
@@ -112,17 +120,20 @@ public final class Schema implements Generator<Map<String, @Nullable Object>> {
     private final Optional<GenerationRecipe> generationRecipe;
     private final @org.jspecify.annotations.Nullable RecordRule recordRule;
 
+    /** Whether the configuration has a seed, from which every value's stream is derived by name. */
+    private final boolean namedStreams;
+
     /**
-     * With a portable recipe, the hash of each value's stream identity up to its record index: the recipe's
-     * seed and {@code "schema|record="}, folded once. A value's stream is the one that
-     * {@code GenerationRecipe.deriveChildSeed(recipeSeed, "schema|record=" + index + "|field=" + name.length()
+     * With a seed, the hash of each value's stream identity up to its record index: the seed and
+     * {@code "schema|record="}, folded once. A value's stream is the one that
+     * {@code GenerationRecipe.deriveChildSeed(seed, "schema|record=" + index + "|field=" + name.length()
      * + ':' + name)} seeds, folded in steps by {@link StreamSeeds}.
      */
     private final long fieldStreamPrefix;
 
     /**
-     * With a portable recipe, the UTF-8 bytes of each column's identity after the record index, which every
-     * value of the column folds, kept for each name that a stream identity may hold.
+     * With a seed, the UTF-8 bytes of each column's identity after the record index, which every value of the
+     * column folds, and those of the blank name, which a rule over whole records draws from.
      */
     private final Map<String, byte[]> fieldStreamSuffixes;
 
@@ -175,6 +186,8 @@ public final class Schema implements Generator<Map<String, @Nullable Object>> {
      *
      * @param config generator config
      * @param fields schema field mapping
+     * @throws IllegalArgumentException if there is no field, or a field name is blank, holds a line break, or
+     *                                  is written as another field's name is
      */
     public Schema(GeneratorConfig config, Map<String, SchemaValueProvider> fields) {
         this(config, fields, null);
@@ -194,26 +207,26 @@ public final class Schema implements Generator<Map<String, @Nullable Object>> {
         this.random = config.createRandom();
         this.generationRecipe = config.getGenerationRecipe();
         this.recordRule = recordRule;
-        this.fieldStreamPrefix = generationRecipe
-                .map(recipe -> StreamSeeds.fold(
-                        StreamSeeds.start(recipe.getSeed()), "schema|record=".getBytes(StandardCharsets.UTF_8)))
-                .orElse(0L);
+        // A portable recipe holds the configuration's seed, so a schema with one keeps the streams it had.
+        this.namedStreams = config.getSeed().isPresent();
+        this.fieldStreamPrefix = namedStreams
+                ? StreamSeeds.fold(
+                        StreamSeeds.start(config.getSeed().getAsLong()),
+                        "schema|record=".getBytes(StandardCharsets.UTF_8))
+                : 0L;
         Map<String, byte[]> suffixes = new HashMap<>();
-        if (generationRecipe.isPresent()) {
+        if (namedStreams) {
             for (String name : this.fields.keySet()) {
-                putFieldStreamSuffix(suffixes, name);
+                suffixes.put(name, fieldStreamSuffix(name));
             }
-            putFieldStreamSuffix(suffixes, "");
+            suffixes.put("", fieldStreamSuffix(""));
         }
         this.fieldStreamSuffixes = Collections.unmodifiableMap(suffixes);
         this.nextRecordIndex = 0;
     }
 
-    /** A name with a line break, which a stream identity may not hold, keeps no suffix and so takes the slow path. */
-    private static void putFieldStreamSuffix(Map<String, byte[]> suffixes, String name) {
-        if (name.indexOf('\n') < 0 && name.indexOf('\r') < 0) {
-            suffixes.put(name, ("|field=" + name.length() + ':' + name).getBytes(StandardCharsets.UTF_8));
-        }
+    private static byte[] fieldStreamSuffix(String name) {
+        return ("|field=" + name.length() + ':' + name).getBytes(StandardCharsets.UTF_8);
     }
 
     private static Map<String, SchemaValueProvider> validateAndCopy(Map<String, SchemaValueProvider> fields) {
@@ -222,6 +235,12 @@ public final class Schema implements Generator<Map<String, @Nullable Object>> {
             String name = entry.getKey();
             if (name == null || name.isBlank()) {
                 throw new IllegalArgumentException("field names must be non-blank");
+            }
+            // One rule with and without a seed: a seeded value's stream is named by its field, and the name
+            // of a stream holds no line break.
+            if (name.indexOf('\n') >= 0 || name.indexOf('\r') >= 0) {
+                throw new IllegalArgumentException("field names must not hold a line break, got: \""
+                        + name.replace("\n", "\\n").replace("\r", "\\r") + "\"");
             }
             SchemaValueProvider provider = entry.getValue();
             if (provider == null) {
@@ -727,22 +746,19 @@ public final class Schema implements Generator<Map<String, @Nullable Object>> {
     }
 
     private Random randomForField(int recordIndex, String fieldName) {
-        if (generationRecipe.isEmpty()) {
+        if (!namedStreams) {
             return random;
         }
-        // The source that the recipe's childRandom gives for this identity, marked as a named stream.
-        byte[] suffix = fieldStreamSuffixes.get(fieldName);
-        if (suffix == null) {
-            // Only a name with a line break keeps no suffix; GenerationRecipe.deriveChildSeed rejects its
-            // identity with this exception, as it did before the identity was folded in steps.
-            throw new IllegalArgumentException("streamIdentity must be a non-blank single-line value");
-        }
-        return new FieldStream(StreamSeeds.fold(StreamSeeds.foldDecimal(fieldStreamPrefix, recordIndex), suffix));
+        // The source that a recipe's childRandom gives for this identity, marked as a named stream.
+        return new FieldStream(StreamSeeds.fold(
+                StreamSeeds.foldDecimal(fieldStreamPrefix, recordIndex),
+                Objects.requireNonNull(fieldStreamSuffixes.get(fieldName))));
     }
 
     /**
-     * The named stream of one value of a schema with a portable recipe, which this type marks, so that a
-     * provider that makes a generator for each value, such as a {@link Field} reference, seeds it from here.
+     * The named stream of one value of a seeded schema, or of one member of a nested object in it, which this
+     * type marks, so that a provider that makes a generator for each value, such as a {@link Field} reference,
+     * seeds it from here.
      */
     static final class FieldStream extends Random {
 
