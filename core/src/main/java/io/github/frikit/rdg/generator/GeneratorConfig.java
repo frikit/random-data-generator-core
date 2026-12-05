@@ -1328,7 +1328,8 @@ public final class GeneratorConfig {
          * <p>When {@code true}, affected fields are left at {@code null} / their primitive
          * default and each ignored failure is logged at SLF4J {@code DEBUG} level
          * so it remains diagnosable. Default: {@code false} (errors propagate as
-         * {@code ObjectGenerationException}).
+         * {@code ObjectGenerationException}). An override that throws is such an error: its exception is
+         * the cause of an {@code ObjectGenerationException} that names the member.
          */
         public Builder objectIgnoreErrors(boolean objectIgnoreErrors) {
             this.objectIgnoreErrors = objectIgnoreErrors;
@@ -1527,6 +1528,10 @@ public final class GeneratorConfig {
          * <p>The override is also the factory for a root object of {@code type}, so it can safely
          * construct interfaces, abstract types, or immutable values without reflective access.
          * Root factory results must be non-null and assignable to {@code type}.
+         *
+         * <p>An override that throws, of this or any other kind, fails generation with an
+         * {@code ObjectGenerationException} that names the member and has the override's exception as its
+         * cause, unless {@link #objectIgnoreErrors(boolean)} passes over it.
          */
         public <T> Builder objectOverride(Class<T> type, Generator<? extends T> generator) {
             Objects.requireNonNull(type, "type must not be null");

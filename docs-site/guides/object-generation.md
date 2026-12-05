@@ -52,6 +52,13 @@ override's value. A primitive, a required member (`@NotNull`), a member with a `
 constraint that gives its value, such as `@Email`, and the elements of a collection are never `null` this
 way, and an `Optional` takes `objectOptionalEmptyProbability` instead.
 
+An override that throws fails generation with an `ObjectGenerationException` that names the member, as in
+`Could not generate the override at 'OrderDto.status'`, whose cause is the override's own exception and whose
+context has the category `CUSTOM_GENERATOR`. With `objectIgnoreErrors(true)` the member is left `null`, or at
+its primitive default, the rest of the object is generated, and the `generationFailureListener` is told. A
+`@FakeRange` that holds no value of its member's type, such as `@FakeRange(min = 5, max = 5)`, fails the same
+way, with `Could not apply @FakeRange at` the member's path.
+
 ## Construction policy
 
 `SAFE_CONSTRUCTORS` is the default. It runs constructors instead of manufacturing partially

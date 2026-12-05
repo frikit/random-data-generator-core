@@ -124,6 +124,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a required member, one with an override, a `@Randomizer` or a constraint that gives its value, an `Optional`
   and the elements of a collection. A seeded configuration with a null probability above zero takes other
   values, because each semantic member now draws the decision; one with the default of zero is unchanged.
+- An override that throws while it generates a member now fails with an `ObjectGenerationException` that names
+  the member, as a `@Randomizer` that throws already did: `Could not generate the override at 'Order.status'`,
+  with the override's exception as its cause and a `GenerationFailureContext` of category `CUSTOM_GENERATOR`.
+  Before, the override's own exception reached the caller of a root object's member without a path,
+  `objectIgnoreErrors(true)` did not pass over it and the `generationFailureListener` was not told, while the
+  same override inside a nested object failed the whole nested object as `REFLECTION` at the member that holds
+  it. Now `objectIgnoreErrors(true)` leaves that one member at its default and generates the rest. This holds
+  for a type, field, predicate and contextual override, an override of an element type, of the class chosen for
+  a sealed member, and an `ObjectFaker` rule. A `@FakeRange` that holds no value of its member's type, such as
+  `@FakeRange(min = 5, max = 5) int` or `@FakeRange(min = 0, max = 0) double`, fails the same way with
+  `Could not apply @FakeRange at` the member's path, where it threw a bare `IllegalArgumentException`, for a
+  `double` or `float` one that said only `bound must be greater than origin`. **Changes the exception a caller
+  catches:** code that caught the override's own exception type now finds it as the cause.
 
 ### Removed
 

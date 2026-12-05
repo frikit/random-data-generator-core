@@ -8,6 +8,7 @@ package io.github.frikit.rdg.generator.object;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.frikit.rdg.generator.GeneratorConfig;
+import io.github.frikit.rdg.generator.object.exception.ObjectGenerationException;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -538,7 +539,9 @@ class FakeAnnotationTest {
         @DisplayName("range with no values for the field type fails with the annotation and type")
         void rangeOutsideFieldTypeFailsClearly() {
             ObjectGenerator<OutOfTypeRange> gen = new ObjectGenerator<>(OutOfTypeRange.class);
-            IllegalArgumentException error = assertThrows(IllegalArgumentException.class, gen::generate);
+            ObjectGenerationException failure = assertThrows(ObjectGenerationException.class, gen::generate);
+            Throwable error = failure.getCause();
+            assertInstanceOf(IllegalArgumentException.class, error);
             assertTrue(error.getMessage().contains("@FakeRange"), error.getMessage());
             assertTrue(error.getMessage().contains("int"), error.getMessage());
         }

@@ -44,6 +44,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Null;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.lang.reflect.Field;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -1059,12 +1060,10 @@ class ObjectGeneratorTest {
         @Test
         @DisplayName("ignoreErrors=true swallows non-OGE exception from nested generation (Exception catch)")
         void ignoreErrorsSwallowsRuntimeExceptionFromNested() {
-            // String override throws RuntimeException inside InnerWithString.generate() —
+            // An exclusion predicate throws RuntimeException inside InnerWithString.generate() —
             // this propagates uncaught through generate(), reaching the Exception catch.
             ObjectGeneratorConfig cfg = ObjectGeneratorConfig.builder()
-                    .override(String.class, () -> {
-                        throw new RuntimeException("intentional");
-                    })
+                    .exclude(field -> failInside(field, new RuntimeException("intentional")))
                     .ignoreErrors(true)
                     .build();
             OuterWithInner obj = new ObjectGenerator<>(OuterWithInner.class, cfg).generate();
@@ -1076,9 +1075,7 @@ class ObjectGeneratorTest {
         @DisplayName("strict nested runtime failure gains parent field context")
         void strictNestedRuntimeFailureIsContextual() {
             ObjectGeneratorConfig cfg = ObjectGeneratorConfig.builder()
-                    .override(String.class, () -> {
-                        throw new RuntimeException("intentional");
-                    })
+                    .exclude(field -> failInside(field, new RuntimeException("intentional")))
                     .build();
             ObjectGenerationException error = assertThrows(
                     ObjectGenerationException.class, () -> new ObjectGenerator<>(OuterWithInner.class, cfg).generate());
@@ -1094,9 +1091,7 @@ class ObjectGeneratorTest {
         @DisplayName("legacy nested ObjectGenerationException gains parent context")
         void legacyNestedFailureGainsParentContext() {
             ObjectGeneratorConfig cfg = ObjectGeneratorConfig.builder()
-                    .override(String.class, () -> {
-                        throw new ObjectGenerationException("personal-looking-value");
-                    })
+                    .exclude(field -> failInside(field, new ObjectGenerationException("personal-looking-value")))
                     .build();
             ObjectGenerationException error = assertThrows(
                     ObjectGenerationException.class, () -> new ObjectGenerator<>(OuterWithInner.class, cfg).generate());
@@ -1314,6 +1309,14 @@ class ObjectGeneratorTest {
         static class InnerWithString {
 
             String value;
+        }
+
+        /** An exclusion predicate that fails for the fields of the nested class, and excludes nothing. */
+        private static boolean failInside(Field field, RuntimeException failure) {
+            if (field.getDeclaringClass() == InnerWithString.class) {
+                throw failure;
+            }
+            return false;
         }
 
         static class OuterWithInner {

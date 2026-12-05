@@ -1214,6 +1214,43 @@ final class FieldGeneratorResolver {
     }
 
     /**
+     * A value from an override. An override that throws fails at the member's path, as a member's
+     * {@code @Randomizer} does, so that lenient generation can pass over it and the listener is told. A
+     * failure that already says where it happened, such as one of a generator the override runs, is left
+     * as it is.
+     */
+    private @Nullable Object generateOverride(
+            Generator<?> override,
+            Class<?> rawType,
+            Type declaredType,
+            Class<?> ownerType,
+            String fieldName,
+            int depth) {
+        try {
+            return generateIfRequestedUnique(override, rawType, declaredType, ownerType, fieldName, depth);
+        } catch (RuntimeException failure) {
+            Throwable cause = failure;
+            if (failure instanceof ObjectGenerationException known) {
+                if (known.getContext().isPresent()) {
+                    throw failure;
+                }
+                // As for a nested object: the text of a failure without a context may hold a value.
+                cause = known.getCause();
+            }
+            GenerationReporter.failed(currentTrace, GenerationDecision.FAILURE_FALLBACK);
+            return handleCustomGeneratorFailure(
+                    "generate the override",
+                    GenerationOperation.GENERATE,
+                    rawType,
+                    declaredType,
+                    ownerType,
+                    fieldName,
+                    depth,
+                    cause);
+        }
+    }
+
+    /**
      * A value that is checked under every unique name, not just a requested one. The semantic route
      * passes its key, so that its aliases count too. Only the member's own requested name fails when its
      * values run out; a default name or an alias then repeats.
@@ -1659,9 +1696,11 @@ final class FieldGeneratorResolver {
             return longGenerator(seed, sequenceRandom, range[0], range[1]);
         }
         if (rawType == double.class || rawType == Double.class) {
+            requireFakeRange(min, max, (double) min < (double) max, "double");
             return doubleGenerator(seed, sequenceRandom, min, max, null);
         }
         if (rawType == float.class || rawType == Float.class) {
+            requireFakeRange(min, max, (float) min < (float) max, "float");
             return floatGenerator(seed, sequenceRandom, min, max, null);
         }
         if (rawType == short.class || rawType == Short.class) {
@@ -1691,11 +1730,16 @@ final class FieldGeneratorResolver {
             long min, long maxExclusive, long typeMin, long typeMaxExclusive, String typeName) {
         long narrowedMin = Math.max(min, typeMin);
         long narrowedMax = Math.min(maxExclusive, typeMaxExclusive);
-        if (narrowedMin >= narrowedMax) {
+        requireFakeRange(min, maxExclusive, narrowedMin < narrowedMax, typeName);
+        return new long[] {narrowedMin, narrowedMax};
+    }
+
+    /** Rejects a {@link FakeRange} that holds no value of the member's type, before any value is drawn. */
+    private static void requireFakeRange(long min, long maxExclusive, boolean holdsValues, String typeName) {
+        if (!holdsValues) {
             throw new IllegalArgumentException(
                     "@FakeRange(min = " + min + ", max = " + maxExclusive + ") has no " + typeName + " values");
         }
-        return new long[] {narrowedMin, narrowedMax};
     }
 
     private @Nullable Generator<?> annotationRandomizerFor(
@@ -1998,14 +2042,28 @@ final class FieldGeneratorResolver {
                 overrideField != null ? overrideField : element instanceof java.lang.reflect.Field field ? field : null,
                 trace);
         if (override != null) {
-            return generateIfRequestedUnique(override, rawType, genericType, ownerType, fieldName, currentDepth);
+            return generateOverride(override, rawType, genericType, ownerType, fieldName, currentDepth);
         }
 
         Generator<?> annotationGenerator = randomizerSource != null
                 ? annotationRandomizerFor(randomizerSource, ownerType, fieldName, currentDepth)
                 : null;
         Generator<?> fakeAnnotationGenerator = element != null ? fakeAnnotationGeneratorFor(element, rawType) : null;
-        Generator<?> fakeRangeGenerator = element != null ? fakeRangeGeneratorFor(element, rawType) : null;
+        Generator<?> fakeRangeGenerator;
+        try {
+            fakeRangeGenerator = element != null ? fakeRangeGeneratorFor(element, rawType) : null;
+        } catch (IllegalArgumentException empty) {
+            GenerationReporter.fallback(trace, rawType, GenerationDecision.FAILURE_FALLBACK);
+            return handleCustomGeneratorFailure(
+                    "apply @" + FakeRange.class.getSimpleName(),
+                    GenerationOperation.CONSTRUCT,
+                    rawType,
+                    genericType,
+                    ownerType,
+                    fieldName,
+                    currentDepth,
+                    empty);
+        }
         BeanValidationSupport.ConstraintModel bvConstraints;
         Generator<?> bvGen;
         try {
@@ -2204,8 +2262,7 @@ final class FieldGeneratorResolver {
             Generator<?> chosenOverride =
                     typeOverrideFor(chosen, genericType, fieldName, ownerType, currentDepth, element, trace);
             if (chosenOverride != null) {
-                return generateIfRequestedUnique(
-                        chosenOverride, chosen, genericType, ownerType, fieldName, currentDepth);
+                return generateOverride(chosenOverride, chosen, genericType, ownerType, fieldName, currentDepth);
             }
             if (chosen.isEnum()) {
                 GenerationReporter.step(trace, GenerationStep.ENUM, chosen);
@@ -2795,6 +2852,29 @@ final class FieldGeneratorResolver {
                 new ObjectGenerationException(
                         "Unsupported type at '" + path + "' (declared type " + declaredTypeName + ", depth " + depth
                                 + ")",
+                        context,
+                        cause),
+                PRIMITIVE_DEFAULTS.getOrDefault(rawType, null));
+    }
+
+    /** An override or an annotation of the member that could not give its value: {@code Could not <action> at}. */
+    private @Nullable Object handleCustomGeneratorFailure(
+            String action,
+            GenerationOperation operation,
+            Class<?> rawType,
+            Type declaredType,
+            Class<?> ownerType,
+            String fieldName,
+            int depth,
+            @Nullable Throwable cause) {
+        String path = memberPath(fieldName);
+        String declaredTypeName = declaredType.getTypeName();
+        GenerationFailureContext context = new GenerationFailureContext(
+                GenerationFailureCategory.CUSTOM_GENERATOR, operation, path, ownerType, declaredTypeName, depth, -1);
+        return failurePolicy.handle(
+                new ObjectGenerationException(
+                        "Could not " + action + " at '" + path + "' (declared type " + declaredTypeName + ", depth "
+                                + depth + ")",
                         context,
                         cause),
                 PRIMITIVE_DEFAULTS.getOrDefault(rawType, null));
