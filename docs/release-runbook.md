@@ -53,7 +53,8 @@ workflow can deploy `docs-site/`. Open the site before the first release.
    GitHub shows `main` and the site deploys from it at once, and Maven Central
    does not serve `<version>` yet. Run `./scripts/verify_release_facts.sh <version>`
    and `./scripts/verify_documentation_facts.sh`, and commit before triggering
-   the workflow. The first fails when `latestGaVersion` already names `<version>`.
+   the workflow. The first fails unless `latestGaVersion` names the release
+   below `<version>` in the changelog, or is empty when there is none.
 4. **Trigger the workflow.**
    GitHub UI → "Actions" → "release-maven-central" → "Run workflow":
    - `version`: the SemVer version, no `v` prefix.
@@ -285,7 +286,7 @@ and names the sentence or the file that is still missing.
    the next `*-SNAPSHOT`, and `apiBaselineVersion=<version>`, which moves the public API baseline
    to the release; the check resolves it from Maven Central. The documentation check fails when
    `latestGaVersion` is set while `developmentVersion` still is `<version>-SNAPSHOT`, and when the
-   baseline is empty after a release.
+   baseline is not the version that `latestGaVersion` names.
 2. **The sentences that say what is released.** The check requires the sentence of the last
    column, in these words, and after the first release it rejects the sentence before it. A later
    release changes only the version in each.

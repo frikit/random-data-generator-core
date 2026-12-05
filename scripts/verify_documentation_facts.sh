@@ -74,10 +74,11 @@ if [[ -n "${LATEST_GA_VERSION}" && "${DEVELOPMENT_VERSION}" == "${LATEST_GA_VERS
 fi
 
 # Before the first release checkApiCompatibility has no baseline and checks nothing. The post-release commit that
-# sets latestGaVersion also sets the baseline, so that the public API of the release is protected from then on.
+# sets latestGaVersion also moves the baseline to it, so that the public API of the release is protected from then
+# on. A baseline left at an earlier release would let a declaration that the latest release added be removed.
 API_BASELINE_VERSION="$(fact apiBaselineVersion)"
-if [[ -n "${LATEST_GA_VERSION}" && -z "${API_BASELINE_VERSION}" ]]; then
-    fail "apiBaselineVersion is empty although ${LATEST_GA_VERSION} is released; set it to the release whose API ${DEVELOPMENT_VERSION} keeps"
+if [[ -n "${LATEST_GA_VERSION}" && "${API_BASELINE_VERSION}" != "${LATEST_GA_VERSION}" ]]; then
+    fail "apiBaselineVersion is ${API_BASELINE_VERSION:-empty} although ${LATEST_GA_VERSION} is released: the post-release commit moves the baseline to the release, whose public API ${DEVELOPMENT_VERSION} keeps (docs/release-runbook.md)"
 fi
 
 for value in \

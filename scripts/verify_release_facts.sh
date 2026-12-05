@@ -1,7 +1,8 @@
 #!/bin/bash
 # Verify that a proposed release version matches the checked-in release facts: the development line that releases
-# it and its dated changelog section. latestGaVersion is not one of them: it names the latest version on Maven
-# Central, so it still names the previous release, or nothing, until the post-release commit moves it.
+# it, its dated changelog section, and latestGaVersion. That fact names the latest version on Maven Central, so in
+# the release commit it still names the previous release of the changelog, or nothing before the first release; the
+# post-release commit moves it.
 
 set -euo pipefail
 
@@ -57,6 +58,16 @@ PREVIOUS_VERSION="$(awk -v heading="## [${VERSION}] - " '
         exit
     }
 ' "${CHANGELOG}")"
+
+# Until the post-release commit, the latest version on Maven Central is the previous release. An empty or older
+# value here would be the fact of an earlier state, and the post-release checks would then start from a wrong one.
+if [[ "${LATEST_GA_VERSION}" != "${PREVIOUS_VERSION}" ]]; then
+    if [[ -z "${PREVIOUS_VERSION}" ]]; then
+        fail "latestGaVersion is ${LATEST_GA_VERSION} although CHANGELOG.md has no dated release heading below ${VERSION}: it stays empty until the post-release commit of the first release"
+    fi
+    fail "latestGaVersion is ${LATEST_GA_VERSION:-empty}, expected ${PREVIOUS_VERSION}, the previous release in CHANGELOG.md: the release commit of ${VERSION} keeps it there (docs/release-runbook.md)"
+fi
+
 if [[ -z "${PREVIOUS_VERSION}" ]]; then
     # The first release has no earlier heading: its link names its own tag instead of a comparison.
     grep -Fq "[${VERSION}]: https://github.com/frikit/random-data-generator-core/releases/tag/v${VERSION}" "${CHANGELOG}" ||
