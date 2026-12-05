@@ -21,6 +21,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -170,6 +171,23 @@ class BeanValidationPropertyDeclarationsTest {
         /** A second constructor, which is not the canonical one. */
         Tagged() {
             this(List.of());
+        }
+    }
+
+    /** Only this test reads these two classes, so nothing has asked for their constraints before it. */
+    static class Counted {
+
+        int count;
+    }
+
+    static final class CountedOnce extends Counted {
+
+        CountedOnce(int count) {
+            this.count = count;
+        }
+
+        @Min(5) @Max(5) public int getCount() {
+            return count;
         }
     }
 
@@ -329,5 +347,20 @@ class BeanValidationPropertyDeclarationsTest {
                 Runnable.class, () -> BeanValidationSupport.constraintModelFor(quantity, int.class));
 
         assertNull(model.numeric());
+    }
+
+    @Test
+    @DisplayName("a constructor argument reads its subclass's getter wherever its constraints are first asked for")
+    void constructorArgumentReadsTheSameConstraintsEverywhere() throws NoSuchMethodException {
+        java.lang.reflect.Parameter count =
+                CountedOnce.class.getDeclaredConstructor(int.class).getParameters()[0];
+
+        // Asked outside generation first, as the strict check of an ObjectFaker asks.
+        BeanValidationSupport.ConstraintModel model = BeanValidationSupport.constraintModelFor(count, int.class);
+
+        assertEquals(new BigDecimal("5"), model.numeric().lower().value());
+        for (long seed = 0; seed < SEEDS; seed++) {
+            assertEquals(5, generate(CountedOnce.class, seed).count);
+        }
     }
 }

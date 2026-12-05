@@ -144,7 +144,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     same holds for `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`, `@Email` and `@Pattern`, for the getters of a
     class and of the interfaces it implements, and for a constraint repeated on one declaration, such as two
     `@Size`, of which none was read.
-  - A getter that a subclass declares for a field it inherits constrains that field in objects of the subclass.
+  - A getter that a subclass declares for a field it inherits constrains that field in objects of the subclass,
+    and the argument of the subclass's constructor that fills it.
   - A constraint on a type argument of a getter's return type, as in `List<@Email String> getContacts()`,
     constrains the elements of the field, where the field's own type declares none.
   - The constraints on the parameters of a record's explicit canonical constructor are met, and those on their

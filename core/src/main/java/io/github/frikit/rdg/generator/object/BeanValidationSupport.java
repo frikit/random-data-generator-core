@@ -1552,7 +1552,13 @@ final class BeanValidationSupport {
         }
         if (direct.isEmpty() && element instanceof Parameter parameter) {
             Field field = initializedField(parameter);
-            return field != null ? annotations(field, type) : List.of();
+            // A constructor builds its own class, so the field's getters are those of that class, whatever is
+            // being generated on this thread, or nothing: the parameter reads the same constraints wherever it
+            // is asked, and the model cached for it is the one generation uses.
+            return field != null
+                    ? whileGenerating(
+                            parameter.getDeclaringExecutable().getDeclaringClass(), () -> annotations(field, type))
+                    : List.of();
         }
         return direct;
     }
