@@ -9,7 +9,11 @@ val rdgVersion =
         .orElse("1.0.0-SNAPSHOT")
 
 repositories {
-    mavenLocal()
+    // -PrdgRepository=central leaves Maven local out, so a released version comes from Maven Central only
+    // (scripts/verify_examples_central.sh).
+    if (providers.gradleProperty("rdgRepository").orNull != "central") {
+        mavenLocal()
+    }
     mavenCentral()
 }
 

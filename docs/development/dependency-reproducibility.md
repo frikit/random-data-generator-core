@@ -24,7 +24,9 @@ because project dependencies do not download a changing external module.
 
 The standalone builds under `examples/` intentionally retain only `mavenLocal()` followed by Maven
 Central: they are consumer simulations that verify the locally published random-data-generator snapshot. They do
-not participate in a release publication.
+not participate in a release publication. The Gradle examples leave `mavenLocal()` out with
+`-PrdgRepository=central`, and the Maven example takes a repository of its own, which is how
+`scripts/verify_examples_central.sh` checks a release against Maven Central alone.
 
 ## Updating verification metadata
 

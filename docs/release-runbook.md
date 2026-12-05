@@ -264,7 +264,7 @@ rebuild them instead: a new build signs and describes other files than the ones 
   `gh attestation verify --repo frikit/random-data-generator-core <path>`.
 - Run the Central-only consumer gate after the coordinates are visible:
   `RDG_VERSION=<version> ./scripts/verify_examples_central.sh`. It exercises the plain-Java Maven and
-  Gradle consumers without Maven-local resolution.
+  Gradle consumers and the named-module consumers without Maven-local resolution.
 - Land a follow-up version-facts commit on `main`: set `developmentVersion` to
   the next `*-SNAPSHOT`, retain `latestGaVersion` at the release just
   published, and move the public API baseline to it. Set

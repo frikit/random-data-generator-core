@@ -15,4 +15,7 @@ local:
 ../../gradlew -PrdgVersion=1.0.0-SNAPSHOT verifyJpms
 ```
 
+Add `-PrdgRepository=central` to resolve a released version from Maven Central only, without Maven local, as
+`../../scripts/verify_examples_central.sh` does after a release.
+
 The named-module consumers of the Jackson and JUnit integrations live in `random-data-generator-java`.
