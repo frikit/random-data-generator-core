@@ -8,6 +8,7 @@ package io.github.frikit.rdg.generator.base;
 import io.github.frikit.rdg.generator.Generator;
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Objects;
 import java.util.Random;
 
@@ -15,6 +16,12 @@ import java.util.Random;
  * Generates random {@link BigDecimal} values.
  *
  * <p>Default range: [0, 1&nbsp;000&nbsp;000] with scale 2 (i.e. two decimal places).
+ *
+ * <p>Both bounds are inclusive, unlike the half-open ranges of the primitive number generators. Every
+ * value has exactly the scale's decimal places and lies inside the bounds. A bound with more decimal
+ * places than the scale is rounded into the range, {@code min} up and {@code max} down, so
+ * [0.005, 0.035] at scale 2 gives 0.01, 0.02 or 0.03; a range that holds no value of the scale, such as
+ * [1.001, 1.009] at scale 2, is rejected.
  *
  * <pre>{@code
  *   BigDecimal price  = new BigDecimalGenerator().generate();           // 0.00 – 1000000.00
@@ -55,6 +62,8 @@ public final class BigDecimalGenerator implements Generator<BigDecimal> {
      *
      * @param min lower bound (inclusive); must not be {@code null} and must be &lt; {@code max}
      * @param max upper bound (inclusive); must not be {@code null} and must be &gt; {@code min}
+     * @throws IllegalArgumentException if {@code min >= max}, or no value with two decimal places lies in
+     *     [{@code min}, {@code max}]
      */
     public BigDecimalGenerator(BigDecimal min, BigDecimal max) {
         this(min, max, DEFAULT_SCALE, new Random());
@@ -66,6 +75,8 @@ public final class BigDecimalGenerator implements Generator<BigDecimal> {
      * @param min   lower bound (inclusive)
      * @param max   upper bound (inclusive)
      * @param scale number of decimal places (must be &gt;= 0)
+     * @throws IllegalArgumentException if {@code min >= max}, {@code scale} is negative, or no value with
+     *     {@code scale} decimal places lies in [{@code min}, {@code max}]
      */
     public BigDecimalGenerator(BigDecimal min, BigDecimal max, int scale) {
         this(min, max, scale, new Random());
@@ -78,6 +89,8 @@ public final class BigDecimalGenerator implements Generator<BigDecimal> {
      * @param max    upper bound (inclusive)
      * @param scale  number of decimal places (must be &gt;= 0)
      * @param config generator configuration; must not be {@code null}
+     * @throws IllegalArgumentException if {@code min >= max}, {@code scale} is negative, or no value with
+     *     {@code scale} decimal places lies in [{@code min}, {@code max}]
      */
     public BigDecimalGenerator(BigDecimal min, BigDecimal max, int scale, GeneratorConfig config) {
         this(
@@ -98,18 +111,24 @@ public final class BigDecimalGenerator implements Generator<BigDecimal> {
         }
         this.scale = scale;
         // Pre-scale the bounds to the integer domain used by generate(), failing fast (at
-        // construction) if either bound overflows long once scaled — previously longValue()
-        // narrowed silently and could yield an invalid range or out-of-range values.
-        this.originInclusive = scaledBound(min);
-        this.boundExclusive = boundExclusive(scaledBound(max));
+        // construction) if either bound overflows long once scaled. A bound finer than the scale
+        // is rounded into the range, so that no generated value lies outside it.
+        long first = scaledBound(min, RoundingMode.CEILING);
+        long last = scaledBound(max, RoundingMode.FLOOR);
+        if (first > last) {
+            throw new IllegalArgumentException(
+                    "no value with " + scale + " decimal places lies in [" + min + ", " + max + "]");
+        }
+        this.originInclusive = first;
+        this.boundExclusive = boundExclusive(last);
         this.random = random;
     }
 
-    private long scaledBound(BigDecimal value) {
-        // toBigInteger() truncates any precision finer than the configured scale (existing
-        // behaviour); longValueExact() then rejects only genuine magnitude overflow.
+    private long scaledBound(BigDecimal value, RoundingMode inward) {
+        // setScale() rounds any precision finer than the configured scale toward the inside of the
+        // range; longValueExact() then rejects only genuine magnitude overflow.
         try {
-            return value.scaleByPowerOfTen(scale).toBigInteger().longValueExact();
+            return value.setScale(scale, inward).unscaledValue().longValueExact();
         } catch (ArithmeticException e) {
             throw new IllegalArgumentException(
                     "bound " + value + " scaled by 10^" + scale + " exceeds the supported long range", e);
@@ -128,10 +147,10 @@ public final class BigDecimalGenerator implements Generator<BigDecimal> {
     /**
      * {@inheritDoc}
      *
-     * <p>Scales both bounds by {@code 10^scale}, picks a uniform random integer in that range,
-     * then converts back to a {@link BigDecimal} with the configured scale.
+     * <p>Scales both bounds by {@code 10^scale}, rounding a finer bound into the range, picks a uniform
+     * random integer in that range, then converts back to a {@link BigDecimal} with the configured scale.
      *
-     * @return a random {@link BigDecimal} in [min, max]; never {@code null}
+     * @return a random {@link BigDecimal} in [min, max] with the configured scale; never {@code null}
      */
     @Override
     public BigDecimal generate() {

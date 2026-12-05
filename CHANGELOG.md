@@ -176,5 +176,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   builds patterns from data (`TextFormatProvider.regexify`, a JSON Schema `pattern`, `@Pattern`) grew without
   limit. It now keeps the 1,024 patterns used most recently and parses an older one again when it comes back.
   Generated values are unchanged.
+- **Changes seeded output, before 1.0.0:** `BigDecimalGenerator` and `Generators.ofBigDecimal(min, max)` returned
+  values outside a bound that has more decimal places than the scale: [0.005, 0.015] at scale 2 gave `0.00`,
+  [-0.015, -0.005] gave `0.00` and [1.999, 2.001] gave `1.99`. Such a bound is now rounded into the range, `min` up
+  and `max` down, so those ranges give `0.01`, `-0.01` and `2.00`. A range that holds no value of the scale, such
+  as [1.001, 1.009] at scale 2, which gave `1.00`, is rejected with an `IllegalArgumentException`. Seeded values
+  change only for a range with a positive `min` or a negative `max` that is finer than the scale.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main

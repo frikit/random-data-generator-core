@@ -13,6 +13,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.Generators;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -148,6 +153,146 @@ class BigDecimalGeneratorTest {
             assertThrows(
                     IllegalArgumentException.class,
                     () -> new BigDecimalGenerator(BigDecimal.ZERO, new BigDecimal(Long.MAX_VALUE), 0));
+        }
+    }
+
+    @Nested
+    @DisplayName("Bounds finer than the scale")
+    class FinerBoundsTest {
+
+        @Test
+        @DisplayName("seeded values of bounds at the scale, or coarser, are the pinned ones")
+        void seededValuesOfBoundsAtTheScale() {
+            assertEquals(
+                    List.of("8.75", "7.13", "5.82", "8.69", "7.33"),
+                    draws(new BigDecimalGenerator(new BigDecimal("0.01"), new BigDecimal("9.99"), 2, seeded(42L)), 5));
+            assertEquals(
+                    List.of("2.735", "-3.559", "5.483", "3.586", "5.091"),
+                    draws(new BigDecimalGenerator(new BigDecimal("-5"), new BigDecimal("5.5"), 3, seeded(7L)), 5));
+            assertEquals(
+                    List.of("612954.84", "175352.83", "813618.90"), draws(new BigDecimalGenerator(seeded(42L)), 3));
+        }
+
+        @Test
+        @DisplayName("a positive range between two steps of the scale gives its only value")
+        void positiveRangeWithOneValue() {
+            BigDecimalGenerator generator =
+                    new BigDecimalGenerator(new BigDecimal("0.005"), new BigDecimal("0.015"), 2, seeded(1L));
+            for (int i = 0; i < SAMPLES; i++) {
+                assertEquals(new BigDecimal("0.01"), generator.generate());
+            }
+        }
+
+        @Test
+        @DisplayName("a negative range between two steps of the scale gives its only value")
+        void negativeRangeWithOneValue() {
+            BigDecimalGenerator generator =
+                    new BigDecimalGenerator(new BigDecimal("-0.015"), new BigDecimal("-0.005"), 2, seeded(1L));
+            for (int i = 0; i < SAMPLES; i++) {
+                assertEquals(new BigDecimal("-0.01"), generator.generate());
+            }
+        }
+
+        @Test
+        @DisplayName("a range around one step of the scale gives that step")
+        void rangeAroundOneStep() {
+            BigDecimalGenerator generator =
+                    new BigDecimalGenerator(new BigDecimal("1.999"), new BigDecimal("2.001"), 2, seeded(1L));
+            for (int i = 0; i < SAMPLES; i++) {
+                assertEquals(new BigDecimal("2.00"), generator.generate());
+            }
+        }
+
+        @Test
+        @DisplayName("finer bounds are rounded into the range, and both ends of it are reached")
+        void finerBoundsAreRoundedInward() {
+            BigDecimalGenerator generator =
+                    new BigDecimalGenerator(new BigDecimal("-0.035"), new BigDecimal("0.035"), 2, seeded(3L));
+            Set<BigDecimal> seen = new TreeSet<>();
+            for (int i = 0; i < 400; i++) {
+                seen.add(generator.generate());
+            }
+            assertEquals(
+                    List.of("-0.03", "-0.02", "-0.01", "0.00", "0.01", "0.02", "0.03"),
+                    seen.stream().map(BigDecimal::toPlainString).toList());
+
+            BigDecimalGenerator positive =
+                    new BigDecimalGenerator(new BigDecimal("0.005"), new BigDecimal("0.035"), 2, seeded(3L));
+            BigDecimalGenerator negative =
+                    new BigDecimalGenerator(new BigDecimal("-0.035"), new BigDecimal("-0.005"), 2, seeded(3L));
+            Set<BigDecimal> above = new TreeSet<>();
+            Set<BigDecimal> below = new TreeSet<>();
+            for (int i = 0; i < 200; i++) {
+                above.add(positive.generate());
+                below.add(negative.generate());
+            }
+            assertEquals(
+                    List.of("0.01", "0.02", "0.03"),
+                    above.stream().map(BigDecimal::toPlainString).toList());
+            assertEquals(
+                    List.of("-0.03", "-0.02", "-0.01"),
+                    below.stream().map(BigDecimal::toPlainString).toList());
+        }
+
+        @Test
+        @DisplayName("a range that holds no value of the scale is rejected")
+        void rangeWithoutAValueIsRejected() {
+            IllegalArgumentException positive = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> new BigDecimalGenerator(new BigDecimal("1.001"), new BigDecimal("1.009"), 2));
+            assertEquals("no value with 2 decimal places lies in [1.001, 1.009]", positive.getMessage());
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> new BigDecimalGenerator(new BigDecimal("-1.009"), new BigDecimal("-1.001"), 2));
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> Generators.ofBigDecimal(new BigDecimal("0.001"), new BigDecimal("0.009")));
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> new BigDecimalGenerator(new BigDecimal("0.1"), new BigDecimal("0.9"), 0, seeded(1L)));
+        }
+
+        @Test
+        @DisplayName("every value lies inside its bounds at its scale, for bounds drawn from a fixed seed")
+        void everyValueLiesInsideItsBounds() {
+            Random cases = new Random(20261205L);
+            int generators = 0;
+            for (int i = 0; i < 2_000; i++) {
+                BigDecimal first = BigDecimal.valueOf(cases.nextInt(4_001) - 2_000, cases.nextInt(5));
+                BigDecimal second = BigDecimal.valueOf(cases.nextInt(4_001) - 2_000, cases.nextInt(5));
+                if (first.compareTo(second) == 0) {
+                    continue;
+                }
+                BigDecimal min = first.min(second);
+                BigDecimal max = first.max(second);
+                int scale = cases.nextInt(4);
+                boolean holdsAValue =
+                        min.setScale(scale, RoundingMode.CEILING).compareTo(max.setScale(scale, RoundingMode.FLOOR))
+                                <= 0;
+                if (!holdsAValue) {
+                    assertThrows(
+                            IllegalArgumentException.class,
+                            () -> new BigDecimalGenerator(min, max, scale, seeded(1L)),
+                            () -> "[" + min + ", " + max + "] scale " + scale);
+                    continue;
+                }
+                generators++;
+                BigDecimalGenerator generator = new BigDecimalGenerator(min, max, scale, seeded(i));
+                for (int draw = 0; draw < 20; draw++) {
+                    BigDecimal value = generator.generate();
+                    assertEquals(scale, value.scale());
+                    assertTrue(
+                            value.compareTo(min) >= 0 && value.compareTo(max) <= 0,
+                            () -> value + " outside [" + min + ", " + max + "] scale " + scale);
+                }
+            }
+            assertTrue(generators > 1_000, "cases with a value: " + generators);
+        }
+
+        private static List<String> draws(BigDecimalGenerator generator, int count) {
+            return generator.generateList(count).stream()
+                    .map(BigDecimal::toPlainString)
+                    .toList();
         }
     }
 

@@ -1226,10 +1226,13 @@ public final class Generators {
     }
 
     /**
-     * Returns a generator producing random {@link BigDecimal} values in [min, max] with scale 2.
+     * Returns a generator producing random {@link BigDecimal} values in [min, max] with scale 2. A bound
+     * with more than two decimal places is rounded into the range.
      *
      * @param min lower bound (inclusive)
      * @param max upper bound (inclusive)
+     * @throws IllegalArgumentException if {@code min >= max}, or no value with two decimal places lies in
+     *     [{@code min}, {@code max}]
      */
     public static BigDecimalGenerator ofBigDecimal(BigDecimal min, BigDecimal max) {
         return new BigDecimalGenerator(min, max);
