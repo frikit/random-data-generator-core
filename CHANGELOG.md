@@ -170,4 +170,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `generateWithNickname`. `DomainGenerator.getLocaleTLD`, which returns the locale's TLD without drawing, is
   `getLocaleTld`. Every remaining method draws as before, so seeded output is unchanged.
 
+### Fixed
+
+- `RegexGenerator` kept the parse of every pattern it had ever seen for the life of the JVM, so a process that
+  builds patterns from data (`TextFormatProvider.regexify`, a JSON Schema `pattern`, `@Pattern`) grew without
+  limit. It now keeps the 1,024 patterns used most recently and parses an older one again when it comes back.
+  Generated values are unchanged.
+
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main

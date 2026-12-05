@@ -16,7 +16,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -174,7 +173,21 @@ public final class RegexGenerator implements Generator<String> {
     /** What each supported {@code \p{...}} name draws from. */
     private static final Map<String, char[]> PROPERTIES;
 
-    private static final Map<String, ParsedPattern> PARSED_PATTERNS = new ConcurrentHashMap<>();
+    /**
+     * At most this many parsed patterns are kept, so that a process that keeps meeting new patterns does not
+     * grow without limit; the pattern used longest ago makes room for a new one.
+     */
+    static final int MAX_PARSED_PATTERNS = 1_024;
+
+    /** The parse of each pattern, least recently used first. Every access holds the map's monitor. */
+    private static final Map<String, ParsedPattern> PARSED_PATTERNS = new LinkedHashMap<>(16, 0.75f, true) {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, ParsedPattern> eldest) {
+            return size() > MAX_PARSED_PATTERNS;
+        }
+    };
 
     /**
      * Upper bound on explicit {@code {n}} / {@code {n,m}} repetition counts. Patterns requesting
@@ -306,7 +319,7 @@ public final class RegexGenerator implements Generator<String> {
     }
 
     private RegexGenerator(String pattern, Random random, int openEndedLimit) {
-        ParsedPattern parsed = PARSED_PATTERNS.computeIfAbsent(pattern, RegexGenerator::parsePatternUncached);
+        ParsedPattern parsed = parsedPattern(pattern);
         if (openEndedLimit > parsed.largestOpenEndedLimit()) {
             throw tooLarge(pattern, parsed.root(), openEndedLimit);
         }
@@ -315,12 +328,42 @@ public final class RegexGenerator implements Generator<String> {
         this.openEndedLimit = openEndedLimit;
     }
 
+    /**
+     * The parse of a pattern, kept for the next generator of the same pattern: a schema builds one generator
+     * for each value. A pattern is parsed outside the lock, so two threads that meet a new pattern at once
+     * may both parse it, and a pattern that fails to parse is not kept.
+     */
+    private static ParsedPattern parsedPattern(String pattern) {
+        synchronized (PARSED_PATTERNS) {
+            ParsedPattern cached = PARSED_PATTERNS.get(pattern);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        ParsedPattern parsed = parsePatternUncached(pattern);
+        synchronized (PARSED_PATTERNS) {
+            PARSED_PATTERNS.put(pattern, parsed);
+        }
+        return parsed;
+    }
+
     static int parsedPatternCacheSize() {
-        return PARSED_PATTERNS.size();
+        synchronized (PARSED_PATTERNS) {
+            return PARSED_PATTERNS.size();
+        }
+    }
+
+    /** Whether the cache holds this pattern; asking does not count as a use of it. */
+    static boolean isParsedPatternCached(String pattern) {
+        synchronized (PARSED_PATTERNS) {
+            return PARSED_PATTERNS.containsKey(pattern);
+        }
     }
 
     static void clearParsedPatternCacheForTests() {
-        PARSED_PATTERNS.clear();
+        synchronized (PARSED_PATTERNS) {
+            PARSED_PATTERNS.clear();
+        }
     }
 
     /** The supported {@code \p{...}} names, each with the characters it draws from, for tests. */
