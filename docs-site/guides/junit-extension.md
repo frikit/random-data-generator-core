@@ -182,7 +182,7 @@ run had `RDG_JUNIT_SEED`, the commands of a failing test start with `env -u RDG_
 without it:
 
 ```bash
-env -u RDG_JUNIT_SEED RDG_JUNIT_RECIPE=base64:... ./gradlew test --tests 'com.example.OrderServiceTest' --rerun
+env -u RDG_JUNIT_SEED mvn test -Dtest='com.example.OrderServiceTest' -Drdg.junit.recipe=base64:...
 ```
 
 A seed from the `rdg.junit.seed` setting is a configuration parameter, which no command line can remove, so
