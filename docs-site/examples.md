@@ -91,3 +91,10 @@ for (int i = 0; i < 20; i++) {
     // assert / save
 }
 ```
+
+## Showcase projects
+
+Whole projects that use the library the way a team would, each with its own build and tests, are in
+[random-data-generator-java-examples](https://github.com/frikit/random-data-generator-java-examples),
+[random-data-generator-kotlin-examples](https://github.com/frikit/random-data-generator-kotlin-examples) and
+[random-data-generator-scala-examples](https://github.com/frikit/random-data-generator-scala-examples).

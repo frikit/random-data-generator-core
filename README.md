@@ -239,6 +239,11 @@ and they verify Maven-local consumption of the core:
 
 The Kotlin, Scala and integration-module examples live in the language repositories.
 
+Three more repositories hold showcases, small projects that use the library the way a team would:
+[random-data-generator-java-examples](https://github.com/frikit/random-data-generator-java-examples),
+[random-data-generator-kotlin-examples](https://github.com/frikit/random-data-generator-kotlin-examples) and
+[random-data-generator-scala-examples](https://github.com/frikit/random-data-generator-scala-examples).
+
 ## Versioning
 
 random-data-generator follows Semantic Versioning from its first release: only a major release removes or breaks
