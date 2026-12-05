@@ -528,12 +528,20 @@ class CreditCardGeneratorTest {
     }
 
     @Test
-    @DisplayName("isValidLuhn checks the digit sum of short digit strings")
-    void luhnShortDigitStrings() {
-        assertTrue(CreditCardGenerator.isValidLuhn("0"));
-        assertTrue(CreditCardGenerator.isValidLuhn("18"));
-        assertFalse(CreditCardGenerator.isValidLuhn("1"));
-        assertFalse(CreditCardGenerator.isValidLuhn("19"));
+    @DisplayName("isValidLuhn accepts only the 12 to 19 digits a card number has")
+    void luhnCardNumberLength() {
+        // Each of these passes the checksum; only the number of digits decides.
+        assertFalse(CreditCardGenerator.isValidLuhn("0"));
+        assertFalse(CreditCardGenerator.isValidLuhn("18"));
+        assertFalse(CreditCardGenerator.isValidLuhn("00000000000")); // 11
+        assertTrue(CreditCardGenerator.isValidLuhn("000000000000")); // 12
+        assertTrue(CreditCardGenerator.isValidLuhn("0000 0000 0018")); // 12
+        assertTrue(CreditCardGenerator.isValidLuhn("0000000000000000018")); // 19
+        assertFalse(CreditCardGenerator.isValidLuhn("00000000000000000018")); // 20
+        assertFalse(CreditCardGenerator.isValidLuhn("0".repeat(40)));
+        // And the checksum still decides within those lengths.
+        assertFalse(CreditCardGenerator.isValidLuhn("000000000001"));
+        assertFalse(CreditCardGenerator.isValidLuhn("0000000000000000019"));
     }
 
     @Test

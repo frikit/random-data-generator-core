@@ -174,9 +174,41 @@ class MoneyGeneratorTest {
         assertEquals("$0.99", drawing(0.994, Locale.US).generateDollar(1));
         assertEquals("$1.00", drawing(0.999, Locale.US).generateDollar(1.001));
         assertEquals(shown(Locale.JAPAN, "JPY", 1), drawing(0.6, Locale.JAPAN).generate(2));
-        assertEquals(
-                shown(Locale.US, "USD", Double.POSITIVE_INFINITY),
-                drawing(0.5, Locale.US).generateDollar(Double.POSITIVE_INFINITY));
+    }
+
+    @Test
+    @DisplayName("a maximum that is not a finite number is rejected by every method that takes one")
+    void nonFiniteMaxThrows() {
+        MoneyGenerator gen = new MoneyGenerator();
+        for (double max : new double[] {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+            String message = "max must be a finite number >= 0, got: " + max;
+            assertEquals(
+                    message,
+                    assertThrows(IllegalArgumentException.class, () -> gen.generate(max))
+                            .getMessage());
+            assertEquals(
+                    message,
+                    assertThrows(IllegalArgumentException.class, () -> gen.generate(Locale.US, max))
+                            .getMessage());
+            assertEquals(
+                    message,
+                    assertThrows(IllegalArgumentException.class, () -> gen.generatePrice(max))
+                            .getMessage());
+            assertEquals(
+                    message,
+                    assertThrows(IllegalArgumentException.class, () -> gen.generatePrice(Locale.US, max))
+                            .getMessage());
+            assertEquals(
+                    message,
+                    assertThrows(IllegalArgumentException.class, () -> gen.generateDollar(max))
+                            .getMessage());
+            assertEquals(
+                    message,
+                    assertThrows(IllegalArgumentException.class, () -> gen.generateEuro(max))
+                            .getMessage());
+        }
+        // The largest finite maximum still gives an amount.
+        assertFalse(gen.generateDollar(Double.MAX_VALUE).isEmpty());
     }
 
     /** A generator whose every draw is {@code fraction} of the maximum. */

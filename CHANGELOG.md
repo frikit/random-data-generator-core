@@ -235,5 +235,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - `ProfileGenerator` took a profile's website from `UrlGenerator.generate()`, whose schemes include `ftp`, `ws` and
     `wss`. A website is now an `http` or `https` URL, with its scheme from a stream of its own and its domain as before:
     under seed 42 in the realistic policy, `wss://easylabs.com` becomes `http://easylabs.com`.
+- Arguments that gave a malformed value or failed deep inside a generator are now rejected with an
+  `IllegalArgumentException` that names the argument. No seeded value of a valid argument changes:
+  - `DomainGenerator.generate(String tld)` rejects a blank TLD and one that begins with a dot, which gave `digital.`
+    and `digital..com`.
+  - `UrlGenerator.generate(String protocol)` rejects a blank scheme under every network safety policy; under
+    `REALISTIC_UNCLASSIFIED` it gave `://wave.us`.
+  - `MoneyGenerator.generate(double)`, `generate(Locale, double)`, `generatePrice(double)`,
+    `generatePrice(Locale, double)`, `generateDollar(double)` and `generateEuro(double)` reject a maximum that is NaN
+    or infinite, which gave `NaN` or `$∞`.
+  - `WordGenerator.generate(int)`, `generateByLength(int)`, `generateWords(int)`, `generateWords(int, int)` and
+    `WordGenerator.WordOptions` accept at most 1,000,000 syllables, characters or words, and `DiceGenerator.roll(int)`
+    and `rollSum(int)` at most 1,000,000 rolls. Larger requests ended in a `NegativeArraySizeException` or an
+    `OutOfMemoryError`.
+- `CreditCardGenerator.isValidLuhn(String)` returned `true` for any digit string whose Luhn sum is a multiple of
+  10, such as `"0"` or `"18"`. It now also requires the 12 to 19 digits a card number has, spaces aside, so shorter
+  and longer strings are `false`. Every number the generator gives has 13 to 16 digits and still passes.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main

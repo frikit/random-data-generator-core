@@ -221,10 +221,12 @@ public final class UrlGenerator implements Generator<String> {
      * @param protocol the protocol (e.g., "http", "https"); must not be {@code null}
      * @return a URL with the specified protocol; never {@code null}
      * @throws NullPointerException if {@code protocol} is {@code null}
+     * @throws IllegalArgumentException if {@code protocol} is blank, or under
+     *         {@link NetworkSafetyPolicy#TEST_SAFE_RESERVED} is not a scheme
      */
     public String generate(String protocol) {
         Objects.requireNonNull(protocol, "protocol must not be null");
-        requireScheme(protocol);
+        requireScheme(requireNonBlank(protocol, "protocol"));
         String domain = domainGenerator.generate();
         return protocol + "://" + domain;
     }

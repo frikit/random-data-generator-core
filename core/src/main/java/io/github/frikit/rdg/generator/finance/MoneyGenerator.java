@@ -110,9 +110,10 @@ public final class MoneyGenerator implements Generator<String> {
 
     // ── Locale-aware generate() ───────────────────────────────────────────────
 
+    /** Rejects a maximum that gives no amount: a negative one, and NaN or an infinity, which format as text. */
     private static void validateMax(double max) {
-        if (max < 0) {
-            throw new IllegalArgumentException("max must be >= 0, got: " + max);
+        if (!Double.isFinite(max) || max < 0) {
+            throw new IllegalArgumentException("max must be a finite number >= 0, got: " + max);
         }
     }
 
@@ -149,12 +150,9 @@ public final class MoneyGenerator implements Generator<String> {
      * format rounds it.
      */
     private static String formatBelow(NumberFormat format, double amount, double max) {
-        if (Double.isFinite(amount)) {
-            BigDecimal shown =
-                    new BigDecimal(amount).setScale(format.getMaximumFractionDigits(), format.getRoundingMode());
-            if (shown.compareTo(new BigDecimal(max)) >= 0) {
-                format.setRoundingMode(RoundingMode.DOWN);
-            }
+        BigDecimal shown = new BigDecimal(amount).setScale(format.getMaximumFractionDigits(), format.getRoundingMode());
+        if (shown.compareTo(new BigDecimal(max)) >= 0) {
+            format.setRoundingMode(RoundingMode.DOWN);
         }
         return format.format(amount);
     }
@@ -172,9 +170,9 @@ public final class MoneyGenerator implements Generator<String> {
     /**
      * Generates a formatted monetary amount in {@code [0, max)} using the configured locale.
      *
-     * @param max upper bound (exclusive); must be ≥ 0
+     * @param max upper bound (exclusive); must be finite and ≥ 0
      * @return locale-formatted amount string
-     * @throws IllegalArgumentException if {@code max < 0}
+     * @throws IllegalArgumentException if {@code max} is negative, NaN or infinite
      */
     public String generate(double max) {
         validateMax(max);
@@ -199,10 +197,10 @@ public final class MoneyGenerator implements Generator<String> {
      * Generates a formatted monetary amount for the given locale in {@code [0, max)}.
      *
      * @param overrideLocale locale for this call; must not be {@code null}
-     * @param max            upper bound (exclusive); must be ≥ 0
+     * @param max            upper bound (exclusive); must be finite and ≥ 0
      * @return locale-formatted amount string
      * @throws NullPointerException     if {@code overrideLocale} is {@code null}
-     * @throws IllegalArgumentException if {@code max < 0}
+     * @throws IllegalArgumentException if {@code max} is negative, NaN or infinite
      */
     public String generate(Locale overrideLocale, double max) {
         Objects.requireNonNull(overrideLocale, "locale must not be null");
@@ -276,9 +274,9 @@ public final class MoneyGenerator implements Generator<String> {
     /**
      * Generates a US-dollar amount in {@code [0, max)}, formatted as {@code "$1,234.56"}.
      *
-     * @param max upper bound (exclusive); must be ≥ 0
+     * @param max upper bound (exclusive); must be finite and ≥ 0
      * @return dollar-formatted amount string
-     * @throws IllegalArgumentException if {@code max < 0}
+     * @throws IllegalArgumentException if {@code max} is negative, NaN or infinite
      */
     public String generateDollar(double max) {
         validateMax(max);
@@ -300,9 +298,9 @@ public final class MoneyGenerator implements Generator<String> {
     /**
      * Generates a Euro amount in {@code [0, max)}.
      *
-     * @param max upper bound (exclusive); must be ≥ 0
+     * @param max upper bound (exclusive); must be finite and ≥ 0
      * @return euro-formatted amount string
-     * @throws IllegalArgumentException if {@code max < 0}
+     * @throws IllegalArgumentException if {@code max} is negative, NaN or infinite
      */
     public String generateEuro(double max) {
         validateMax(max);
