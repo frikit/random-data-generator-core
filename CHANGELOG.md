@@ -122,6 +122,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `new DateGenerator(min, max)` applies to (`generate()` and the methods that give its date in another form) and
   those that do not read it (`generateWithYear`, `generateWithMonth`, `generateWithDay`, `generateYear`,
   `generateMonth`, `generateMonthName`, `past`, `future`, `between`). No seeded value changes.
+- **Changes seeded values, before 1.0.0:** a generated `ProductInfo` is of one product. `CommerceGenerator.generateProductInfo()`
+  draws one adjective, one material and one product, writes the name and the description from them and gives that
+  material as `material`: for seed 42 in `en_US`, `Premium Cotton Shoes`, `Premium Shoes in blue.` and `Cotton`.
+  The name, the description and the material were three separate draws, so the record named one product,
+  described another and listed a material that was not the one in the name: `Premium Cotton Shoes` beside
+  `A Sleek Shoes in silver.`. The description, the category and, where it differed, the material of every seeded
+  `ProductInfo` change, with the `product` of each `OrderInfo`; the name, the UPC and the ISBN keep their values,
+  and so do the other members of an `OrderInfo`.
+- **Changes seeded values, before 1.0.0:** the English product description has no article:
+  `CommerceGenerator.generateProductDescription()` gives `Rustic Keyboard in red.` where it gave
+  `A Rustic Keyboard in red.`, which read `A Ergonomic Keyboard` and `A Sleek Shoes` for other draws. The format
+  of `rdg/commerce/formats/default.txt` is `{adjective} {product} in {color}.`; it serves `en_US` and every locale
+  without a commerce format of its own, and `CommerceDataProvider.getProductDescriptionFormat()` returns it. The
+  words drawn are the same, and the formats of the other locales are unchanged.
 
 ### Removed
 

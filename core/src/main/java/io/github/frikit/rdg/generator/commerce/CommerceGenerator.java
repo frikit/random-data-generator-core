@@ -69,22 +69,14 @@ public final class CommerceGenerator implements Generator<String> {
         String adjective = generateAdjective();
         String material = generateMaterial();
         String product = generateProduct();
-        return vocabulary
-                .getProductNameFormat()
-                .replace("{adjective}", adjective)
-                .replace("{material}", material)
-                .replace("{product}", product);
+        return productName(adjective, material, product);
     }
 
     public String generateProductDescription() {
         String adjective = generateAdjective();
         String product = generateProduct();
         String color = generateColor();
-        return vocabulary
-                .getProductDescriptionFormat()
-                .replace("{adjective}", adjective)
-                .replace("{product}", product)
-                .replace("{color}", color);
+        return productDescription(adjective, product, color);
     }
 
     public String generateDepartment() {
@@ -175,16 +167,23 @@ public final class CommerceGenerator implements Generator<String> {
     }
 
     /**
-     * Generates a structured product payload.
+     * Generates a structured product payload that names and describes one product.
+     *
+     * <p>One adjective, one material and one product are drawn. The name and the description are both
+     * written from them, with a colour for the description, and the material is the one in the name.
      *
      * @return product payload
      */
     public ProductInfo generateProductInfo() {
+        String adjective = generateAdjective();
+        String material = generateMaterial();
+        String product = generateProduct();
+        String color = generateColor();
         return new ProductInfo(
-                generateProductName(),
-                generateProductDescription(),
+                productName(adjective, material, product),
+                productDescription(adjective, product, color),
                 generateCategory(),
-                generateMaterial(),
+                material,
                 generateUpc(),
                 generateIsbn13());
     }
@@ -209,6 +208,22 @@ public final class CommerceGenerator implements Generator<String> {
 
     public Locale getLocale() {
         return locale;
+    }
+
+    private String productName(String adjective, String material, String product) {
+        return vocabulary
+                .getProductNameFormat()
+                .replace("{adjective}", adjective)
+                .replace("{material}", material)
+                .replace("{product}", product);
+    }
+
+    private String productDescription(String adjective, String product, String color) {
+        return vocabulary
+                .getProductDescriptionFormat()
+                .replace("{adjective}", adjective)
+                .replace("{product}", product)
+                .replace("{color}", color);
     }
 
     private List<String> adjectives() {

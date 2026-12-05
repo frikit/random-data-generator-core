@@ -63,6 +63,39 @@ class CommerceGeneratorTest {
     }
 
     @Test
+    @DisplayName("the English description has no article, which no adjective or plural product would fit")
+    void englishDescriptionHasNoArticle() {
+        CommerceGenerator generator = new CommerceGenerator(
+                GeneratorConfig.builder().locale(Locale.US).seed(42L).build());
+        for (int i = 0; i < 100; i++) {
+            String description = generator.generateProductDescription();
+            assertTrue(description.matches("[A-Z][a-z]+ [A-Z][a-z]+ in [a-z]+\\."), description);
+        }
+    }
+
+    @Test
+    @DisplayName("generateProductInfo draws its name, description and material once, then the category")
+    void productInfoDraws() {
+        GeneratorConfig config =
+                GeneratorConfig.builder().locale(Locale.US).seed(42L).build();
+        CommerceGenerator parts = new CommerceGenerator(config);
+        String adjective = parts.generateAdjective();
+        String material = parts.generateMaterial();
+        String product = parts.generateProduct();
+        String color = parts.generateColor();
+        String category = parts.generateCategory();
+
+        ProductInfo info = new CommerceGenerator(config).generateProductInfo();
+
+        assertEquals(adjective + " " + material + " " + product, info.name());
+        assertEquals(adjective + " " + product + " in " + color + ".", info.description());
+        assertEquals(category, info.category());
+        assertEquals(material, info.material());
+        assertEquals(new CommerceGenerator(config).generateUpc(), info.upc());
+        assertEquals(new CommerceGenerator(config).generateIsbn13(), info.isbn());
+    }
+
+    @Test
     @DisplayName("locale affects generated vocabulary")
     void localeSupport() {
         CommerceGenerator en = new CommerceGenerator(
