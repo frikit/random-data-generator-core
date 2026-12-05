@@ -499,6 +499,12 @@ Supported in the current fixture layer:
 - `ruleForKeepingRecipe(...)`, a root rule that keeps the recipe and the other seeded values
 - `followConstructorArguments()`, which makes the check follow constructor arguments and record components
 
+A path follows a generic member to the type that its type argument names, as generation does. With
+`record Box<T>(T payload)` and `record Envelope(Box<Address> box)`, the path `box.payload.city`, or
+`PropertyPath.of(Envelope::box).then(Box<Address>::payload).then(Address::city)`, reaches the `city` of
+an `Address`, and a `Box` that such a rule has to build is generated as a `Box<Address>`. A member whose
+type argument is not known, as in a raw type, is followed as its erasure.
+
 Use `ObjectModel<T>` when a fixture definition must be immutable, reusable, and composable:
 
 ```java

@@ -151,6 +151,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
   Only members with such declarations change, and their seeded values with them. A constructor parameter of a
   class still keeps its own constraint of a type in place of the field's.
+- An `ObjectFaker` path that passes through a generic member follows the type that the member's type argument
+  names, as generation does. With `record Box<T>(T payload)` and `record Envelope(Box<Address> box)`,
+  `ruleFor("box.payload.city", ...)`, the same path as a `PropertyPath`, and `ignore`, `include` and the context
+  and dependent rules on it reach `Address.city`; registering the path failed with `Unknown field 'city' on
+  java.lang.Object`. A parent that such a rule builds where generation left it `null` is generated with its
+  type arguments, so a `Box<Address>` gets an `Address` payload. Seeded output is unchanged.
 
 ### Removed
 

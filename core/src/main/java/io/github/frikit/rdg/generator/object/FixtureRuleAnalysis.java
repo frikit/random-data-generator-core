@@ -621,7 +621,7 @@ final class FixtureRuleAnalysis {
             if (populating) {
                 visit(rootType, ResolvedType.bindingsFor(rootType), "", 0, Set.of());
             } else {
-                visitBuilt(rootType, "");
+                visitBuilt(rootType, ResolvedType.bindingsFor(rootType), "");
             }
             visitBuiltParents();
         }
@@ -631,12 +631,12 @@ final class FixtureRuleAnalysis {
          * or a parent that a nested rule builds. A type override builds it and fills nothing, and an abstract
          * type is built as the subtype it maps to or as one class of its sealed hierarchy.
          */
-        private void visitBuilt(Class<?> type, String prefix) {
+        private void visitBuilt(Class<?> type, Map<TypeVariable<?>, Type> bindings, String prefix) {
             if (typeOverridden(type)) {
                 return;
             }
             if (!SealedTypes.isAbstract(type)) {
-                visit(type, ResolvedType.bindingsFor(type), prefix, 0, Set.of());
+                visit(type, bindings, prefix, 0, Set.of());
                 return;
             }
             Class<?> mapped = config.resolveSubtype(type);
@@ -648,13 +648,13 @@ final class FixtureRuleAnalysis {
             }
             for (Class<?> chosen : sealedChoices(type, Map.of(), null, Set.of())) {
                 // A sealed root's choice counts as being generated, as a member's choice does.
-                Map<TypeVariable<?>, Type> bindings = ResolvedType.bindingsFor(chosen);
+                Map<TypeVariable<?>, Type> chosenBindings = ResolvedType.bindingsFor(chosen);
                 visit(
                         chosen,
-                        bindings,
+                        chosenBindings,
                         prefix,
                         0,
-                        Set.of(cycleKey(chosen, ResolvedType.resolvedSignature(chosen, bindings))));
+                        Set.of(cycleKey(chosen, ResolvedType.resolvedSignature(chosen, chosenBindings))));
             }
         }
 
@@ -668,7 +668,8 @@ final class FixtureRuleAnalysis {
          */
         private void visitBuiltParents() {
             for (String rulePath : activeRules.keySet()) {
-                List<RuleTarget> segments = path(rulePath).segments();
+                RulePath path = path(rulePath);
+                List<RuleTarget> segments = path.segments();
                 for (int index = 0; index < segments.size() - 1; index++) {
                     String parent = prefix(segments, index);
                     String member = parent + ".";
@@ -678,7 +679,10 @@ final class FixtureRuleAnalysis {
                     // One class of a sealed hierarchy may leave a parent null where another builds it, so a parent
                     // that any class leaves null is built here, once, whatever the others do.
                     if (!(populating && index == 0) && leftNull.remove(member)) {
-                        visitBuilt(segments.get(index).valueType(), member);
+                        visitBuilt(
+                                segments.get(index).valueType(),
+                                path.valueBindings().get(index),
+                                member);
                     } else if (!built.contains(member)) {
                         break;
                     }
