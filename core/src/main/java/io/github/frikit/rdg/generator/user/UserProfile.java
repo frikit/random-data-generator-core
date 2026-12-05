@@ -18,7 +18,7 @@ import java.time.LocalDate;
  * @param birthdate date of birth
  * @param company   company name
  * @param job       job title/profession
- * @param website   website URL
+ * @param website   website URL, with the scheme {@code http} or {@code https}
  */
 public record UserProfile(
         String username,

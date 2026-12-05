@@ -101,7 +101,7 @@ class ChildStreamsTest {
             Map.entry("streetAddress", "1ec7f4fed1d423cc422b036d"),
             Map.entry("personInfo", "00e3fbd744e7620c2711890e"),
             Map.entry("shipmentInfo", "c2aa678dae6f755a0318d71b"),
-            Map.entry("profile", "4789d71337858e628b1c3e07"),
+            Map.entry("profile", "8a030d005a463f3396e0a61a"),
             Map.entry("filePath", "27bbf3aa053cd6477449445a"),
             Map.entry("productInfo", "7ea3f832ec886aa48106d339"),
             Map.entry("jobInfo", "8e65091f58b496238fafc2a5"),

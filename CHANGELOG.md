@@ -219,5 +219,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   no longer comes from the locale's country list (`Vocabulary.COUNTRY`), so a registered list does not name it, and
   an address draws one number for its country where `AddressInfoGenerator` drew two. Locales with a country, and
   those that resolve postal places, such as `en` and `de`, do not change.
+- **Changes seeded output, before 1.0.0:** three network values described a client or an address that does not exist:
+  - `UserAgentGenerator.generate()` drew the system, the engine and the browser apart, so it could give Safari for
+    iPhone on Windows. It now draws one of 11 complete user agents in which they go together: Chrome and Edge on
+    Windows, macOS and Linux, Firefox on Windows and Linux, Chrome on Android, and Safari on macOS and iOS. One draw
+    replaces three: under seed 42 a user agent of Mobile Safari on Windows becomes
+    `Mozilla/5.0 (X11; Linux x86_64; rv:123.0) Gecko/20100101 Firefox/123.0`. The browser-specific methods do not
+    change.
+  - Under `NetworkSafetyPolicy.REALISTIC_UNCLASSIFIED`, `IPv4Generator.generate()` drew the first octet from 0 to 223,
+    which takes in `0.0.0.0/8` ("this network") and the loopback block `127.0.0.0/8`. It now leaves both out, so
+    every realistic first octet moves while the other octets stay: under seed 42, `218.13.174.12` becomes
+    `15.13.174.12`, and `IPGenerator` follows. `generatePublic()` no longer gives the shared address space
+    `100.64.0.0/10` of carrier-grade NAT (RFC 6598); only its addresses that begin `100.` change. The default policy
+    does not change.
+  - `ProfileGenerator` took a profile's website from `UrlGenerator.generate()`, whose schemes include `ftp`, `ws` and
+    `wss`. A website is now an `http` or `https` URL, with its scheme from a stream of its own and its domain as before:
+    under seed 42 in the realistic policy, `wss://easylabs.com` becomes `http://easylabs.com`.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main

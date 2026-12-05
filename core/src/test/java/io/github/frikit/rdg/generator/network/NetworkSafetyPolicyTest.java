@@ -52,10 +52,12 @@ class NetworkSafetyPolicyTest {
      * Output under {@link NetworkSafetyPolicy#REALISTIC_UNCLASSIFIED} for seed 42 and {@link Locale#US},
      * unless named otherwise, recorded from the implementation before the policy existed (commit
      * ed844edd). Only generators that draw from their own stream, with no child generators, are pinned
-     * here. One fresh generator per entry, four draws each.
+     * here. One fresh generator per entry, four draws each. The IPv4 addresses of {@code ipv4} and
+     * {@code ip} were captured again when the first octet stopped taking 0 and 127: it is now one draw
+     * among 222 values where it was one among 224, so each first octet moved and the rest stayed.
      */
     private static final Map<String, List<String>> REALISTIC_GOLDEN = Map.ofEntries(
-            Map.entry("ipv4", List.of("218.13.174.12", "82.241.70.181", "223.23.231.115", "140.97.70.176")),
+            Map.entry("ipv4", List.of("15.13.174.12", "49.241.70.181", "207.23.231.115", "25.97.70.176")),
             Map.entry("ipv4 public", List.of("161.13.174.12", "32.241.70.181", "204.23.231.115", "32.97.70.176")),
             Map.entry(
                     "ipv4 private", List.of("192.168.13.174", "192.168.79.241", "192.168.181.170", "192.168.231.115")),
@@ -79,9 +81,9 @@ class NetworkSafetyPolicyTest {
             Map.entry(
                     "ip",
                     List.of(
-                            "218.13.174.12",
+                            "15.13.174.12",
                             "ba41:dfe:aee7:c45:4f08:f12b:46ee:b52c",
-                            "82.241.70.181",
+                            "49.241.70.181",
                             "aa61:1761:e743:7385:5e68:61b3:4697:b0bf")),
             Map.entry(
                     "mac", List.of("BA:0D:AE:0C:4F:F1", "46:B5:AA:17:E7:73", "5E:61:46:B0:76:C3", "C8:FF:EB:26:6F:70")),
@@ -108,7 +110,8 @@ class NetworkSafetyPolicyTest {
      * Output of the generators with child generators under {@link NetworkSafetyPolicy#REALISTIC_UNCLASSIFIED}
      * for seed 42 and {@link Locale#US}, where each child draws from its own named stream. Recorded from
      * {@code main} {@code 3638668}, whose default configuration gives these values. One fresh generator per
-     * entry, four draws each.
+     * entry, four draws each. {@code profile website} was captured again when a profile's website became an
+     * {@code http} or {@code https} URL, with its scheme from a stream of its own; its domains stayed.
      */
     private static final Map<String, List<String>> REALISTIC_COMPOSITE_GOLDEN = Map.ofEntries(
             Map.entry("hostname", List.of("m.wave.us", "www.quick.com", "m.fastsolutions.site", "www.cloudflow.us")),
@@ -145,7 +148,7 @@ class NetworkSafetyPolicyTest {
                             "https://github.com/megan-torres")),
             Map.entry(
                     "profile website",
-                    List.of("wss://easylabs.com", "wss://tech.us", "https://info.tech", "ws://worldtech.us")));
+                    List.of("http://easylabs.com", "https://tech.us", "http://info.tech", "https://worldtech.us")));
 
     private static GeneratorConfig reserved(long seed) {
         return GeneratorConfig.builder()
