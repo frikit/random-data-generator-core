@@ -1,9 +1,9 @@
 # docs-site
 
 The documentation site of the random-data-generator family: the core and its Java API, and the Java, Kotlin and
-Scala integrations of the other three repositories. It is a Jekyll site with the `minima` theme, published by the
-`github-pages` workflow to `https://frikit.github.io/random-data-generator-core/` once GitHub Pages is enabled for
-this repository; until then the workflow is disabled and nothing is published.
+Scala integrations of the other three repositories. It is a Jekyll site with the `minima` theme. The `github-pages`
+workflow publishes it to `https://frikit.github.io/random-data-generator-core/` on every push to `main` that changes
+`docs-site/`; GitHub Pages is enabled for this repository, with GitHub Actions as its source.
 
 ## Checks
 

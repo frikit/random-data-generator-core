@@ -34,7 +34,9 @@ profiles, and raw output. `./scripts/run_benchmarks.sh --quick` is only a local 
 ## Current accepted baseline
 
 The accepted report was generated on 2026-08-26 with JDK 21.0.12.1, JMH 1.37, three forks, three
-warmup iterations, five measurement iterations, one benchmark thread, and the GC profiler.
+warmup iterations, five measurement iterations, one benchmark thread, and the GC profiler. It was
+measured on kRandom, the library that random-data-generator continues; no run of
+random-data-generator has replaced it yet.
 
 The comparison with other JVM fake-data and object-population libraries (DataFaker, Easy Random, Instancio and
 others), with its fairness rules and results, lives in [random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks). The

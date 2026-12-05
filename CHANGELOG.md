@@ -117,8 +117,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   draws its members from one shared sequence. Since the derivation changes, a recipe is now `rdg-recipe/v3`; a `v2`
   recipe is rejected as unsupported, and one that carries `setting.object.field-stream-policy` is rejected at
   replay with `Unsupported recipe setting`. A seeded configuration with custom rules, exclusions or modules now
-  derives a stream for each member, which is slower than one shared sequence; the last measurement is the
-  [2.3.0 benchmark record](docs/benchmarks/2.3.0/README.md). The generation report names such a member's seed
+  derives a stream for each member, which is slower than one shared sequence; the last measurement, made on
+  kRandom 2.3.0 and not on this library, is the
+  [kRandom 2.3.0 benchmark record](docs/benchmarks/2.3.0/README.md). The generation report names such a member's seed
   source `DERIVED_STREAM` where it said `EXPLICIT_SEED`.
 - **Breaking, before 1.0.0:** public types and members that only the library itself used. The built-in national
   ID providers are package-private, except `UsNationalIdProvider`, `EsNationalIdProvider` and

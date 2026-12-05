@@ -25,6 +25,13 @@ four repository secrets:
 The GPG public key must be uploaded to a public keyserver (for example
 `hkps://keys.openpgp.org`) before Sonatype validation will pass.
 
+### 3. GitHub Pages
+
+The README, its badge and the examples of the other repositories send readers to the documentation
+site, `https://frikit.github.io/random-data-generator-core/`. GitHub Pages must be enabled for the
+repository with "GitHub Actions" as its source (Settings → "Pages"), so that the `github-pages`
+workflow can deploy `docs-site/`. Open the site before the first release.
+
 ## Cutting a release
 
 1. **Decide the version.** SemVer, as [VERSIONING.md](../VERSIONING.md) defines it: a major release
@@ -335,4 +342,5 @@ for its modules, and fails when a page declares two.
   <https://central.sonatype.com> → "Namespaces" before retrying.
 - **POM validation errors** — Central Portal requires `name`,
   `description`, `url`, `licenses`, `developers`, and `scm`; all are wired
-  in `build.gradle.kts`. Each module also has a distinct `<description>`.
+  in `buildSrc/src/main/kotlin/rdg-publishing-conventions.gradle.kts`. Each module also has a
+  distinct `<description>`.
