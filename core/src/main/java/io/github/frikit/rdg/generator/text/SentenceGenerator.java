@@ -155,9 +155,10 @@ public final class SentenceGenerator implements Generator<String> {
     /**
      * Option bag for sentence generation.
      *
-     * @param words optional exact word count (positive)
+     * @param words exact word count (positive), or {@code null} for the generator's own range
      */
-    public record SentenceOptions(Integer words) {
+    public record SentenceOptions(
+            @org.jspecify.annotations.Nullable Integer words) {
 
         public SentenceOptions {
             if (words != null && words <= 0) {

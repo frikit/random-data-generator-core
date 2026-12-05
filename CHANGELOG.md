@@ -82,6 +82,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   names, of which every letter was dropped, now derive an email and a company domain at all
   (`lyubomir.vlasov@…`). A name in a script that is not transliterated, such as Japanese, leaves the generated
   email as it is.
+- **Breaking for Kotlin source, before 1.0.0:** the package `io.github.frikit.rdg.generator.failure` is
+  `@NullMarked`, as every other exported package is. Kotlin and null-checked Java now read the components of
+  `GenerationFailureContext` and `GenerationFailureDiagnostic` and the parameter of
+  `GenerationFailureListener.onFailure` as non-null, except `ownerType` and `declaredType`, which stay `@Nullable`;
+  they were platform types, so Kotlin accepted a `null` path that the constructor rejects.
+- **Breaking for Kotlin source, before 1.0.0:** the optional components of three option records are `@Nullable`:
+  `gender` and `nationality` of `FullNameGenerator.NameOptions`, `words` of `SentenceGenerator.SentenceOptions` and
+  `sentences` of `ParagraphGenerator.ParagraphOptions`. `null` leaves the choice to the generator, as it always did,
+  and null-marked code can now pass it; Kotlin reads the four accessors as nullable.
 
 ### Removed
 
