@@ -27,7 +27,6 @@ class ObjectGeneratorConfigCombinationsTest {
 
         ObjectGeneratorConfig config = ObjectGeneratorConfig.builder()
                 .maxDepth(2)
-                .objectPoolSize(1)
                 .overrideDefaultInitialization(false)
                 .ignoreErrors(true)
                 .dateRange(min, max)
@@ -51,7 +50,6 @@ class ObjectGeneratorConfigCombinationsTest {
     @DisplayName("overrideDefaultInitialization(true) with other settings overwrites preset values")
     void overrideEnabledWithOtherSettingsOverwritesPreset() {
         ObjectGeneratorConfig config = ObjectGeneratorConfig.builder()
-                .objectPoolSize(2)
                 .overrideDefaultInitialization(true)
                 .override(String.class, () -> "OVERRIDE")
                 .build();

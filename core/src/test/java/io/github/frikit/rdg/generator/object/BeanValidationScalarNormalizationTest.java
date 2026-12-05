@@ -200,7 +200,7 @@ class BeanValidationScalarNormalizationTest {
 
         assertNull(value.value);
         assertEquals(
-                GenerationFailureCategory.UNSUPPORTED_TYPE,
+                GenerationFailureCategory.CONSTRAINT_CONFLICT,
                 observed.get().context().category());
         assertEquals(
                 "FutureLocalTimeBoundaryFixture.value", observed.get().context().path());
@@ -267,7 +267,7 @@ class BeanValidationScalarNormalizationTest {
                 ObjectGenerationException.class, () -> new ObjectGenerator<>(fixtureType, config).generate());
 
         var context = ex.getContext().orElseThrow();
-        assertEquals(GenerationFailureCategory.UNSUPPORTED_TYPE, context.category());
+        assertEquals(GenerationFailureCategory.CONSTRAINT_CONFLICT, context.category());
         assertEquals(path, context.path());
         assertEquals(declaredType, context.declaredType());
         assertNotNull(ex.getCause());

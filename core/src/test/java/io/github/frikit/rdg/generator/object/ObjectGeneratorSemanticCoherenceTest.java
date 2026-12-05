@@ -1148,8 +1148,8 @@ class ObjectGeneratorSemanticCoherenceTest {
     }
 
     @Test
-    @DisplayName("a derived email's numbered values run out at objectUniquenessMaxAttempts, then generation fails")
-    void derivedEmailFailsWhenItsNumberedValuesRunOut() {
+    @DisplayName("a derived email that is unique by default takes numbers while it can, and then repeats unnumbered")
+    void derivedEmailRepeatsWhenItsNumberedValuesRunOut() {
         List<GenerationFailureDiagnostic> diagnostics = new ArrayList<>();
         ObjectGenerator<FixedNamePerson> generator = new ObjectGenerator<>(
                 FixedNamePerson.class,
@@ -1163,13 +1163,44 @@ class ObjectGeneratorSemanticCoherenceTest {
         assertEquals("alice.smith@example.com", generator.generate().email);
         assertEquals("alice.smith1@example.com", generator.generate().email);
         assertEquals("alice.smith2@example.com", generator.generate().email);
+        // No number is left within three attempts, so the name gives up being unique, for good.
+        assertEquals("alice.smith@example.com", generator.generate().email);
+        assertEquals("alice.smith@example.com", generator.generate().email);
+        assertEquals(List.of(), diagnostics, "a repeat of a default name is no failure");
+
+        ObjectGenerator<FixedNameTeam> teams = new ObjectGenerator<>(
+                FixedNameTeam.class,
+                fixedNames(
+                        FixedNameRecord.class,
+                        GeneratorConfig.builder().seed(61L).objectUniquenessMaxAttempts(1)));
+        assertEquals("alice.smith@example.com", teams.generate().lead().email());
+        assertEquals("alice.smith@example.com", teams.generate().lead().email(), "a nested record repeats too");
+    }
+
+    @Test
+    @DisplayName("a requested email's numbered values run out at objectUniquenessMaxAttempts, then generation fails")
+    void derivedEmailFailsWhenItsNumberedValuesRunOut() {
+        List<GenerationFailureDiagnostic> diagnostics = new ArrayList<>();
+        ObjectGenerator<FixedNamePerson> generator = new ObjectGenerator<>(
+                FixedNamePerson.class,
+                fixedNames(
+                        FixedNamePerson.class,
+                        GeneratorConfig.builder()
+                                .seed(61L)
+                                .objectUniqueField("email")
+                                .objectUniquenessMaxAttempts(3)
+                                .generationFailureListener(diagnostics::add)));
+
+        assertEquals("alice.smith@example.com", generator.generate().email);
+        assertEquals("alice.smith1@example.com", generator.generate().email);
+        assertEquals("alice.smith2@example.com", generator.generate().email);
         assertTrue(diagnostics.isEmpty());
 
         ObjectGenerationException error = assertThrows(ObjectGenerationException.class, generator::generate);
 
         GenerationFailureContext context = error.getContext().orElseThrow();
         assertEquals("FixedNamePerson.email", context.path());
-        assertEquals(GenerationFailureCategory.UNSUPPORTED_TYPE, context.category());
+        assertEquals(GenerationFailureCategory.UNIQUENESS_EXHAUSTED, context.category());
         assertEquals(GenerationOperation.ALIGN_SEMANTICS, context.operation());
         assertEquals(FixedNamePerson.class, context.ownerType());
         assertEquals(String.class.getTypeName(), context.declaredType());
@@ -1186,7 +1217,8 @@ class ObjectGeneratorSemanticCoherenceTest {
     @Test
     @DisplayName("a record and a nested object's derived values fail the same way")
     void derivedValueFailureInRecordsAndNestedObjects() {
-        GeneratorConfig.Builder strict = GeneratorConfig.builder().seed(61L).objectUniquenessMaxAttempts(1);
+        GeneratorConfig.Builder strict =
+                GeneratorConfig.builder().seed(61L).objectUniqueField("email").objectUniquenessMaxAttempts(1);
 
         ObjectGenerator<FixedNameRecord> records =
                 new ObjectGenerator<>(FixedNameRecord.class, fixedNames(FixedNameRecord.class, strict));
@@ -1213,6 +1245,7 @@ class ObjectGeneratorSemanticCoherenceTest {
         List<GenerationFailureDiagnostic> diagnostics = new ArrayList<>();
         GeneratorConfig.Builder lenient = GeneratorConfig.builder()
                 .seed(61L)
+                .objectUniqueField("email")
                 .objectUniquenessMaxAttempts(1)
                 .objectIgnoreErrors(true)
                 .generationFailureListener(diagnostics::add);
@@ -1436,6 +1469,7 @@ class ObjectGeneratorSemanticCoherenceTest {
                 AnnotatedNames.class,
                 GeneratorConfig.builder()
                         .seed("replayable")
+                        .objectUniqueField("email")
                         .objectUniquenessMaxAttempts(1)
                         .generationFailureListener(diagnostics::add)
                         .build());

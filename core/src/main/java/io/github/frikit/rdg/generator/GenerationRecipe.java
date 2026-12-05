@@ -443,7 +443,6 @@ public final class GenerationRecipe {
                     requirePair("collection.min", collectionMin), requirePair("collection.max", collectionMax));
         }
         applyInteger(builder, "object.max-depth", builder::objectMaxDepth);
-        applyInteger(builder, "object.pool-size", builder::objectPoolSize);
         applyBoolean(builder, "object.override-default-initialization", builder::objectOverrideDefaultInitialization);
         applyBoolean(builder, "object.ignore-errors", builder::objectIgnoreErrors);
         builder.paymentCardSafetyPolicy(PaymentCardSafetyPolicy.valueOf(requiredSetting("payment.card-safety-policy")));
@@ -538,7 +537,6 @@ public final class GenerationRecipe {
                     "collection.min",
                     "collection.max",
                     "object.max-depth",
-                    "object.pool-size",
                     "object.override-default-initialization",
                     "object.ignore-errors",
                     "object.semantic-mode",

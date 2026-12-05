@@ -49,8 +49,8 @@ class ObjectGeneratorCoverageEdgeTest {
     @DisplayName("generate() uses existing scoped pool when depth/pool are preconfigured")
     void generateUsesExistingPoolForScopedGenerator() {
         ObjectGeneratorConfig config = ObjectGeneratorConfig.builder().build();
-        ObjectGenerator<Address> scoped = new ObjectGenerator<>(
-                Address.class, config, 1, new ObjectPool(config.getObjectPoolSize()), null, new UniqueFieldTracker());
+        ObjectGenerator<Address> scoped =
+                new ObjectGenerator<>(Address.class, config, 1, new ObjectPool(), null, new UniqueFieldTracker());
         assertNotNull(scoped.generate());
     }
 
@@ -58,8 +58,8 @@ class ObjectGeneratorCoverageEdgeTest {
     @DisplayName("generate() uses existing pool when depth is zero but pool is preconfigured")
     void generateUsesExistingPoolAtDepthZero() {
         ObjectGeneratorConfig config = ObjectGeneratorConfig.builder().build();
-        ObjectGenerator<Address> scoped = new ObjectGenerator<>(
-                Address.class, config, 0, new ObjectPool(config.getObjectPoolSize()), null, new UniqueFieldTracker());
+        ObjectGenerator<Address> scoped =
+                new ObjectGenerator<>(Address.class, config, 0, new ObjectPool(), null, new UniqueFieldTracker());
         assertNotNull(scoped.generate());
     }
 

@@ -282,7 +282,6 @@ class GeneratorConfigChildStreamTest {
                 .stringLength(3, 9)
                 .collectionSize(2, 4)
                 .objectMaxDepth(6)
-                .objectPoolSize(11)
                 .objectOverrideDefaultInitialization(numeric)
                 .objectIgnoreErrors(!numeric)
                 .objectConstructionPolicy(ObjectConstructionPolicy.UNSAFE_CONSTRUCTOR_BYPASS)

@@ -31,7 +31,6 @@ import java.util.function.Predicate;
 final class ObjectGeneratorConfig {
 
     static final int DEFAULT_MAX_DEPTH = GeneratorConfig.DEFAULT_OBJECT_MAX_DEPTH;
-    static final int DEFAULT_OBJECT_POOL_SIZE = GeneratorConfig.DEFAULT_OBJECT_POOL_SIZE;
 
     private final GeneratorConfig generatorConfig;
 
@@ -138,10 +137,6 @@ final class ObjectGeneratorConfig {
         return generatorConfig;
     }
 
-    public int getObjectPoolSize() {
-        return generatorConfig.getObjectPoolSize();
-    }
-
     public boolean isOverrideDefaultInitialization() {
         return generatorConfig.isObjectOverrideDefaultInitialization();
     }
@@ -221,6 +216,31 @@ final class ObjectGeneratorConfig {
         return ConfigAccess.getObjectContextualFieldPredicateOverride(generatorConfig, field);
     }
 
+    /**
+     * The owner whose by-name override applies to a member that {@code declaringType} declares, on an object
+     * of {@code builtType}, where {@code declaringType} has none of its own: the class nearest
+     * {@code builtType}, from it up to but not including {@code declaringType}, with a contextual or plain
+     * override of that name. An override registered for a subclass thus reaches an inherited field, on
+     * objects of that subclass and its own subclasses only, unless the name is also a parameter of that
+     * subclass's own constructor, whose override it stays.
+     */
+    @org.jspecify.annotations.Nullable Class<?> inheritedByNameOverrideOwner(
+            @org.jspecify.annotations.Nullable Class<?> builtType, Class<?> declaringType, String name) {
+        for (Class<?> owner = builtType; owner != null && owner != declaringType; owner = owner.getSuperclass()) {
+            if ((getContextualFieldOverride(owner, name).isPresent()
+                            || getFieldOverride(owner, name).isPresent())
+                    && !ByNameOverrides.namesConstructorParameter(owner, name)) {
+                return owner;
+            }
+        }
+        return null;
+    }
+
+    /** The member names that by-name overrides name for exactly {@code ownerType}, in alphabetical order. */
+    Set<String> getByNameOverrideNames(Class<?> ownerType) {
+        return ConfigAccess.getObjectByNameOverrideNames(generatorConfig, ownerType);
+    }
+
     public boolean shouldExclude(Field field) {
         return field.isAnnotationPresent(Exclude.class) || ConfigAccess.shouldObjectExclude(generatorConfig, field);
     }
@@ -262,10 +282,6 @@ final class ObjectGeneratorConfig {
 
         public Builder maxDepth(int maxDepth) {
             return apply(builder -> builder.objectMaxDepth(maxDepth));
-        }
-
-        public Builder objectPoolSize(int objectPoolSize) {
-            return apply(builder -> builder.objectPoolSize(objectPoolSize));
         }
 
         public Builder overrideDefaultInitialization(boolean overrideDefaultInitialization) {

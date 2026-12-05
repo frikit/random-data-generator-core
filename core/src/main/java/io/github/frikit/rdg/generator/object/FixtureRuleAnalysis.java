@@ -619,7 +619,7 @@ final class FixtureRuleAnalysis {
          */
         private void visitRoot() {
             if (populating) {
-                visit(rootType, ResolvedType.bindingsFor(rootType), "", 0, Set.of());
+                visitRootOf(rootType, "");
             } else {
                 visitBuilt(rootType, "");
             }
@@ -636,26 +636,28 @@ final class FixtureRuleAnalysis {
                 return;
             }
             if (!SealedTypes.isAbstract(type)) {
-                visit(type, ResolvedType.bindingsFor(type), prefix, 0, Set.of());
+                visitRootOf(type, prefix);
                 return;
             }
             Class<?> mapped = config.resolveSubtype(type);
             if (mapped != type) {
                 if (!typeOverridden(mapped)) {
-                    visit(mapped, ResolvedType.bindingsFor(mapped), prefix, 0, Set.of());
+                    visitRootOf(mapped, prefix);
                 }
                 return;
             }
             for (Class<?> chosen : sealedChoices(type, Map.of(), null, Set.of())) {
-                // A sealed root's choice counts as being generated, as a member's choice does.
-                Map<TypeVariable<?>, Type> bindings = ResolvedType.bindingsFor(chosen);
-                visit(
-                        chosen,
-                        bindings,
-                        prefix,
-                        0,
-                        Set.of(cycleKey(chosen, ResolvedType.resolvedSignature(chosen, bindings))));
+                visitRootOf(chosen, prefix);
             }
+        }
+
+        /**
+         * Visits the members of a root of {@code type}, which counts as being generated for as long as its
+         * members are, as a nested object does, so that a member of the root's type is cut as a cycle.
+         */
+        private void visitRootOf(Class<?> type, String prefix) {
+            Map<TypeVariable<?>, Type> bindings = ResolvedType.bindingsFor(type);
+            visit(type, bindings, prefix, 0, Set.of(cycleKey(type, ResolvedType.resolvedSignature(type, bindings))));
         }
 
         /**
@@ -856,6 +858,9 @@ final class FixtureRuleAnalysis {
                 elements(declaredType, rawType, element, bindings, Queue.class, path, depth, inProgress);
             } else if (Map.class.isAssignableFrom(rawType)) {
                 elements(declaredType, rawType, element, bindings, Map.class, path, depth, inProgress);
+            } else if (rawType == java.util.Collection.class || rawType == Iterable.class) {
+                // Generation makes such a member a list.
+                elements(declaredType, rawType, element, bindings, rawType, path, depth, inProgress);
             } else if (!rawType.isEnum()
                     && resolved.isResolved()
                     && !(resolved.kind() == ResolvedType.Kind.CLASS && rawType.getTypeParameters().length > 0)) {
@@ -895,11 +900,23 @@ final class FixtureRuleAnalysis {
                     && !FieldGeneratorResolver.hasDeterministicOrder(arguments.get(0))) {
                 return;
             }
+            Set<String> elementsInProgress = inProgress;
+            if (rawType.getClassLoader() != null) {
+                // A collection or map class that holds elements of its own type counts as being generated
+                // while its elements are, as in generation, which leaves such an element out.
+                String key = cycleKey(
+                        rawType, ResolvedType.resolve(containerType, bindings).resolvedSignature());
+                if (inProgress.contains(key)) {
+                    return;
+                }
+                elementsInProgress = new HashSet<>(inProgress);
+                elementsInProgress.add(key);
+            }
             if (count == 1) {
-                element(containerType, container, bindings, contract, 0, path + "[]", depth, inProgress);
+                element(containerType, container, bindings, contract, 0, path + "[]", depth, elementsInProgress);
             } else {
-                element(containerType, container, bindings, contract, 0, path + ".key", depth, inProgress);
-                element(containerType, container, bindings, contract, 1, path + ".value", depth, inProgress);
+                element(containerType, container, bindings, contract, 0, path + ".key", depth, elementsInProgress);
+                element(containerType, container, bindings, contract, 1, path + ".value", depth, elementsInProgress);
             }
         }
 
@@ -940,8 +957,9 @@ final class FixtureRuleAnalysis {
                 classes = sealedChoices(nestedType, bindings, resolved, inProgress);
             } else if (!FieldGeneratorResolver.isNestableType(nestedType)) {
                 classes = List.of();
-            } else if (inProgress.contains(cycleKey(nestedType, resolved.resolvedSignature()))) {
-                // Generation cuts the cycle there, with an object of the type that it built before, or null.
+            } else if (inProgress.contains(
+                    cycleKey(nestedType, signatureOf(resolved, rawType, nestedType, bindings)))) {
+                // Generation cuts the cycle there, and leaves the member null.
                 leftNull.add(path + ".");
                 classes = List.of();
             } else {
@@ -953,15 +971,23 @@ final class FixtureRuleAnalysis {
                 }
                 Map<TypeVariable<?>, Type> nestedBindings =
                         FieldGeneratorResolver.nestedTypeBindings(bindings, resolved, generated);
-                // As generation keys its cycle guard: a sealed type's choice by its own type, any other class
-                // by the member's resolved type, so that generic specializations of one class differ.
-                String signature = sealed
-                        ? ResolvedType.resolvedSignature(generated, nestedBindings)
-                        : resolved.resolvedSignature();
                 Set<String> nestedInProgress = new HashSet<>(inProgress);
-                nestedInProgress.add(cycleKey(generated, signature));
+                nestedInProgress.add(cycleKey(generated, signatureOf(resolved, rawType, generated, bindings)));
                 visit(generated, nestedBindings, path + ".", depth + 1, nestedInProgress);
             }
+        }
+
+        /**
+         * The signature of a member's class in the cycle guard, as generation keys it: a sealed type's choice
+         * and a mapped subtype by their own type, with the member's type arguments, and any other class by
+         * the member's resolved type, so that generic specializations of one class differ.
+         */
+        private String signatureOf(
+                ResolvedType resolved, Class<?> rawType, Class<?> generated, Map<TypeVariable<?>, Type> bindings) {
+            return generated == rawType
+                    ? resolved.resolvedSignature()
+                    : ResolvedType.resolvedSignature(
+                            generated, FieldGeneratorResolver.nestedTypeBindings(bindings, resolved, generated));
         }
 
         /**

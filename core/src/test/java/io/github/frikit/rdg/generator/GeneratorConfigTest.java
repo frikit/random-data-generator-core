@@ -67,7 +67,6 @@ class GeneratorConfigTest {
         assertEquals(1, c.getMinCollectionSize());
         assertEquals(10, c.getMaxCollectionSize());
         assertEquals(GeneratorConfig.DEFAULT_OBJECT_MAX_DEPTH, c.getObjectMaxDepth());
-        assertEquals(GeneratorConfig.DEFAULT_OBJECT_POOL_SIZE, c.getObjectPoolSize());
         assertFalse(c.isObjectOverrideDefaultInitialization());
         assertFalse(c.isObjectIgnoreErrors());
         assertTrue(c.getGenerationFailureListener() != null);
@@ -581,7 +580,6 @@ class GeneratorConfigTest {
         GenerationFailureListener listener = diagnostic -> {};
         GeneratorConfig c = GeneratorConfig.builder()
                 .objectMaxDepth(3)
-                .objectPoolSize(2)
                 .objectOverrideDefaultInitialization(true)
                 .objectIgnoreErrors(true)
                 .generationFailureListener(listener)
@@ -593,7 +591,6 @@ class GeneratorConfigTest {
                 .objectDateRange(min, max)
                 .build();
         assertEquals(3, c.getObjectMaxDepth());
-        assertEquals(2, c.getObjectPoolSize());
         assertTrue(c.isObjectOverrideDefaultInitialization());
         assertTrue(c.isObjectIgnoreErrors());
         assertSame(listener, c.getGenerationFailureListener());
@@ -611,13 +608,6 @@ class GeneratorConfigTest {
     void objectMaxDepthZeroThrows() {
         assertThrows(
                 IllegalArgumentException.class, () -> GeneratorConfig.builder().objectMaxDepth(0));
-    }
-
-    @Test
-    @DisplayName("objectPoolSize(-1) throws — size must be >= 0")
-    void objectPoolSizeNegativeThrows() {
-        assertThrows(
-                IllegalArgumentException.class, () -> GeneratorConfig.builder().objectPoolSize(-1));
     }
 
     @Test
@@ -896,7 +886,6 @@ class GeneratorConfigTest {
                 .stringLength(8, 16)
                 .collectionSize(2, 4)
                 .objectMaxDepth(3)
-                .objectPoolSize(2)
                 .objectOverrideDefaultInitialization(true)
                 .objectIgnoreErrors(true)
                 .generationFailureListener(failureListener)
@@ -925,7 +914,6 @@ class GeneratorConfigTest {
         assertEquals(2, derived.getMinCollectionSize());
         assertEquals(4, derived.getMaxCollectionSize());
         assertEquals(3, derived.getObjectMaxDepth());
-        assertEquals(2, derived.getObjectPoolSize());
         assertTrue(derived.isObjectOverrideDefaultInitialization());
         assertTrue(derived.isObjectIgnoreErrors());
         assertSame(failureListener, derived.getGenerationFailureListener());

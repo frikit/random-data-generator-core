@@ -76,8 +76,10 @@ User user = Generators.ofObject(User.class, config).generate();
   preferred migration for a class with no usable constructor; explicit
   `UNSAFE_CONSTRUCTOR_BYPASS` preserves the old Objenesis behavior only as an opt-in compatibility
   path.
-- **Cycle handling** uses an object pool rather than easy-random's depth
-  cutoff alone — circular references resolve to cached instances.
+- **Cycle handling** has no object pool, and `objectPoolSize` has no counterpart. A member whose type is
+  already being generated on its path is left `null`, and a collection of such a type is left empty, so no
+  instance is used twice; see the
+  [depth limit]({{ '/guides/object-generation/' | relative_url }}#depth-limit).
 - **[Unique fields]({{ '/guides/object-generation/' | relative_url }}#unique-fields).** A randomizer may
   repeat its value on every object. Request a field with `objectUniqueField` when its values must not
   repeat, and a randomizer that returns a constant for it then fails on the second object.

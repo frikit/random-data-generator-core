@@ -153,14 +153,14 @@ class BeanValidationNormalizationTest {
 
         assertNull(value.value);
         assertEquals(
-                GenerationFailureCategory.UNSUPPORTED_TYPE,
+                GenerationFailureCategory.CONSTRAINT_CONFLICT,
                 observed.get().context().category());
         assertEquals("NullAndRequiredFixture.value", observed.get().context().path());
     }
 
     private static void assertConflict(ObjectGenerationException ex, String path, String declaredType) {
         var context = ex.getContext().orElseThrow();
-        assertEquals(GenerationFailureCategory.UNSUPPORTED_TYPE, context.category());
+        assertEquals(GenerationFailureCategory.CONSTRAINT_CONFLICT, context.category());
         assertEquals(path, context.path());
         assertEquals(declaredType, context.declaredType());
         assertNotNull(ex.getCause());

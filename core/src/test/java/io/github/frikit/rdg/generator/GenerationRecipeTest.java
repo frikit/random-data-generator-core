@@ -760,7 +760,6 @@ class GenerationRecipeTest {
                 .stringLength(4, 16)
                 .collectionSize(2, 6)
                 .objectMaxDepth(3)
-                .objectPoolSize(2)
                 .objectOverrideDefaultInitialization(true)
                 .objectConstructionPolicy(ObjectConstructionPolicy.SAFE_CONSTRUCTORS)
                 .objectIgnoreErrors(true)
@@ -785,7 +784,6 @@ class GenerationRecipeTest {
         assertEquals(original.getMinCollectionSize(), replay.getMinCollectionSize());
         assertEquals(original.getMaxCollectionSize(), replay.getMaxCollectionSize());
         assertEquals(original.getObjectMaxDepth(), replay.getObjectMaxDepth());
-        assertEquals(original.getObjectPoolSize(), replay.getObjectPoolSize());
         assertEquals(original.isObjectOverrideDefaultInitialization(), replay.isObjectOverrideDefaultInitialization());
         assertEquals(original.getObjectConstructionPolicy(), replay.getObjectConstructionPolicy());
         assertEquals(original.isObjectIgnoreErrors(), replay.isObjectIgnoreErrors());
@@ -848,6 +846,9 @@ class GenerationRecipeTest {
         assertEquals(LocalDate.of(2020, 1, 1), dated.toGeneratorConfig().getObjectDateMin());
         assertEquals(LocalDate.of(2020, 12, 31), dated.toGeneratorConfig().getObjectDateMax());
         assertRejected("Unsupported recipe setting: unknown", policyComplete(7L).setting("unknown", "value"));
+        assertRejected(
+                "Unsupported recipe setting: object.pool-size",
+                policyComplete(7L).setting("object.pool-size", "10"));
         assertRejected("Recipe requires setting: string.max", policyComplete(7L).setting("string.min", "4"));
         assertRejected("Recipe requires setting: string.min", policyComplete(7L).setting("string.max", "4"));
         assertRejected(

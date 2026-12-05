@@ -16,7 +16,9 @@ import java.lang.annotation.Target;
  *
  * <p>Supported field types: {@code int}/{@link Integer}, {@code long}/{@link Long},
  * {@code double}/{@link Double}, {@code float}/{@link Float},
- * {@code short}/{@link Short}, {@code byte}/{@link Byte}.
+ * {@code short}/{@link Short}, {@code byte}/{@link Byte}. On a field of any other type it fails generation
+ * with an {@link io.github.frikit.rdg.generator.object.exception.ObjectGenerationException} that names the
+ * member.
  *
  * <p><b>Usage</b>
  * <pre>{@code
@@ -32,6 +34,10 @@ import java.lang.annotation.Target;
  *   // p.quantity is in [1, 100)
  *   // p.price   is in [0.0, 10000.0)
  * }</pre>
+ *
+ * <p>A range that holds no value of the field's type, such as {@code @FakeRange(min = 5, max = 5)}, fails
+ * generation with an {@link io.github.frikit.rdg.generator.object.exception.ObjectGenerationException}
+ * that names the member, or leaves the member at its default under {@code objectIgnoreErrors(true)}.
  *
  * <p>This annotation takes precedence over the automatic semantic field-name resolution
  * and built-in type defaults, but is overridden by programmatic overrides registered via

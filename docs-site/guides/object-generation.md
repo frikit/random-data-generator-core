@@ -45,6 +45,54 @@ OrderDto order = orders.generate();
 There is no separate public object-only config path to learn: object defaults, overrides, exclusions,
 semantic controls, and registry wiring all live on the root `GeneratorConfig` builder.
 
+`objectNullProbability` is the chance that a nullable member is left `null`, whatever would have given its
+value: a member with a semantic name, such as `email`, takes it as a `String note` does, and the coherence
+pass leaves such a member `null` rather than derive a value for it. A member with an override keeps the
+override's value. A primitive, a required member (`@NotNull`), a member with a `@Randomizer` or with a
+constraint that gives its value, such as `@Email`, and the elements of a collection are never `null` this
+way, and an `Optional` takes `objectOptionalEmptyProbability` instead. An `Optional` whose content is
+required, such as `Optional<@NotNull String>`, is never empty, because Bean Validation reads empty content as
+`null`; `@NotNull Optional<String>` constrains the optional itself and can still be empty. A required enum
+with no constants has no value to give, so it fails with the category `CONSTRAINT_CONFLICT`; one that is
+not required is left `null`. A concrete sorted set, such as a `ConcurrentSkipListSet`, keeps one element per
+key of its order, so generation tops it up in that order until it holds its size, or fails with
+`CONSTRAINT_CONFLICT` when `@Size(min)` cannot be reached.
+
+An override that throws fails generation with an `ObjectGenerationException` that names the member, as in
+`Could not generate the override at 'OrderDto.status'`, whose cause is the override's own exception and whose
+context has the category `CUSTOM_GENERATOR`. With `objectIgnoreErrors(true)` the member is left `null`, or at
+its primitive default, the rest of the object is generated, and the `generationFailureListener` is told. A
+`@FakeRange` that holds no value of its member's type, such as `@FakeRange(min = 5, max = 5)`, fails the same
+way, with `Could not apply @FakeRange at` the member's path.
+
+## Member types
+
+Besides primitives, their wrappers, `String`, the `java.time` types, `UUID`, `BigDecimal`, `BigInteger`,
+enums, arrays, `Optional`, nested objects and sealed types, a member may be a collection or a map:
+
+- `List<T>`, `Collection<T>` and `Iterable<T>` are an `ArrayList`, `Set<T>` is a `LinkedHashSet`, `Map<K, V>`
+  is a `LinkedHashMap`, and `Queue<T>` is an `ArrayDeque`; a sorted interface is a `TreeSet` or a `TreeMap`. A
+  concrete class, such as `LinkedList<T>`, is that class. Every one of them is mutable, so a test can add to
+  what it was given.
+- A sorted set, a sorted map's keys and a `PriorityQueue` keep the natural order of `Comparable` elements.
+  Other elements are ordered by their `toString()` only where that text is the same in every run: a JDK
+  type, such as `Locale`, or a record that keeps the `toString()` Java generates for it, whose components are
+  primitives, enums without a `toString()` of their own, JDK types or such records. A record that holds an
+  array is not, because Java writes the array's identity hash code into its text, and neither is a class
+  that writes its own text. Such a member fails as an unsupported type at its path, before any element is
+  generated, with a cause that says how to give it an order.
+- A `Locale` is one of the locales the library supports (`SupportedLocale`), and a `java.util.Currency` a
+  currency of the configured locale.
+- A generic member takes the type arguments it declares, read through those of the object that holds it,
+  also inside a parameterized argument: in a `record Grow<T>(T value, Grow<List<T>> inner)` generated as a
+  `Grow<String>`, `inner` is a `Grow<List<String>>`, its own `inner` a `Grow<List<List<String>>>`, and so on
+  until `objectMaxDepth`.
+
+Any other type that the engine cannot build, such as `Object`, `File` or an interface with no mapped
+implementation, fails with `Unsupported type at` the member's path, category `UNSUPPORTED_TYPE`, whose cause
+names the override that would give the member a value, such as `objectOverride(Order.class, "attachment",
+generator)` or `objectOverride(File.class, generator)`.
+
 ## Construction policy
 
 `SAFE_CONSTRUCTORS` is the default. It runs constructors instead of manufacturing partially
@@ -75,6 +123,20 @@ all apply. A `@Randomizer` on the field that a parameter initializes, found as f
 gives the argument too. Without compiled parameter names the engine addresses arguments by position, so
 `objectOverride(Money.class, "constructorArg0", ...)` targets the first argument and exclusions by
 name, and a `@Randomizer` on a field that only the constructor fills, have no effect.
+
+A by-name override, `objectOverride(ownerType, name, generator)`, names a field that `ownerType` declares or
+inherits, a record component, a constructor parameter, or, as `name[]`, `name.key` or `name.value`, the
+elements of such a member. An override for a subclass reaches a field that its superclass declares, on objects
+of that subclass and of its own subclasses, so `objectOverride(Admin.class, "id", ...)` sets the `id` that
+`User` declares on every `Admin` and on no other `User`. An override registered for the declaring class comes
+first, then a predicate override that matches the field, then the override of the class nearest the generated
+one; a type override comes after all of them. A name that is also a parameter of the subclass's own
+constructor stays that parameter's. A name that matches no member fails, with an `IllegalArgumentException`
+that names the type and the name, when generation first builds an object of that type or of a subclass, before
+any of its members is generated: `objectOverride(User.class, "nmae", ...)` is a mistake, not a setting.
+`objectIgnoreErrors(true)` does not pass over it, and an override for a type that is never generated is not
+checked. A type that a construction adapter builds, such as a Kotlin class, names its members its own way and
+is not checked.
 
 An argument meets the Bean Validation constraints declared on its parameter and on the field it
 initializes: the nearest field with the parameter's name and declared type, on the class or a
@@ -149,7 +211,16 @@ Semantic modes:
   `@FakeRange` too, and the coherence pass can overwrite annotated fields. Bean Validation constraints still
   take precedence when a value is generated, and the pass writes a derived value into a constrained field only
   where the field's own constraints allow it: see [coherence and constraints](#coherence-and-constraints).
-- `STRUCTURAL_ONLY`: disable field-name semantics and use type-based generation only.
+- `STRUCTURAL_ONLY`: disable field-name semantics and use type-based generation only. An explicit `@Fake` is
+  not a field-name semantic, so it still gives its member the semantic value it names.
+
+`@Fake` and `@FakeRange` must be able to give their member a value. A `@Fake` whose key names no semantic
+generator, such as `@Fake("nonsense")`, or whose generator gives no value of the member's type, such as
+`@Fake("email") int` or `@Fake("email") Optional<String>`, and a `@FakeRange` on a member that is none of
+`int`, `long`, `double`, `float`, `short` or `byte` and their wrappers, fail with `Could not apply @Fake at`
+or `Could not apply @FakeRange at` the member's path, category `CUSTOM_GENERATOR`. An override of the member
+comes first, so the annotation is then never asked, and `objectIgnoreErrors(true)` leaves the member at its
+default.
 
 ## Semantic field defaults
 
@@ -285,9 +356,22 @@ A sealed root is generated from its seed as a root of the chosen class would be,
 class counts as being generated, so the members of a recursive root leave it out of their choices while
 another class remains. A type override for the chosen class generates it, an enum included. A generic
 subclass takes the type arguments of the declared type: a `Result<String>` member generated as
-`record Ok<T>(T value) implements Result<T>` holds a `String`. The arguments are passed as declared and not
-checked against the subclass. A root is a raw class, so the subclasses of a generic sealed root take no
-arguments, and one that uses its type parameters fails as an unsupported type. The implementation of an
+`record Ok<T>(T value) implements Result<T>` holds a `String`. The arguments are not checked against the
+subclass's own bounds.
+
+A class whose own arguments for the sealed type differ from the member's is left out of the choice: an
+`Answer<Integer>` member never takes `record Words(String value) implements Answer<String>`, whose value would
+not be an `Integer`. Arguments match only when they are the same class, as Java's are invariant, so an
+`Answer<Number>` member does not take a class that is an `Answer<Integer>` either. A bounded wildcard takes a
+class within its bound: `Answer<? extends Number>` takes an `Answer<Integer>`, and `Answer<? super Integer>`
+an `Answer<Number>`. A class is left out only where the difference is certain, so a class that passes on its
+own type variable, as `Ok<T>` does, and one that implements the raw type stay, and a type variable that no
+enclosing object binds, read as its bound, keeps every class. Where no class remains, generation fails as an
+unsupported type at the member's path, whose cause names the `objectOverride` that would give the member a
+value. A member whose classes all match draws as before.
+
+A root is a raw class, so the subclasses of a generic sealed root take no arguments, and one that uses its
+type parameters fails as an unsupported type. The implementation of an
 `objectSubtype` mapping takes the arguments of a generic member in the same way.
 
 A concrete sealed class is generated as itself, and a sealed JDK type, such as
@@ -345,11 +429,19 @@ rejects an element does: with `COLLECTION_INSERTION` context at the container's 
 `Top.mid.queue`. With `objectIgnoreErrors(true)`, the whole container is `null` and
 `generationFailureListener` is told. A `LinkedList` is a list, so it holds the `null` elements.
 
-Cycles are cut separately. Below the limit, a member that would repeat a nested type already being
-generated, such as `next.next` of a self-typed `@NotNull Node next`, is left `null` whatever its
-constraints. At the limit it fails like any other required member, and a larger `objectMaxDepth` then
-lets generation succeed without giving it a value. An element cut this way is `null` too, so a queue of
-the cycle's type fails as above, and so does a sorted set of it when the type is `Comparable`.
+Cycles are cut separately, at every depth and before the limit is asked. A member whose type is already
+being generated on its path is left `null` whatever its constraints, and the root counts as being
+generated for the whole call: the `next` of a self-typed `@NotNull Node next` is `null` in the root, and for
+`class Order { List<Line> lines; }` and `class Line { Order order; }` every line is generated and its `order`
+is `null`. A collection, array, map or optional of such a type is empty, whatever `@Size` or `@NotEmpty` it
+declares, so the `children` of a `Category` root is an empty list and a queue or a sorted set of the type
+does not fail. A collection or map class that holds elements of its own type, such as
+`class Tree extends ArrayList<Tree>`, is cut the same way and is generated empty. A type is open again once
+its object is done, so two members of one type side by side are both generated, each as an object of its
+own: no generated object is used twice, and none points back at an object above it. Set such a link
+yourself, with an `ObjectFaker` rule that reads the finished object or after generation. A
+[sealed type](#sealed-types) chooses a class that is not on the path while one remains, and at the limit it
+is cut by the limit.
 
 `ObjectFaker` rules and ignores on nested paths run after generation, so they do not prevent the
 failure: raise `objectMaxDepth` as well, or use `objectOverride`.
@@ -407,12 +499,19 @@ Some values of a requested field are not checked:
 ### Names unique by default
 
 `email`, `emailAddress`, `username`, `userHandle`, `uuid`, `guid` and `id` are unique by default, so that
-generated test data looks plausible. This is not a guarantee, and it covers fewer values than a request:
+generated test data looks plausible. This is not a guarantee, it never fails generation, and it covers
+fewer values than a request:
 
 - A semantic value is checked under these names and their semantic aliases, so a generated `String email`
-  or `long customerId` does not repeat.
-- A built-in or enum value is checked under these names alone. `boolean id` fails on the object after its
-  two values run out, while `boolean accountId` repeats them.
+  or `long customerId` does not repeat while it has values left.
+- A built-in or enum value is checked under these names alone. `boolean id` gives its two values on the
+  first two objects, while `boolean accountId` repeats them from the start.
+- When `objectUniquenessMaxAttempts` draws give a field no new value, its values have run out, or nearly:
+  the field takes the last value drawn, and from then on that generator no longer checks it, so it repeats
+  like any other field. An email that the coherence pass derives from the names beside it takes numbers,
+  as in `alice.smith1@example.com`, and when those run out it is the derived email without a number. A long
+  run of generated users therefore ends up with repeated emails rather than a failure; request the name
+  where a repeat must fail instead.
 - A value from an override, `@Randomizer`, `@Fake`, `@FakeRange` or a Bean Validation constraint is not
   checked. `objectOverride(User.class, "email", () -> "owner@example.test")`, a rule that gives `email` a
   constant, and `record Order(@Min(1) @Max(100) int customerId)` all repeat their values with no failure.
@@ -420,7 +519,8 @@ generated test data looks plausible. This is not a guarantee, and it covers fewe
 `objectUniqueField` keeps these names, and only the name it adds gets the guarantee above.
 `objectUniqueFields` requests the names you give it and replaces the rest, and `objectUniqueFields()`,
 with no names, makes nothing unique. A name's aliases are still checked on semantic values whether you
-requested the name or not, so `objectUniqueField("id")` leaves a generated `long customerId` as it was.
+requested the name or not, so `objectUniqueField("id")` leaves a generated `long customerId` as it was:
+unique while it has values left, and repeating after that, since only `id` itself was requested.
 
 The coherence pass numbers a derived `email`, `fullName`, `domain`, `url` or address field on a repeat,
 as in `alice.smith1@example.com` and `n1.acme.test`. This applies to any of these unique names, requested
@@ -569,8 +669,8 @@ Rules, includes and ignores are numbered in the order they are registered, acros
 Rules run in this order: root rules and root context rules during generation, as field overrides; then
 nested rules, nested context rules and dependent rules, each kind in registration order; then nested
 includes prune and nested ignores clear. A root rule, a root ignore and include mode apply by the member's
-declaring class and name, so they also reach that member in a nested object of the root's type, or of
-another subclass of the class that declares an inherited member: `ruleFor("id", () -> 42L)` on
+declaring class and name, so they also reach that member in a nested object of a subclass of the root's
+type, or of another subclass of the class that declares an inherited member: `ruleFor("id", () -> 42L)` on
 `Order extends BaseEntity` also sets the `id` of a `Customer extends BaseEntity` generated inside it. A dependent rule,
 such as `ruleFor("id", order -> 42L)`, applies at its own path only. A nested rule past `objectMaxDepth` is
 used: it creates the objects on its path that generation leaves `null`, there or at a cycle or an

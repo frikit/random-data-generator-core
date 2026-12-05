@@ -98,7 +98,6 @@ class StreetAddressPinsTest {
                 setting.object.null-probability=0.0
                 setting.object.optional-empty-probability=0.0
                 setting.object.override-default-initialization=false
-                setting.object.pool-size=10
                 setting.object.requested-unique-fields=-
                 setting.object.semantic-mode=RELAXED
                 setting.object.unique-fields=email%2Cemailaddress%2Cusername%2Cuserhandle%2Cuuid%2Cguid%2Cid
