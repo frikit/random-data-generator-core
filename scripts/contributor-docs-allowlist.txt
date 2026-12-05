@@ -9,7 +9,7 @@ unchecked docs/benchmarks/2.3.0/*
 name rdg-recipe/v3
 # The pattern of a data provider's class name, with X for the vocabulary.
 name BuiltInXDataProvider
-# The reserved top-level domain of generated email addresses, in the architecture guide.
+# The reserved top-level domain that generated domains use by default, in the architecture guide.
 name .test
 # The shape of a Central Portal token's username, in the release runbook's table of secrets.
 name VfPXaR
