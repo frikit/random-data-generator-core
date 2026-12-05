@@ -200,5 +200,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   another module is installed on a copy; a copy with the same modules keeps what they contributed. Generated
   values are unchanged. The `GeneratorConfig` class Javadoc said that no callback runs while a configuration is
   built or copied, and now names this one.
+- **Changes seeded output, before 1.0.0:** `NaturalNumberGenerator.excluding(...)` returned a generator with a
+  fresh unseeded `Random`, so `Generators.ofNaturalNumber(0, 1000, seeded).excluding(5)` gave other values on
+  every run and ignored a caller-owned `Random`. The generator it returns now keeps the seed of the
+  configuration or of the last `reseed(long)` and starts at that seed, and keeps the random source of an unseeded
+  configuration, as `DoubleGenerator.withPrecision` does. A seeded generator with exclusions gives the seed's
+  values, drawing again where one is excluded.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main
