@@ -78,7 +78,8 @@ class ObjectGeneratorCollectionsConcreteTest {
         assertTrue(value.navigableSet instanceof TreeSet);
         assertTrue(value.sortedMap instanceof TreeMap);
         assertTrue(value.navigableMap instanceof TreeMap);
-        assertThrows(UnsupportedOperationException.class, () -> value.plainMap.put("x", 1));
+        assertTrue(value.plainMap instanceof LinkedHashMap);
+        value.plainMap.put("x", 1);
     }
 
     @Test

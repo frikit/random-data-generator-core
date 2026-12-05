@@ -28,7 +28,6 @@ class ObjectGeneratorConfigTest {
     void defaultValues() {
         ObjectGeneratorConfig c = ObjectGeneratorConfig.builder().build();
         assertEquals(ObjectGeneratorConfig.DEFAULT_MAX_DEPTH, c.getMaxDepth());
-        assertEquals(ObjectGeneratorConfig.DEFAULT_OBJECT_POOL_SIZE, c.getObjectPoolSize());
         assertEquals(Locale.US, c.getGeneratorConfig().getLocale());
         assertFalse(c.isOverrideDefaultInitialization());
         assertFalse(c.isIgnoreErrors());
@@ -55,7 +54,6 @@ class ObjectGeneratorConfigTest {
                 .stringLength(8, 8)
                 .collectionSize(4, 4)
                 .objectMaxDepth(3)
-                .objectPoolSize(2)
                 .objectOverrideDefaultInitialization(true)
                 .objectIgnoreErrors(true)
                 .objectSemanticMode(ObjectGenerationSemanticMode.STRICT)
@@ -72,7 +70,6 @@ class ObjectGeneratorConfigTest {
 
         assertSame(generatorConfig, objectConfig.getGeneratorConfig());
         assertEquals(3, objectConfig.getMaxDepth());
-        assertEquals(2, objectConfig.getObjectPoolSize());
         assertTrue(objectConfig.isOverrideDefaultInitialization());
         assertTrue(objectConfig.isIgnoreErrors());
         assertEquals(ObjectGenerationSemanticMode.STRICT, objectConfig.getSemanticMode());
@@ -136,7 +133,6 @@ class ObjectGeneratorConfigTest {
     void explicitObjectSettingsOverrideInheritedRootDefaults() {
         GeneratorConfig generatorConfig = GeneratorConfig.builder()
                 .objectMaxDepth(2)
-                .objectPoolSize(1)
                 .objectOverrideDefaultInitialization(true)
                 .objectIgnoreErrors(true)
                 .objectSemanticMode(ObjectGenerationSemanticMode.STRICT)
@@ -148,7 +144,6 @@ class ObjectGeneratorConfigTest {
 
         ObjectGeneratorConfig objectConfig = ObjectGeneratorConfig.builder()
                 .maxDepth(4)
-                .objectPoolSize(7)
                 .overrideDefaultInitialization(false)
                 .ignoreErrors(false)
                 .semanticMode(ObjectGenerationSemanticMode.STRUCTURAL_ONLY)
@@ -160,7 +155,6 @@ class ObjectGeneratorConfigTest {
                 .build();
 
         assertEquals(4, objectConfig.getMaxDepth());
-        assertEquals(7, objectConfig.getObjectPoolSize());
         assertFalse(objectConfig.isOverrideDefaultInitialization());
         assertFalse(objectConfig.isIgnoreErrors());
         assertEquals(ObjectGenerationSemanticMode.STRUCTURAL_ONLY, objectConfig.getSemanticMode());
@@ -204,7 +198,6 @@ class ObjectGeneratorConfigTest {
                 .stringLength(9, 11)
                 .collectionSize(2, 4)
                 .objectMaxDepth(2)
-                .objectPoolSize(1)
                 .objectIgnoreErrors(true)
                 .objectOverride(RootInheritedFixture.class, "password", () -> "root-password")
                 .build();
@@ -212,7 +205,6 @@ class ObjectGeneratorConfigTest {
         ObjectGeneratorConfig objectConfig = ObjectGeneratorConfig.builder()
                 .generatorConfig(base)
                 .maxDepth(4)
-                .objectPoolSize(7)
                 .overrideDefaultInitialization(true)
                 .ignoreErrors(false)
                 .semanticMode(ObjectGenerationSemanticMode.STRICT)
@@ -238,7 +230,6 @@ class ObjectGeneratorConfigTest {
         assertEquals(2, migrated.getMinCollectionSize());
         assertEquals(4, migrated.getMaxCollectionSize());
         assertEquals(4, migrated.getObjectMaxDepth());
-        assertEquals(7, migrated.getObjectPoolSize());
         assertTrue(migrated.isObjectOverrideDefaultInitialization());
         assertFalse(migrated.isObjectIgnoreErrors());
         assertEquals(ObjectGenerationSemanticMode.STRICT, migrated.getObjectSemanticMode());
@@ -275,27 +266,11 @@ class ObjectGeneratorConfigTest {
     }
 
     @Test
-    @DisplayName("objectPoolSize(3) stores the value")
-    void objectPoolSizeStored() {
-        ObjectGeneratorConfig c =
-                ObjectGeneratorConfig.builder().objectPoolSize(3).build();
-        assertEquals(3, c.getObjectPoolSize());
-    }
-
-    @Test
     @DisplayName("maxDepth(0) throws IllegalArgumentException")
     void maxDepthZeroThrows() {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> ObjectGeneratorConfig.builder().maxDepth(0));
-    }
-
-    @Test
-    @DisplayName("objectPoolSize(-1) throws IllegalArgumentException")
-    void objectPoolSizeNegativeThrows() {
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> ObjectGeneratorConfig.builder().objectPoolSize(-1));
     }
 
     @Test

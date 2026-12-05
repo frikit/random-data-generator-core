@@ -7,7 +7,9 @@ package io.github.frikit.rdg.generator.object;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -18,6 +20,7 @@ import io.github.frikit.rdg.generator.failure.GenerationOperation;
 import io.github.frikit.rdg.generator.object.exception.ObjectGenerationException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EventObject;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -180,5 +183,48 @@ class ObjectGeneratorJdkSuperclassTest {
         assertTrue(failure.getMessage().contains("Generators"), failure.getMessage());
         assertTrue(failure.getMessage().contains("objectOverride"), failure.getMessage());
         assertFalse(failure.getMessage().contains("opens"), failure.getMessage());
+    }
+
+    record Part(String name) {}
+
+    static class Tagged extends EventObject {
+
+        private static final long serialVersionUID = 1L;
+
+        Collection<String> tags;
+
+        Iterable<Part> parts;
+
+        String label;
+
+        Tagged() {
+            super("the source");
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "an ObjectFaker includes and checks the Collection and Iterable members of a class that extends a JDK class")
+    void objectFakerFollowsListMembersBelowAJdkSuperclass() {
+        Tagged included =
+                new ObjectFaker<>(Tagged.class, CONFIG).include("tags").generate();
+        ObjectFaker<Tagged> checked = new ObjectFaker<>(Tagged.class, CONFIG)
+                .ruleFor("label", () -> "ruled")
+                .ruleFor("tags", () -> new ArrayList<>(List.of("a")))
+                .ruleFor("parts", () -> List.of(new Part("p")));
+
+        assertInstanceOf(ArrayList.class, included.tags);
+        assertFalse(included.tags.isEmpty());
+        assertNull(included.parts);
+        assertNull(included.label);
+        assertEquals("the source", included.getSource());
+        checked.assertConfigurationIsValid();
+        Tagged strict = checked.strict().generate();
+        assertEquals(List.of("a"), strict.tags);
+        assertEquals("the source", strict.getSource());
+        // Generation fills both list members and leaves the JDK class's field as the constructor set it.
+        Tagged generated = new ObjectGenerator<>(Tagged.class, CONFIG).generate();
+        assertInstanceOf(ArrayList.class, generated.parts);
+        generated.parts.forEach(part -> assertNotNull(part.name()));
     }
 }

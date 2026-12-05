@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import io.github.frikit.rdg.generator.GeneratorConfig;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -154,5 +155,37 @@ class ObjectFakerGenericPathTest {
                 .generate();
 
         assertEquals("Address.city", envelope.box().payload().city());
+    }
+
+    record Link<T>(
+            T payload, @Nullable Link<T> next, @Nullable Link<String> other) {}
+
+    record Chain(@Nullable Link<Address> link) {}
+
+    @Test
+    @DisplayName("a generic parent that a rule builds is being built with its type arguments, as a cycle counts them")
+    void builtGenericParentCutsItsOwnTypeOnly() {
+        // The override leaves the link null, so the rule builds it as a root of its own, a Link<Address>.
+        GeneratorConfig empty = CONFIG.toBuilder()
+                .objectOverride(Chain.class, "link", () -> null)
+                .build();
+        ObjectFaker<Chain> faker = new ObjectFaker<>(Chain.class, empty).ruleFor("link.payload.city", () -> "York");
+
+        faker.assertConfigurationIsValid();
+        Link<Address> link =
+                java.util.Objects.requireNonNull(faker.strict().generate().link());
+
+        assertEquals("York", link.payload().city());
+        // A member of the type being built is a cycle and stays null; a Link<String> is another type.
+        assertNull(link.next());
+        Link<String> other = java.util.Objects.requireNonNull(link.other());
+        assertNotNull(other.payload());
+        assertNull(other.next());
+        assertNull(other.other());
+        // Generation without the override builds the same shape.
+        Link<Address> generated = java.util.Objects.requireNonNull(
+                new ObjectGenerator<>(Chain.class, CONFIG).generate().link());
+        assertNull(generated.next());
+        assertNotNull(generated.other());
     }
 }

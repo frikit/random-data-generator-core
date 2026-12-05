@@ -37,11 +37,11 @@ class UnreachableCollectionSizeTest {
         @Size(min = 1, max = 5) public Set<Boolean> flags;
     }
 
-    /** Distinct by {@code equals}, but sorted by a {@code toString()} with two values. */
-    public record Parity(String text) {
+    /** Distinct by {@code equals}, but ordered by the parity of the text's length, which has two values. */
+    public record Parity(String text) implements Comparable<Parity> {
         @Override
-        public String toString() {
-            return text.length() % 2 == 0 ? "even" : "odd";
+        public int compareTo(Parity other) {
+            return Integer.compare(text.length() % 2, other.text.length() % 2);
         }
     }
 
@@ -50,10 +50,10 @@ class UnreachableCollectionSizeTest {
     }
 
     /** Every value sorts as equal, so a sorted set holds at most one. */
-    public record Constant(String text) {
+    public record Constant(String text) implements Comparable<Constant> {
         @Override
-        public String toString() {
-            return "constant";
+        public int compareTo(Constant other) {
+            return 0;
         }
     }
 

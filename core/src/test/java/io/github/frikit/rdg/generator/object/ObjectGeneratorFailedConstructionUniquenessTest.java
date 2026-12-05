@@ -6,11 +6,16 @@
 package io.github.frikit.rdg.generator.object;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.frikit.rdg.generator.GeneratorConfig;
+import io.github.frikit.rdg.generator.failure.GenerationFailureCategory;
 import io.github.frikit.rdg.generator.object.exception.ObjectGenerationException;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -136,5 +141,104 @@ class ObjectGeneratorFailedConstructionUniquenessTest {
         assertEquals(42, first.serial);
         // The first instance holds 42, so the second finds no serial left.
         assertEquals("Holder.serial", second.getContext().orElseThrow().path());
+    }
+
+    /** How many more times the override of {@link Account#trigger} fails. */
+    static int failingTriggers;
+
+    /** A requested unique code, a boolean id that is unique only by default, and a member that can fail. */
+    static final class Account {
+
+        @Min(1) @Max(3) int code;
+
+        boolean id;
+
+        @Nullable String trigger;
+    }
+
+    private static GeneratorConfig accounts(long seed, int count) {
+        Cycling codes = new Cycling(count);
+        return GeneratorConfig.builder()
+                .seed(seed)
+                .objectUniqueField("code")
+                .objectOverride(Account.class, "code", codes::get)
+                .objectOverride(Account.class, "trigger", () -> {
+                    if (failingTriggers > 0) {
+                        failingTriggers--;
+                        throw new IllegalStateException("trigger failed");
+                    }
+                    return "ready";
+                })
+                .build();
+    }
+
+    /** Codes 1 to {@code count} in turn, so the override has exactly that many values. */
+    static final class Cycling implements java.util.function.Supplier<Integer> {
+
+        private final int count;
+
+        private int next;
+
+        Cycling(int count) {
+            this.count = count;
+        }
+
+        @Override
+        public Integer get() {
+            next = next % count + 1;
+            return next;
+        }
+    }
+
+    @Test
+    @DisplayName("an object whose later member failed gives back a requested and a default unique value")
+    void failedObjectGivesBackBothKindsOfUniqueValue() {
+        for (long seed = 0; seed < 20; seed++) {
+            failingTriggers = 1;
+            ObjectGenerator<Account> generator = new ObjectGenerator<>(Account.class, accounts(seed, 2));
+
+            ObjectGenerationException failed = assertThrows(ObjectGenerationException.class, generator::generate);
+            Account first = generator.generate();
+            Account second = generator.generate();
+
+            assertEquals("Account.trigger", failed.getContext().orElseThrow().path());
+            assertEquals(
+                    GenerationFailureCategory.CUSTOM_GENERATOR,
+                    failed.getContext().orElseThrow().category());
+            // Both codes and both ids were free again for the two objects that were built.
+            assertEquals(Set.of(1, 2), Set.of(first.code, second.code), "seed " + seed);
+            assertNotEquals(first.id, second.id, "seed " + seed);
+            ObjectGenerationException exhausted = assertThrows(ObjectGenerationException.class, generator::generate);
+            assertEquals("Account.code", exhausted.getContext().orElseThrow().path());
+            assertEquals(
+                    GenerationFailureCategory.UNIQUENESS_EXHAUSTED,
+                    exhausted.getContext().orElseThrow().category());
+        }
+    }
+
+    @Test
+    @DisplayName("a default name that ran out in a failed object lets no requested value repeat")
+    void defaultNameRunningOutInAFailedObjectKeepsRequestedValuesTaken() {
+        for (long seed = 0; seed < 20; seed++) {
+            ObjectGenerator<Account> generator = new ObjectGenerator<>(Account.class, accounts(seed, 3));
+            Account first = generator.generate();
+            Account second = generator.generate();
+            failingTriggers = 1;
+
+            // The id runs out here and repeats from then on; the code this object took is given back.
+            assertThrows(ObjectGenerationException.class, generator::generate);
+            Account third = generator.generate();
+
+            assertNotEquals(first.id, second.id, "seed " + seed);
+            assertEquals(Set.of(1, 2, 3), Set.of(first.code, second.code, third.code), "seed " + seed);
+            // The three codes are held by three objects, so the code still runs out, once and again.
+            for (int attempt = 0; attempt < 2; attempt++) {
+                ObjectGenerationException exhausted =
+                        assertThrows(ObjectGenerationException.class, generator::generate);
+                assertEquals(
+                        GenerationFailureCategory.UNIQUENESS_EXHAUSTED,
+                        exhausted.getContext().orElseThrow().category());
+            }
+        }
     }
 }

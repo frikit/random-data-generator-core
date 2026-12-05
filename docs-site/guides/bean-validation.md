@@ -130,6 +130,8 @@ lets a pattern's `*`, `+`, and `{n,}` reach that length, so `[0-9]+` with `@Size
 - Explicit custom generator and override outputs are not silently changed or post-validated.
 - `@NotNull` does not stop a member being left `null` when a cycle is cut, or an element of
   `List<@NotNull Leaf>` at the [depth limit]({{ '/guides/object-generation/' | relative_url }}#depth-limit).
+  `@Size` and `@NotEmpty` do not stop a collection of a type that is already being generated being left
+  empty there.
 - Strict `LocalTime` and `MonthDay` constraints can have no representable value at a configured clock
   boundary; those cases fail rather than wrapping into the wrong temporal direction. An inclusive one
   takes the present there, so `@FutureOrPresent MonthDay` gives `--12-31` on 31 December.

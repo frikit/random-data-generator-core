@@ -42,6 +42,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -74,7 +75,6 @@ public final class GeneratorConfig {
     public static final String STRING_SEED_DERIVATION = "fnv1a64-v1";
 
     public static final int DEFAULT_OBJECT_MAX_DEPTH = 5;
-    public static final int DEFAULT_OBJECT_POOL_SIZE = 10;
     private static final int DEFAULT_OBJECT_UNIQUENESS_ATTEMPTS = 256;
 
     private static final long FNV1A_64_OFFSET_BASIS = 0xcbf29ce484222325L;
@@ -117,6 +117,11 @@ public final class GeneratorConfig {
             }
 
             @Override
+            public Set<String> getObjectByNameOverrideNames(GeneratorConfig config, Class<?> ownerType) {
+                return config.getObjectByNameOverrideNames(ownerType);
+            }
+
+            @Override
             public Optional<Generator<?>> getObjectFieldPredicateOverride(GeneratorConfig config, Field field) {
                 return config.getObjectFieldPredicateOverride(field);
             }
@@ -152,7 +157,6 @@ public final class GeneratorConfig {
     private final int minCollectionSize;
     private final int maxCollectionSize;
     private final int objectMaxDepth;
-    private final int objectPoolSize;
     private final boolean objectOverrideDefaultInitialization;
     private final ObjectConstructionPolicy objectConstructionPolicy;
     private final boolean objectIgnoreErrors;
@@ -170,9 +174,9 @@ public final class GeneratorConfig {
     private final Set<String> objectRequestedUniqueFieldNames;
     private final int objectUniquenessMaxAttempts;
     private final Map<Class<?>, Generator<?>> objectTypeOverrides;
-    private final Map<String, Generator<?>> objectFieldOverrides;
+    private final Map<ObjectFieldKey, Generator<?>> objectFieldOverrides;
     private final Map<Class<?>, ContextualGenerator<?>> objectContextualTypeOverrides;
-    private final Map<String, ContextualGenerator<?>> objectContextualFieldOverrides;
+    private final Map<ObjectFieldKey, ContextualGenerator<?>> objectContextualFieldOverrides;
     private final List<FieldGeneratorOverride> objectPredicateFieldOverrides;
     private final List<ContextualFieldGeneratorOverride> objectContextualPredicateFieldOverrides;
     private final List<Predicate<Field>> objectExclusionPredicates;
@@ -209,7 +213,6 @@ public final class GeneratorConfig {
         this.minCollectionSize = b.minCollectionSize;
         this.maxCollectionSize = b.maxCollectionSize;
         this.objectMaxDepth = b.objectMaxDepth;
-        this.objectPoolSize = b.objectPoolSize;
         this.objectOverrideDefaultInitialization = b.objectOverrideDefaultInitialization;
         this.objectConstructionPolicy = b.objectConstructionPolicy;
         this.objectIgnoreErrors = b.objectIgnoreErrors;
@@ -283,7 +286,6 @@ public final class GeneratorConfig {
         this.minCollectionSize = parent.minCollectionSize;
         this.maxCollectionSize = parent.maxCollectionSize;
         this.objectMaxDepth = parent.objectMaxDepth;
-        this.objectPoolSize = parent.objectPoolSize;
         this.objectOverrideDefaultInitialization = parent.objectOverrideDefaultInitialization;
         this.objectConstructionPolicy = parent.objectConstructionPolicy;
         this.objectIgnoreErrors = parent.objectIgnoreErrors;
@@ -596,13 +598,6 @@ public final class GeneratorConfig {
     }
 
     /**
-     * Maximum number of completed instances retained per type during object generation.
-     */
-    public int getObjectPoolSize() {
-        return objectPoolSize;
-    }
-
-    /**
      * Controls whether generated values and type-level overrides overwrite non-default initialized
      * fields during object generation. A field-level override (by owner type and field name or by
      * field predicate, which includes {@code ObjectFaker} rules) replaces the initializer either way.
@@ -786,6 +781,18 @@ public final class GeneratorConfig {
     }
 
     /**
+     * The member names that plain and contextual by-name overrides name for exactly {@code ownerType}, in
+     * alphabetical order, so that object generation can check them against the type's members.
+     */
+    Set<String> getObjectByNameOverrideNames(Class<?> ownerType) {
+        Set<String> names = new java.util.TreeSet<>();
+        Stream.concat(objectFieldOverrides.keySet().stream(), objectContextualFieldOverrides.keySet().stream())
+                .filter(key -> key.ownerType() == ownerType)
+                .forEach(key -> names.add(key.fieldName()));
+        return names;
+    }
+
+    /**
      * Return the first root-configured predicate field override matching {@code field}, if any.
      */
     Optional<Generator<?>> getObjectFieldPredicateOverride(Field field) {
@@ -944,7 +951,6 @@ public final class GeneratorConfig {
                 .setting("collection.min", Integer.toString(minCollectionSize))
                 .setting("collection.max", Integer.toString(maxCollectionSize))
                 .setting("object.max-depth", Integer.toString(objectMaxDepth))
-                .setting("object.pool-size", Integer.toString(objectPoolSize))
                 .setting(
                         "object.override-default-initialization", Boolean.toString(objectOverrideDefaultInitialization))
                 .setting("object.ignore-errors", Boolean.toString(objectIgnoreErrors))
@@ -1038,9 +1044,12 @@ public final class GeneratorConfig {
         return OptionalLong.empty();
     }
 
-    private static String objectFieldKey(Class<?> ownerType, String fieldName) {
-        return ownerType.getName() + "." + fieldName;
+    private static ObjectFieldKey objectFieldKey(Class<?> ownerType, String fieldName) {
+        return new ObjectFieldKey(ownerType, fieldName);
     }
+
+    /** The owner type and member name of a by-name object override. */
+    private record ObjectFieldKey(Class<?> ownerType, String fieldName) {}
 
     private record FieldGeneratorOverride(Predicate<Field> predicate, Generator<?> generator) {}
 
@@ -1058,7 +1067,6 @@ public final class GeneratorConfig {
         private int minCollectionSize = 1;
         private int maxCollectionSize = 10;
         private int objectMaxDepth = DEFAULT_OBJECT_MAX_DEPTH;
-        private int objectPoolSize = DEFAULT_OBJECT_POOL_SIZE;
         private boolean objectOverrideDefaultInitialization;
         private ObjectConstructionPolicy objectConstructionPolicy = ObjectConstructionPolicy.SAFE_CONSTRUCTORS;
         private boolean objectIgnoreErrors;
@@ -1079,9 +1087,9 @@ public final class GeneratorConfig {
         private Set<String> objectRequestedUniqueFieldNames = new LinkedHashSet<>();
         private int objectUniquenessMaxAttempts = DEFAULT_OBJECT_UNIQUENESS_ATTEMPTS;
         private final Map<Class<?>, Generator<?>> objectTypeOverrides = new HashMap<>();
-        private final Map<String, Generator<?>> objectFieldOverrides = new HashMap<>();
+        private final Map<ObjectFieldKey, Generator<?>> objectFieldOverrides = new HashMap<>();
         private final Map<Class<?>, ContextualGenerator<?>> objectContextualTypeOverrides = new HashMap<>();
-        private final Map<String, ContextualGenerator<?>> objectContextualFieldOverrides = new HashMap<>();
+        private final Map<ObjectFieldKey, ContextualGenerator<?>> objectContextualFieldOverrides = new HashMap<>();
         private final List<FieldGeneratorOverride> objectPredicateFieldOverrides = new ArrayList<>();
         private final List<ContextualFieldGeneratorOverride> objectContextualPredicateFieldOverrides =
                 new ArrayList<>();
@@ -1122,7 +1130,6 @@ public final class GeneratorConfig {
             this.minCollectionSize = source.minCollectionSize;
             this.maxCollectionSize = source.maxCollectionSize;
             this.objectMaxDepth = source.objectMaxDepth;
-            this.objectPoolSize = source.objectPoolSize;
             this.objectOverrideDefaultInitialization = source.objectOverrideDefaultInitialization;
             this.objectConstructionPolicy = source.objectConstructionPolicy;
             this.objectIgnoreErrors = source.objectIgnoreErrors;
@@ -1318,17 +1325,6 @@ public final class GeneratorConfig {
         }
 
         /**
-         * Maximum number of completed instances retained per type for cycle handling.
-         */
-        public Builder objectPoolSize(int objectPoolSize) {
-            if (objectPoolSize < 0) {
-                throw new IllegalArgumentException("objectPoolSize must be >= 0");
-            }
-            this.objectPoolSize = objectPoolSize;
-            return this;
-        }
-
-        /**
          * Controls whether generated values and type-level overrides overwrite non-default initialized
          * fields during object generation. A field-level override (by owner type and field name or by
          * field predicate, which includes {@code ObjectFaker} rules) replaces the initializer either way.
@@ -1353,7 +1349,8 @@ public final class GeneratorConfig {
          * <p>When {@code true}, affected fields are left at {@code null} / their primitive
          * default and each ignored failure is logged at SLF4J {@code DEBUG} level
          * so it remains diagnosable. Default: {@code false} (errors propagate as
-         * {@code ObjectGenerationException}).
+         * {@code ObjectGenerationException}). An override that throws is such an error: its exception is
+         * the cause of an {@code ObjectGenerationException} that names the member.
          *
          * <p>Only a member can be passed over. A failure of the root object itself still
          * propagates, after the failure listener has been told, since generation never returns
@@ -1475,7 +1472,11 @@ public final class GeneratorConfig {
         }
 
         /**
-         * Sets the probability that nullable reference fields are generated as {@code null}.
+         * Sets the probability that nullable reference fields are generated as {@code null}, whatever would
+         * give their value: a field with a semantic name, such as {@code email}, takes it too. A primitive,
+         * a required field, a field with a {@code @Randomizer} or a constraint that gives its value, and
+         * the elements of a collection are never {@code null} this way, and a field with an override keeps
+         * the override's value.
          */
         public Builder objectNullProbability(double objectNullProbability) {
             this.objectNullProbability = requireProbability("objectNullProbability", objectNullProbability);
@@ -1483,7 +1484,10 @@ public final class GeneratorConfig {
         }
 
         /**
-         * Sets the probability that {@code Optional<T>} fields are generated as {@code Optional.empty()}.
+         * Sets the probability that {@code Optional<T>} fields are generated as {@code Optional.empty()}. An
+         * optional whose content is required, such as {@code Optional<@NotNull String>}, is never empty, as
+         * Bean Validation reads empty content as {@code null}; a constraint on the optional itself, such as
+         * {@code @NotNull Optional<String>}, leaves the probability as it is.
          */
         public Builder objectOptionalEmptyProbability(double objectOptionalEmptyProbability) {
             this.objectOptionalEmptyProbability =
@@ -1534,8 +1538,10 @@ public final class GeneratorConfig {
 
         /**
          * Maximum attempts used when generating a unique object field value. When every attempt repeats
-         * a value, generation fails, or with {@link #objectIgnoreErrors(boolean)} the field gets its
-         * default.
+         * a value, a name requested with {@link #objectUniqueField(String)} or
+         * {@link #objectUniqueFields(String...)} fails generation, or with
+         * {@link #objectIgnoreErrors(boolean)} the field gets its default. A name that is unique only by
+         * default takes the last value drawn instead, and repeats from then on.
          */
         public Builder objectUniquenessMaxAttempts(int objectUniquenessMaxAttempts) {
             if (objectUniquenessMaxAttempts < 1) {
@@ -1551,6 +1557,10 @@ public final class GeneratorConfig {
          * <p>The override is also the factory for a root object of {@code type}, so it can safely
          * construct interfaces, abstract types, or immutable values without reflective access.
          * Root factory results must be non-null and assignable to {@code type}.
+         *
+         * <p>An override that throws, of this or any other kind, fails generation with an
+         * {@code ObjectGenerationException} that names the member and has the override's exception as its
+         * cause, unless {@link #objectIgnoreErrors(boolean)} passes over it.
          */
         public <T> Builder objectOverride(Class<T> type, Generator<? extends T> generator) {
             Objects.requireNonNull(type, "type must not be null");
@@ -1566,6 +1576,14 @@ public final class GeneratorConfig {
          * {@code ownerType}. Constructor parameters match by name only when the owner was compiled
          * with {@code -parameters}; otherwise they are addressed by position as
          * {@code constructorArg0}, {@code constructorArg1}, and so on.
+         *
+         * <p>A field that a superclass of {@code ownerType} declares is reached too, on objects of
+         * {@code ownerType} and of its subclasses, unless the name is also a parameter of
+         * {@code ownerType}'s own constructor. An override registered for the declaring class, and then a
+         * predicate override that matches the field, come before it; of the overrides of several subclasses,
+         * the one nearest the generated class applies. A name that matches no member of {@code ownerType}
+         * makes generation fail with an {@link IllegalArgumentException} when it first builds an object of
+         * {@code ownerType} or of a subclass, whatever {@link #objectIgnoreErrors(boolean)} says.
          */
         public <T extends @Nullable Object> Builder objectOverride(
                 Class<?> ownerType, String fieldName, Generator<T> generator) {
@@ -1593,7 +1611,9 @@ public final class GeneratorConfig {
         /**
          * Register a contextual field-level override for object generation. As with a plain field
          * override, the generator may return {@code null} for a reference field, so {@code T} may be
-         * nullable.
+         * nullable. It names its member, reaches an inherited field and is checked as
+         * {@link #objectOverride(Class, String, Generator)} describes; at the same owner it comes before a
+         * plain field override.
          */
         public <T extends @Nullable Object> Builder objectOverride(
                 Class<?> ownerType, String fieldName, ContextualGenerator<T> generator) {

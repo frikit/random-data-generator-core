@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.frikit.rdg.generator.GeneratorConfig;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.Nullable;
@@ -199,5 +200,56 @@ class ObjectGeneratorConstructorFieldTest {
 
         assertNull(value.given);
         assertEquals("by predicate", value.label);
+    }
+
+    /** A node whose constructor stores a parent and children of its own type, and remembers what it got. */
+    static final class Node {
+
+        @Nullable Node parent;
+
+        List<Node> children;
+
+        @Nullable String label;
+
+        private final @Nullable List<Node> givenChildren;
+
+        Node(@Nullable Node parent, List<Node> children) {
+            this.parent = parent;
+            this.children = children;
+            this.givenChildren = children;
+        }
+    }
+
+    static final class Tree {
+
+        @Nullable Node root;
+    }
+
+    @Test
+    @DisplayName(
+            "a constructor argument that a cycle leaves null or empty stays so, also when its field is generated again")
+    void cycleArgumentsStayNullAndEmpty() {
+        for (boolean generatedAgain : List.of(false, true)) {
+            for (long seed = 0; seed < 20; seed++) {
+                GeneratorConfig config = GeneratorConfig.builder()
+                        .seed(seed)
+                        .objectOverrideDefaultInitialization(generatedAgain)
+                        .build();
+
+                Node node = new ObjectGenerator<>(Node.class, config).generate();
+                Node nested = new ObjectGenerator<>(Tree.class, config).generate().root;
+
+                for (Node built : List.of(node, java.util.Objects.requireNonNull(nested))) {
+                    // The node is being built while its arguments are, so the parent is null and the list empty.
+                    assertNull(built.parent);
+                    assertTrue(built.children.isEmpty());
+                    assertNotNull(built.label);
+                    if (!generatedAgain) {
+                        // The field keeps the list the constructor stored, and no second list is generated.
+                        assertSame(built.givenChildren, built.children);
+                    }
+                }
+            }
+        }
     }
 }

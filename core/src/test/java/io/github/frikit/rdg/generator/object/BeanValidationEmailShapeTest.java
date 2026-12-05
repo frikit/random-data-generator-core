@@ -82,7 +82,7 @@ class BeanValidationEmailShapeTest {
                 assertThrows(ObjectGenerationException.class, () -> new ObjectGenerator<>(fixtureType).generate());
 
         var context = ex.getContext().orElseThrow();
-        assertEquals(GenerationFailureCategory.UNSUPPORTED_TYPE, context.category());
+        assertEquals(GenerationFailureCategory.CONSTRAINT_CONFLICT, context.category());
         assertEquals(path, context.path());
         assertEquals(String.class.getTypeName(), context.declaredType());
         assertNotNull(ex.getCause());

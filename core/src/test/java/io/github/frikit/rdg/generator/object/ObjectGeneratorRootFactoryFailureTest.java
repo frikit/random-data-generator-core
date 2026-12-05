@@ -6,6 +6,7 @@
 package io.github.frikit.rdg.generator.object;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -165,5 +166,77 @@ class ObjectGeneratorRootFactoryFailureTest {
 
         assertEquals("Order.payment", failure.getContext().orElseThrow().path());
         assertEquals("Order.payment", diagnostics.get(0).context().path());
+    }
+
+    record Tag(String name) {}
+
+    static final class Label {
+
+        @Nullable Tag tag;
+
+        @Nullable String text;
+    }
+
+    static final class Shelf {
+
+        @Nullable Label label;
+    }
+
+    private GeneratorConfig.Builder failingTag(GeneratorConfig.Builder builder) {
+        return builder.objectOverride(Tag.class, () -> {
+            throw new IllegalStateException("no tag");
+        });
+    }
+
+    @Test
+    @DisplayName("a failing type override is told at its own path for a root, a member and a member of a member")
+    void failingOverrideIsReportedAtItsPathAtEveryLevel() {
+        GeneratorConfig lenient = failingTag(lenient()).build();
+
+        // The root fails generation, as a construction of the type.
+        assertRootFailure(
+                () -> new ObjectGenerator<>(Tag.class, lenient).generate(), Tag.class, IllegalStateException.class);
+        diagnostics.clear();
+
+        // A member, and a member of a member, stay null, and the listener hears of each once, at its own path.
+        Label label = new ObjectGenerator<>(Label.class, lenient).generate();
+        Shelf shelf = new ObjectGenerator<>(Shelf.class, lenient).generate();
+
+        assertNull(label.tag);
+        assertNotNull(label.text);
+        assertNull(java.util.Objects.requireNonNull(shelf.label).tag);
+        assertEquals(
+                List.of("Label.tag", "Shelf.label.tag"),
+                diagnostics.stream()
+                        .map(diagnostic -> diagnostic.context().path())
+                        .toList());
+        for (GenerationFailureDiagnostic diagnostic : diagnostics) {
+            assertEquals(
+                    GenerationFailureCategory.CUSTOM_GENERATOR,
+                    diagnostic.context().category());
+            assertEquals(GenerationOperation.GENERATE, diagnostic.context().operation());
+        }
+
+        // Without objectIgnoreErrors the member of a member fails generation at its own path, which is the path
+        // of every diagnostic the listener hears.
+        diagnostics.clear();
+        GeneratorConfig strict = failingTag(
+                        GeneratorConfig.builder().seed(3L).generationFailureListener(diagnostics::add))
+                .build();
+        ObjectGenerationException failure = assertThrows(
+                ObjectGenerationException.class, () -> new ObjectGenerator<>(Shelf.class, strict).generate());
+
+        assertEquals("Shelf.label.tag", failure.getContext().orElseThrow().path());
+        assertEquals(
+                GenerationFailureCategory.CUSTOM_GENERATOR,
+                failure.getContext().orElseThrow().category());
+        assertInstanceOf(IllegalStateException.class, failure.getCause());
+        assertFalse(diagnostics.isEmpty());
+        for (GenerationFailureDiagnostic diagnostic : diagnostics) {
+            assertEquals("Shelf.label.tag", diagnostic.context().path());
+            assertEquals(
+                    GenerationFailureCategory.CUSTOM_GENERATOR,
+                    diagnostic.context().category());
+        }
     }
 }

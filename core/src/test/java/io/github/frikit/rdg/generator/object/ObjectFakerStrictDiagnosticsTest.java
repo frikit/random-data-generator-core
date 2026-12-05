@@ -22,6 +22,8 @@ import jakarta.validation.constraints.Null;
 import jakarta.validation.constraints.Size;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -449,11 +451,10 @@ class ObjectFakerStrictDiagnosticsTest {
     }
 
     @Test
-    @DisplayName("root rules, root ignores and include mode also apply in a nested object of the root's type")
-    void rootDecisionsAlsoApplyInNestedObjectOfRootType() {
+    @DisplayName("root rules, root ignores and include mode also apply in a nested object that has the member")
+    void rootDecisionsAlsoApplyInNestedObjectWithTheMember() {
         FixtureRuleProblem rule = onlyProblem(new ObjectFaker<>(Employee.class).ruleFor("name", () -> "x"));
-        FixtureRuleProblem context =
-                onlyProblem(new ObjectFaker<>(NodeRecord.class).ruleForContext("label", ctx -> "x"));
+        FixtureRuleProblem context = onlyProblem(new ObjectFaker<>(Employee.class).ruleForContext("name", ctx -> "x"));
         FixtureRuleProblem ignore = onlyProblem(new ObjectFaker<>(Account.class).ignore("id"));
         FixtureRuleProblem include = onlyProblem(new ObjectFaker<>(Account.class).include("name", "purchase"));
         List<FixtureRuleProblem> leftOut = problemsOf(new ObjectFaker<>(FrozenAccount.class)
@@ -462,7 +463,11 @@ class ObjectFakerStrictDiagnosticsTest {
                 .ruleFor("name", () -> "x"));
 
         assertEquals("'manager.name'", rule.reason().substring(rule.reason().indexOf('\'')));
-        assertTrue(context.reason().endsWith("applies at 'child.label'"), context.reason());
+        assertTrue(context.reason().endsWith("applies at 'manager.name'"), context.reason());
+        assertEquals(
+                List.of(),
+                problemsOf(new ObjectFaker<>(NodeRecord.class).ruleForContext("label", ctx -> "x")),
+                "a member of the root's own type is never built, so the rule reaches the root only");
         assertProblem(ignore, Category.AMBIGUOUS, FixtureRuleKind.IGNORE, "id", 1);
         assertProblem(include, Category.AMBIGUOUS, FixtureRuleKind.INCLUDE, "id", 1);
         assertEquals(
@@ -557,12 +562,12 @@ class ObjectFakerStrictDiagnosticsTest {
                 new ObjectFaker<>(Mentee.class).ruleFor("name", () -> "x").ruleFor("mentor.mentor.nickname", () -> "n");
 
         Mentee mentee = faker.generate();
+        assertEquals("x", mentee.mentor.name);
         assertEquals("x", mentee.mentor.mentor.name);
-        assertEquals("x", mentee.mentor.mentor.mentor.name);
+        assertEquals("n", mentee.mentor.mentor.nickname);
+        assertNull(mentee.mentor.mentor.mentor, "each parent is built as a root, whose own mentor is cut");
         assertTrue(
-                onlyProblem(faker)
-                        .reason()
-                        .endsWith("applies at 'mentor.name', 'mentor.mentor.name', 'mentor.mentor.mentor.name'"),
+                onlyProblem(faker).reason().endsWith("applies at 'mentor.name', 'mentor.mentor.name'"),
                 onlyProblem(faker).reason());
     }
 
@@ -838,18 +843,29 @@ class ObjectFakerStrictDiagnosticsTest {
     @Test
     @DisplayName("a root rule or ignore also reaches a nested constructor argument of its member's name")
     void rootDecisionsReachNestedConstructorArguments() {
-        GeneratorConfig predicate = GeneratorConfig.builder()
+        // Generation builds no Chief inside a Chief, so a nested rule builds the deputy, as a root of its own;
+        // the deputy field is followed where generation fills it whatever the constructor left in it.
+        GeneratorConfig filling = GeneratorConfig.builder()
+                .objectOverrideDefaultInitialization(true)
+                .build();
+        GeneratorConfig predicate = filling.toBuilder()
                 .objectOverride(named("name"), (ContextualGenerator<String>) context -> "config")
                 .build();
-        ObjectFaker<Chief> rule = new ObjectFaker<>(Chief.class, predicate).ruleFor("name", () -> "rule");
+        ObjectFaker<Chief> rule = new ObjectFaker<>(Chief.class, predicate)
+                .ruleFor("name", () -> "rule")
+                .ruleFor("deputy.title", () -> "second");
 
         FixtureRuleProblem ruled = onlyProblem(rule);
         assertProblem(ruled, Category.AMBIGUOUS, FixtureRuleKind.RULE, "name", 1);
         assertTrue(ruled.reason().endsWith("applies at 'deputy.name'"), ruled.reason());
         Chief chief = rule.generate();
-        assertEquals("rule", chief.deputy.name);
+        assertEquals("rule", chief.deputy.given, "the rule fills the deputy's constructor argument");
+        assertEquals("config", chief.deputy.name, "and the predicate override the field that is filled again");
+        assertEquals("second", chief.deputy.title);
+        assertNull(chief.deputy.deputy, "the deputy is built as a root, so its own deputy is cut");
         assertEquals("config", chief.clerk.name);
-        FixtureRuleProblem ignored = onlyProblem(new ObjectFaker<>(Chief.class).ignore("name"));
+        FixtureRuleProblem ignored = onlyProblem(
+                new ObjectFaker<>(Chief.class, filling).ignore("name").ruleFor("deputy.title", () -> "second"));
         assertTrue(ignored.reason().endsWith("applies at 'deputy.name'"), ignored.reason());
         assertEquals(
                 List.of(),
@@ -909,6 +925,14 @@ class ObjectFakerStrictDiagnosticsTest {
         assertTrue(onlyProblem(new ObjectFaker<>(AnnotatedElements.class).ruleFor("id", () -> "x"))
                 .reason()
                 .endsWith("applies at 'list[].id', 'present[].id'"));
+    }
+
+    @Test
+    @DisplayName("a Collection or Iterable member is followed as the list that generation makes")
+    void collectionAndIterableAreFollowedAsLists() {
+        assertTrue(onlyProblem(new ObjectFaker<>(LooseCollections.class).ruleFor("id", () -> "x"))
+                .reason()
+                .endsWith("applies at 'bag[].id', 'seq[].id'"));
     }
 
     @Test
@@ -1016,6 +1040,23 @@ class ObjectFakerStrictDiagnosticsTest {
                 .reason()
                 .endsWith("applies at 'purchases[].id'"));
         assertEquals(List.of(), problemsOf(new ObjectFaker<>(NullPurchaseHolder.class).ruleFor("id", () -> "x")));
+    }
+
+    @Test
+    @DisplayName("a collection or map type that holds its own type is followed once, as generation cuts it")
+    void selfTypedContainersAreFollowedOnce() {
+        ObjectFaker<Forest> faker = new ObjectFaker<>(Forest.class).ruleFor("id", () -> "x");
+
+        assertEquals(List.of(), problemsOf(faker), "an empty tree and an empty index hold no purchase");
+        Forest forest = faker.generate();
+        assertEquals("x", forest.id);
+        assertTrue(forest.tree.isEmpty());
+        assertTrue(forest.index.isEmpty());
+        assertTrue(
+                onlyProblem(new ObjectFaker<>(Grove.class).ruleFor("id", () -> "x"))
+                        .reason()
+                        .endsWith("applies at 'shelves[][].id'"),
+                "a collection class that holds another type is followed into its elements");
     }
 
     @Test
@@ -1137,6 +1178,27 @@ class ObjectFakerStrictDiagnosticsTest {
         String id;
     }
 
+    static final class Tree extends ArrayList<Tree> {
+        private static final long serialVersionUID = 1L;
+    }
+
+    static final class Index extends HashMap<String, Index> {
+        private static final long serialVersionUID = 1L;
+    }
+
+    static final class Forest extends BaseEntity {
+        Tree tree;
+        Index index;
+    }
+
+    static final class Shelf extends ArrayList<Purchase> {
+        private static final long serialVersionUID = 1L;
+    }
+
+    static final class Grove extends BaseEntity {
+        List<Shelf> shelves;
+    }
+
     static final class Account extends BaseEntity {
         String name;
         Purchase purchase;
@@ -1187,10 +1249,12 @@ class ObjectFakerStrictDiagnosticsTest {
         }
     }
 
-    static final class Employee {
+    static class Employee {
         String name;
-        Employee manager;
+        Manager manager;
     }
+
+    static final class Manager extends Employee {}
 
     record NodeRecord(String label, NodeRecord child) {}
 
@@ -1430,13 +1494,17 @@ class ObjectFakerStrictDiagnosticsTest {
     }
 
     static final class Chief {
+        /** The constructor argument as it was given, which no later fill replaces. */
+        final String given;
+
         String name;
-        final Chief deputy;
+        String title;
+        Chief deputy;
         final Clerk clerk;
 
-        Chief(String name, Chief deputy, Clerk clerk) {
+        Chief(String name, Clerk clerk) {
+            this.given = name;
             this.name = name;
-            this.deputy = deputy;
             this.clerk = clerk;
         }
     }
@@ -1460,6 +1528,11 @@ class ObjectFakerStrictDiagnosticsTest {
         public int compareTo(RankedPurchase other) {
             return 0;
         }
+    }
+
+    static final class LooseCollections extends BaseEntity {
+        Collection<Purchase> bag;
+        Iterable<Purchase> seq;
     }
 
     static final class SortedHolder extends BaseEntity {

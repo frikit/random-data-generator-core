@@ -119,6 +119,8 @@ final class SemanticCoherenceAdjuster {
         this.depth = depth;
         this.objectPath = Objects.requireNonNull(objectPath, "objectPath must not be null");
         this.reporter = GenerationReporter.of(config, false);
+        // One pass serves one object, and is made before its members are generated.
+        uniqueFieldTracker.startObjectAt(objectPath);
     }
 
     void adjustInstance(Class<?> ownerType, Object instance, List<Field> fields, boolean allowOverwriteExisting) {
@@ -864,12 +866,14 @@ final class SemanticCoherenceAdjuster {
 
     private boolean isProtected(Slot slot) {
         Field field = slot.annotatedElement();
-        // An inherited field is also protected by an override registered for the generated type,
-        // although field overrides are resolved under the declaring class.
-        if (hasFieldOverride(slot.ownerType(), slot.fieldName())
+        // An inherited field is also protected by an override registered for the generated type or a class
+        // between it and the declaring class, which generation resolves as it does one of the declaring class.
+        if (config.inheritedByNameOverrideOwner(slot.ownerType(), field.getDeclaringClass(), slot.fieldName()) != null
                 || hasMemberOverride(slot)
                 || hasTypeOverride(slot)
-                || keepsUniqueValue(slot)) {
+                || keepsUniqueValue(slot)
+                // A member that objectNullProbability left null stays null: the pass derives no value for it.
+                || uniqueFieldTracker.wasLeftNull(objectPath + "." + slot.fieldName())) {
             return true;
         }
 
@@ -926,6 +930,12 @@ final class SemanticCoherenceAdjuster {
 
         AtomicInteger attempt = new AtomicInteger();
         String fieldKey = UniqueFieldTracker.fieldKey(slot.annotatedElement().getDeclaringClass(), slot.fieldName());
+        // Only the member's own requested name fails when its numbered values run out. A name that is unique
+        // only by default then takes the derived value as it is, and repeats from then on.
+        boolean requested = config.isRequestedUniqueField(slot.fieldName());
+        if (!requested && uniqueFieldTracker.repeats(fieldKey)) {
+            return candidate;
+        }
         try {
             return uniqueFieldTracker.nextUnique(
                     fieldKey,
@@ -933,7 +943,11 @@ final class SemanticCoherenceAdjuster {
                     () -> uniquify(semanticKey, candidate, attempt.getAndIncrement()),
                     config.getUniquenessMaxAttempts());
         } catch (UniqueFieldTracker.ExhaustedException exhausted) {
-            return handleExhaustedUniqueField(slot, exhausted);
+            if (requested) {
+                return handleExhaustedUniqueField(slot, exhausted);
+            }
+            uniqueFieldTracker.startRepeating(fieldKey);
+            return candidate;
         }
     }
 
@@ -945,7 +959,7 @@ final class SemanticCoherenceAdjuster {
         String path = objectPath + "." + slot.fieldName();
         String declaredType = slot.annotatedElement().getGenericType().getTypeName();
         GenerationFailureContext context = new GenerationFailureContext(
-                GenerationFailureCategory.UNSUPPORTED_TYPE,
+                GenerationFailureCategory.UNIQUENESS_EXHAUSTED,
                 GenerationOperation.ALIGN_SEMANTICS,
                 path,
                 slot.ownerType(),

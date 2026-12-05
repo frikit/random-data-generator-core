@@ -44,6 +44,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Null;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.lang.reflect.Field;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -983,7 +984,7 @@ class ObjectGeneratorTest {
         @Test
         @DisplayName("unsupported JDK-typed field reports context in strict mode")
         void jdkTypeFieldIsUnsupported() {
-            assertUnsupportedTypeFailure(WithJdkTypeField.class, "locale", java.util.Locale.class);
+            assertUnsupportedTypeFailure(WithJdkTypeField.class, "file", java.io.File.class);
         }
 
         @Test
@@ -997,7 +998,7 @@ class ObjectGeneratorTest {
         void lenientUnsupportedFieldsAreNull() throws ReflectiveOperationException {
             assertUnsupportedTypeFallback(WithInterfaceField.class, "runner");
             assertUnsupportedTypeFallback(WithAbstractField.class, "base");
-            assertUnsupportedTypeFallback(WithJdkTypeField.class, "locale");
+            assertUnsupportedTypeFallback(WithJdkTypeField.class, "file");
             assertUnsupportedTypeFallback(WithObjectField.class, "value");
         }
 
@@ -1059,12 +1060,10 @@ class ObjectGeneratorTest {
         @Test
         @DisplayName("ignoreErrors=true swallows non-OGE exception from nested generation (Exception catch)")
         void ignoreErrorsSwallowsRuntimeExceptionFromNested() {
-            // String override throws RuntimeException inside InnerWithString.generate() —
+            // An exclusion predicate throws RuntimeException inside InnerWithString.generate() —
             // this propagates uncaught through generate(), reaching the Exception catch.
             ObjectGeneratorConfig cfg = ObjectGeneratorConfig.builder()
-                    .override(String.class, () -> {
-                        throw new RuntimeException("intentional");
-                    })
+                    .exclude(field -> failInside(field, new RuntimeException("intentional")))
                     .ignoreErrors(true)
                     .build();
             OuterWithInner obj = new ObjectGenerator<>(OuterWithInner.class, cfg).generate();
@@ -1076,9 +1075,7 @@ class ObjectGeneratorTest {
         @DisplayName("strict nested runtime failure gains parent field context")
         void strictNestedRuntimeFailureIsContextual() {
             ObjectGeneratorConfig cfg = ObjectGeneratorConfig.builder()
-                    .override(String.class, () -> {
-                        throw new RuntimeException("intentional");
-                    })
+                    .exclude(field -> failInside(field, new RuntimeException("intentional")))
                     .build();
             ObjectGenerationException error = assertThrows(
                     ObjectGenerationException.class, () -> new ObjectGenerator<>(OuterWithInner.class, cfg).generate());
@@ -1094,9 +1091,7 @@ class ObjectGeneratorTest {
         @DisplayName("legacy nested ObjectGenerationException gains parent context")
         void legacyNestedFailureGainsParentContext() {
             ObjectGeneratorConfig cfg = ObjectGeneratorConfig.builder()
-                    .override(String.class, () -> {
-                        throw new ObjectGenerationException("personal-looking-value");
-                    })
+                    .exclude(field -> failInside(field, new ObjectGenerationException("personal-looking-value")))
                     .build();
             ObjectGenerationException error = assertThrows(
                     ObjectGenerationException.class, () -> new ObjectGenerator<>(OuterWithInner.class, cfg).generate());
@@ -1259,7 +1254,7 @@ class ObjectGeneratorTest {
 
         static class WithJdkTypeField {
 
-            java.util.Locale locale;
+            java.io.File file;
         }
 
         static class WithObjectField {
@@ -1314,6 +1309,14 @@ class ObjectGeneratorTest {
         static class InnerWithString {
 
             String value;
+        }
+
+        /** An exclusion predicate that fails for the fields of the nested class, and excludes nothing. */
+        private static boolean failInside(Field field, RuntimeException failure) {
+            if (field.getDeclaringClass() == InnerWithString.class) {
+                throw failure;
+            }
+            return false;
         }
 
         static class OuterWithInner {
@@ -1602,12 +1605,15 @@ class ObjectGeneratorTest {
 
         record RequiredBagTop(RequiredBagOwner mid) {}
 
-        record NullableOwner(Leaf leaf, Collection<String> values, Bag bag, Shape shape, Object anything) {}
+        /** A collection interface of the application, which generation has no implementation of. */
+        interface Strings extends Collection<String> {}
+
+        record NullableOwner(Leaf leaf, Strings values, Bag bag, Shape shape, Object anything) {}
 
         record NullableTop(NullableOwner mid) {}
 
         record SizedOwner(
-                @Size(min = 1) Collection<String> values,
+                @Size(min = 1) Strings values,
                 @Size(min = 1) Bag bag) {}
 
         record SizedTop(SizedOwner mid) {}
@@ -1620,11 +1626,11 @@ class ObjectGeneratorTest {
 
         record RequiredShapeTop(RequiredShapeOwner mid) {}
 
-        record RequiredInterfaceCollectionOwner(@NotNull Collection<String> values) {}
+        record RequiredInterfaceCollectionOwner(@NotNull Strings values) {}
 
         record RequiredInterfaceCollectionTop(RequiredInterfaceCollectionOwner mid) {}
 
-        record NotEmptyInterfaceCollectionOwner(@NotEmpty Collection<String> values) {}
+        record NotEmptyInterfaceCollectionOwner(@NotEmpty Strings values) {}
 
         record NotEmptyInterfaceCollectionTop(NotEmptyInterfaceCollectionOwner mid) {}
 
@@ -1691,7 +1697,7 @@ class ObjectGeneratorTest {
             GenerationFailureContext context =
                     assertDepthFailure(Top.class, limitedTo(1), "Top.mid.leaf", Mid.class, 1);
 
-            assertEquals(GenerationFailureCategory.UNSUPPORTED_TYPE, context.category());
+            assertEquals(GenerationFailureCategory.CONSTRAINT_CONFLICT, context.category());
             assertEquals(GenerationOperation.GENERATE, context.operation());
             assertEquals(Leaf.class.getTypeName(), context.declaredType());
             assertEquals(-1, context.recordIndex());
@@ -1807,11 +1813,11 @@ class ObjectGeneratorTest {
             assertUnsupportedFailure(
                     RequiredInterfaceCollectionTop.class,
                     "RequiredInterfaceCollectionTop.mid.values",
-                    "java.util.Collection<java.lang.String>");
+                    Strings.class.getTypeName());
             assertUnsupportedFailure(
                     NotEmptyInterfaceCollectionTop.class,
                     "NotEmptyInterfaceCollectionTop.mid.values",
-                    "java.util.Collection<java.lang.String>");
+                    Strings.class.getTypeName());
             assertUnsupportedFailure(RequiredObjectTop.class, "RequiredObjectTop.mid.anything", "java.lang.Object");
         }
 
@@ -1882,7 +1888,7 @@ class ObjectGeneratorTest {
             GenerationFailureDiagnostic diagnostic = diagnostics.get(0);
             assertEquals("Top.mid.leaf", diagnostic.context().path());
             assertEquals(
-                    GenerationFailureCategory.UNSUPPORTED_TYPE,
+                    GenerationFailureCategory.CONSTRAINT_CONFLICT,
                     diagnostic.context().category());
             assertEquals(Mid.class, diagnostic.context().ownerType());
             assertEquals(1, diagnostic.context().depth());
@@ -2208,15 +2214,25 @@ class ObjectGeneratorTest {
 
         record ElementPair(ElementLeft left, ElementRight right) {}
 
-        static class SavedSelf {
-            static SavedSelf current;
+        /** The field {@code id} of both classes, so that the two share its unique values. */
+        static class SavedBase {
+            static SavedBase current;
 
-            final SavedSelf saved;
-            SavedSelf id;
+            Object id;
+        }
 
-            SavedSelf(SavedSelf id) {
+        static class SavedOuter extends SavedBase {
+            final SavedInner saved;
+
+            SavedOuter(SavedInner id) {
                 this.id = id;
                 saved = id;
+                current = this;
+            }
+        }
+
+        static class SavedInner extends SavedBase {
+            SavedInner() {
                 current = this;
             }
         }
@@ -2304,6 +2320,25 @@ class ObjectGeneratorTest {
             ObjectGenerationException error = assertThrows(ObjectGenerationException.class, generator::generate);
             assertEquals(path, error.getContext().orElseThrow().path());
             assertTrue(error.getMessage().contains("unique value at '" + path + "'"), error.getMessage());
+        }
+
+        /**
+         * Draws the domain's size, which must give every value once, then twice as many again, which must
+         * repeat the domain's values with no failure.
+         */
+        private <T> void assertDistinctThenRepeats(
+                Class<T> type, GeneratorConfig config, Function<T, Object> field, Set<?> domain) {
+            ObjectGenerator<T> generator = new ObjectGenerator<>(type, config);
+            Set<Object> values = new HashSet<>();
+            for (int i = 0; i < domain.size(); i++) {
+                values.add(field.apply(generator.generate()));
+            }
+            assertEquals(domain, values);
+            List<Object> repeated = generator.generateList(domain.size() * 2).stream()
+                    .map(field)
+                    .toList();
+            assertEquals(domain.size() * 2, repeated.size());
+            assertTrue(domain.containsAll(repeated), repeated.toString());
         }
 
         /** Draws more than the domain holds, so the field must repeat its values with no failure. */
@@ -2719,19 +2754,42 @@ class ObjectGeneratorTest {
         @Test
         @DisplayName("a default name keeps a constructor argument's value when its field is generated again")
         void defaultNameKeepsAConstructorArgumentsValue() {
-            // With objectOverrideDefaultInitialization the field is generated after its argument, and takes the
-            // second of the two values.
-            GeneratorConfig config = GeneratorConfig.builder()
-                    .seed(1L)
-                    .objectOverrideDefaultInitialization(true)
-                    .build();
-            ObjectGenerator<BooleanConstructorId> own = new ObjectGenerator<>(BooleanConstructorId.class, config);
-            own.generate();
-            assertThrows(ObjectGenerationException.class, own::generate);
+            for (long seed = 0; seed < 20; seed++) {
+                // With objectOverrideDefaultInitialization the field is generated after its argument. A name unique
+                // only by default keeps the argument's value taken, so the first object takes both values and the
+                // name repeats from then on; a requested name gets the replaced argument's value back, so two
+                // objects hold the two values and the third fails.
+                GeneratorConfig defaults = GeneratorConfig.builder()
+                        .seed(seed)
+                        .objectOverrideDefaultInitialization(true)
+                        .build();
+                GeneratorConfig requested = GeneratorConfig.builder()
+                        .seed(seed)
+                        .objectOverrideDefaultInitialization(true)
+                        .objectUniqueFields("id")
+                        .build();
 
-            ObjectGenerator<InheritedFlagChild> inherited = new ObjectGenerator<>(InheritedFlagChild.class, config);
-            inherited.generate();
-            assertThrows(ObjectGenerationException.class, inherited::generate);
+                assertEquals(
+                        5,
+                        new ObjectGenerator<>(BooleanConstructorId.class, defaults)
+                                .generateList(5)
+                                .size(),
+                        "both values are taken, so the name repeats");
+                assertEquals(
+                        5,
+                        new ObjectGenerator<>(InheritedFlagChild.class, defaults)
+                                .generateList(5)
+                                .size());
+
+                ObjectGenerator<BooleanConstructorId> own =
+                        new ObjectGenerator<>(BooleanConstructorId.class, requested);
+                assertNotEquals(own.generate().id, own.generate().id, "seed " + seed);
+                assertThrows(ObjectGenerationException.class, own::generate, "seed " + seed);
+                ObjectGenerator<InheritedFlagChild> inherited =
+                        new ObjectGenerator<>(InheritedFlagChild.class, requested);
+                assertNotEquals(inherited.generate().id, inherited.generate().id, "seed " + seed);
+                assertThrows(ObjectGenerationException.class, inherited::generate, "seed " + seed);
+            }
         }
 
         @Test
@@ -2765,12 +2823,12 @@ class ObjectGeneratorTest {
         }
 
         @Test
-        @DisplayName("a default name stays tracked on the built-in and enum routes, and fails when it runs out")
-        void defaultNameStaysTrackedOnTheBuiltInAndEnumRoutes() {
+        @DisplayName("a default name stays unique on the built-in and enum routes while it can, and then repeats")
+        void defaultNameStaysUniqueOnTheBuiltInAndEnumRoutesWhileItCan() {
             GeneratorConfig defaults = GeneratorConfig.builder().seed(42L).build();
 
-            assertDistinctThenFails(BooleanId.class, defaults, BooleanId::id, Set.of(true, false), "BooleanId.id");
-            assertDistinctThenFails(TierId.class, defaults, TierId::id, Set.of(Tier.values()), "TierId.id");
+            assertDistinctThenRepeats(BooleanId.class, defaults, BooleanId::id, Set.of(true, false));
+            assertDistinctThenRepeats(TierId.class, defaults, TierId::id, Set.of(Tier.values()));
         }
 
         @Test
@@ -2809,10 +2867,9 @@ class ObjectGeneratorTest {
         }
 
         @Test
-        @DisplayName("a semantic alias of a requested name stays tracked on the semantic route")
-        void semanticAliasStaysTrackedOnTheSemanticRoute() {
-            assertDistinctThenFails(
-                    Enabled.class, unique("active").build(), Enabled::enabled, Set.of(true, false), "Enabled.enabled");
+        @DisplayName("a semantic alias of a requested name stays unique on the semantic route while it can")
+        void semanticAliasStaysUniqueOnTheSemanticRouteWhileItCan() {
+            assertDistinctThenRepeats(Enabled.class, unique("active").build(), Enabled::enabled, Set.of(true, false));
         }
 
         @Test
@@ -2824,7 +2881,7 @@ class ObjectGeneratorTest {
 
             assertEquals(10, values.stream().map(CodeAndId::code).distinct().count());
             assertEquals(Set.of(1, 2), values.stream().map(CodeAndId::id).collect(Collectors.toSet()));
-            assertDistinctThenFails(BooleanId.class, config, BooleanId::id, Set.of(true, false), "BooleanId.id");
+            assertDistinctThenRepeats(BooleanId.class, config, BooleanId::id, Set.of(true, false));
         }
 
         @Test
@@ -2858,12 +2915,8 @@ class ObjectGeneratorTest {
         void toBuilderKeepsWhichNamesWereRequested() {
             GeneratorConfig defaults = GeneratorConfig.builder().seed(42L).build();
             assertRepeats(BoundedId.class, defaults.toBuilder().seed(7L).build(), BoundedId::id, Set.of(1, 2, 3));
-            assertDistinctThenFails(
-                    BooleanId.class,
-                    defaults.toBuilder().seed(7L).build(),
-                    BooleanId::id,
-                    Set.of(true, false),
-                    "BooleanId.id");
+            assertDistinctThenRepeats(
+                    BooleanId.class, defaults.toBuilder().seed(7L).build(), BooleanId::id, Set.of(true, false));
 
             GeneratorConfig requested = unique("id").build();
             assertDistinctThenFails(
@@ -2890,7 +2943,7 @@ class ObjectGeneratorTest {
             assertEquals(
                     new ObjectGenerator<>(BoundedId.class, original).generateList(10),
                     new ObjectGenerator<>(BoundedId.class, replay).generateList(10));
-            assertDistinctThenFails(BooleanId.class, replay, BooleanId::id, Set.of(true, false), "BooleanId.id");
+            assertDistinctThenRepeats(BooleanId.class, replay, BooleanId::id, Set.of(true, false));
         }
 
         @Test
@@ -2977,17 +3030,19 @@ class ObjectGeneratorTest {
         @Test
         @DisplayName("a value a nested object's field registers is not its parent's constructor argument's own")
         void nestedRegistrationOfTheArgumentItselfIsNotGivenBack() {
-            SavedSelf.current = null;
-            ObjectGenerator<SavedSelf> generator = new ObjectGenerator<>(
-                    SavedSelf.class,
+            SavedBase.current = null;
+            ObjectGenerator<SavedOuter> generator = new ObjectGenerator<>(
+                    SavedOuter.class,
                     unique("id")
                             .objectOverride(
                                     FieldPredicates.named("id"),
-                                    context -> context.getDepth() == 0 ? SavedSelf.current.saved : SavedSelf.current)
+                                    context -> context.getDepth() == 0
+                                            ? ((SavedOuter) SavedBase.current).saved
+                                            : SavedBase.current)
                             .build());
 
             assertEquals(
-                    "SavedSelf.id",
+                    "SavedOuter.id",
                     assertThrows(ObjectGenerationException.class, generator::generate)
                             .getContext()
                             .orElseThrow()
@@ -3082,7 +3137,7 @@ class ObjectGeneratorTest {
                     .build();
             assertRepeats(BoundedId.class, defaults, BoundedId::id, Set.of(1, 2, 3));
             assertRepeats(BooleanRef.class, defaults, BooleanRef::accountId, Set.of(true, false));
-            assertDistinctThenFails(BooleanId.class, defaults, BooleanId::id, Set.of(true, false), "BooleanId.id");
+            assertDistinctThenRepeats(BooleanId.class, defaults, BooleanId::id, Set.of(true, false));
         }
 
         @Test
@@ -3111,7 +3166,7 @@ class ObjectGeneratorTest {
 
             GenerationFailureContext context = error.getContext().orElseThrow();
             assertEquals("OneId.id", context.path());
-            assertEquals(GenerationFailureCategory.UNSUPPORTED_TYPE, context.category());
+            assertEquals(GenerationFailureCategory.UNIQUENESS_EXHAUSTED, context.category());
             assertEquals(GenerationOperation.GENERATE, context.operation());
             assertEquals(OneId.class, context.ownerType());
             assertEquals("int", context.declaredType());

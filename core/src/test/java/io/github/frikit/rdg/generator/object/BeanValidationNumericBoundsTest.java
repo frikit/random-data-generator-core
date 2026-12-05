@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.frikit.rdg.generator.GeneratorConfig;
+import io.github.frikit.rdg.generator.failure.GenerationFailureCategory;
 import io.github.frikit.rdg.generator.object.exception.ObjectGenerationException;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -18,12 +19,17 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import org.hibernate.validator.HibernateValidator;
 import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 import org.junit.jupiter.api.DisplayName;
@@ -266,5 +272,84 @@ class BeanValidationNumericBoundsTest {
 
     private static java.lang.reflect.RecordComponent component(Class<?> recordType) {
         return recordType.getRecordComponents()[0];
+    }
+
+    static final class OptionalRatio {
+
+        @DecimalMin("0.1") @DecimalMax("0.2") Number ratio;
+    }
+
+    static final class RequiredRatio {
+
+        @NotNull @DecimalMin("0.1") @DecimalMax("0.2") Number ratio;
+    }
+
+    static final class TopIdentifier {
+
+        @Min(Long.MAX_VALUE - 1) Long id;
+    }
+
+    static final class RequiredTopIdentifier {
+
+        @NotNull @Min(Long.MAX_VALUE - 1) Long id;
+    }
+
+    static final class TopValues {
+
+        @Size(min = 2, max = 2) SortedSet<@Min(Long.MAX_VALUE - 1) Long> values;
+    }
+
+    static final class NarrowShares {
+
+        @Size(min = 3, max = 3) TreeSet<@DecimalMin("0.0999") @DecimalMax("0.1") Float> shares;
+    }
+
+    @Test
+    @DisplayName("objectNullProbability leaves no member null whose bounds give its value")
+    void nullProbabilityKeepsBoundedMembers() {
+        GeneratorConfig absent =
+                GeneratorConfig.builder().seed(5L).objectNullProbability(1.0).build();
+
+        // A constraint that gives the value comes before the null decision, with or without @NotNull.
+        for (Class<?> type : List.of(OptionalRatio.class, RequiredRatio.class)) {
+            Object value = new ObjectGenerator<>(type, absent).generate();
+
+            assertTrue(VALIDATOR.validate(value).isEmpty(), value.toString());
+        }
+        assertInstanceOf(BigDecimal.class, new ObjectGenerator<>(OptionalRatio.class, absent).generate().ratio);
+        assertTrue(new ObjectGenerator<>(TopIdentifier.class, absent).generate().id >= Long.MAX_VALUE - 1);
+    }
+
+    @Test
+    @DisplayName("an id bounded at the top of the range repeats as a default name and runs out as a requested one")
+    void topBoundedIdUnderBothKindsOfUniqueness() {
+        for (long seed = 0; seed < 20; seed++) {
+            // A constraint's value may repeat under a name that is unique only by default.
+            new ObjectGenerator<>(RequiredTopIdentifier.class, seeded(seed))
+                    .generateList(5)
+                    .forEach(value -> assertTrue(value.id >= Long.MAX_VALUE - 1));
+
+            ObjectGenerator<RequiredTopIdentifier> requested = new ObjectGenerator<>(
+                    RequiredTopIdentifier.class,
+                    GeneratorConfig.builder().seed(seed).objectUniqueField("id").build());
+            Set<Long> ids = new HashSet<>(List.of(requested.generate().id, requested.generate().id));
+            ObjectGenerationException exhausted = assertThrows(ObjectGenerationException.class, requested::generate);
+
+            assertEquals(Set.of(Long.MAX_VALUE - 1, Long.MAX_VALUE), ids, "seed " + seed);
+            assertEquals(
+                    GenerationFailureCategory.UNIQUENESS_EXHAUSTED,
+                    exhausted.getContext().orElseThrow().category());
+        }
+    }
+
+    @Test
+    @DisplayName("a sorted set holds the elements at the edges of their bounds")
+    void sortedSetsHoldEdgeElements() {
+        assertValidForEverySeed(NarrowShares.class);
+        for (long seed = 0; seed < 20; seed++) {
+            assertEquals(
+                    new TreeSet<>(Set.of(Long.MAX_VALUE - 1, Long.MAX_VALUE)), generate(TopValues.class, seed).values);
+            generate(NarrowShares.class, seed).shares.forEach(share -> assertTrue(share.doubleValue() <= 0.1));
+        }
     }
 }

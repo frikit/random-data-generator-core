@@ -129,13 +129,18 @@ UserProfile profile = Generators.ofObject(UserProfile.class, config).generate();
 
 Use `collectionSize(min, max)` to replace k-random's `collectionSizeRange(min, max)`. Use `objectOptionalEmptyProbability(...)` when you want some optional fields to become `Optional.empty()`.
 
+A `List`, `Collection` or `Iterable` field is an `ArrayList`, a `Set` a `LinkedHashSet` and a `Map` a
+`LinkedHashMap`, all of them mutable. A field of another JDK type with no built-in generator, such as `File`,
+fails with a message that names the `objectOverride` to register for it.
+
 ## Circular References And Object Depth
 
-random-data-generator detects recursive object graphs and bounds traversal with an object pool and max-depth setting:
+random-data-generator detects recursive object graphs and bounds traversal with a max-depth setting. A member
+whose type is already being generated on its path is left `null`, and a collection, array, map or optional of
+such a type is left empty, so no instance is used twice and there is no object pool to size:
 
 ```java
 GeneratorConfig config = GeneratorConfig.builder()
-    .objectPoolSize(10)
     .objectMaxDepth(4)
     .build();
 
@@ -151,7 +156,7 @@ TreeNode node = Generators.ofObject(TreeNode.class, config).generate();
 | `stringLengthRange(min, max)` | `stringLength(min, max)` |
 | `collectionSizeRange(min, max)` | `collectionSize(min, max)` |
 | `randomizationDepth(depth)` | `objectMaxDepth(depth)` |
-| `objectPoolSize(size)` | `objectPoolSize(size)` |
+| `objectPoolSize(size)` | No counterpart: no instance is reused, and a member whose type is already being generated is left `null` |
 | `ignoreRandomizationErrors(true)` | `objectIgnoreErrors(true)` |
 | `overrideDefaultInitialization(true)` | `objectOverrideDefaultInitialization(true)` |
 | `dateRange(min, max)` | `objectDateRange(min, max)` where object generation is the target |

@@ -69,8 +69,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Rules run in this order. Root rules and root context rules run during generation, as field
  * overrides for the member's declaring class and name, so they also apply wherever generation fills
- * that member in a nested object: in a nested object of the root's type, or of another subclass of
- * the class that declares an inherited member. Root ignores, and in include mode the root properties
+ * that member in a nested object: in a nested object of a subclass of the root's type, or of another
+ * subclass of the class that declares an inherited member. Root ignores, and in include mode the root properties
  * left out, are exclusions with the same scope. Then nested rules, nested context rules and dependent
  * rules run, each kind in registration order, and each at its own path only; a rule creates an object
  * on its path that generation left {@code null}, such as one past {@code objectMaxDepth}, as a root of
@@ -937,7 +937,7 @@ public final class ObjectFaker<T> implements Generator<T> {
                             baseConfig.isIgnoreErrors(),
                             baseConfig.getGeneratorConfig().getGenerationFailureListener())
                     .handle(
-                            fakerFailure(GenerationFailureCategory.UNSUPPORTED_TYPE, path, exhausted),
+                            fakerFailure(GenerationFailureCategory.UNIQUENESS_EXHAUSTED, path, exhausted),
                             defaultValue(leaf.valueType()));
         }
     }

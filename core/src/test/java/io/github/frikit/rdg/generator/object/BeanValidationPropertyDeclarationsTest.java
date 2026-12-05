@@ -6,10 +6,14 @@
 package io.github.frikit.rdg.generator.object;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.frikit.rdg.generator.GeneratorConfig;
+import io.github.frikit.rdg.generator.failure.GenerationFailureCategory;
+import io.github.frikit.rdg.generator.object.exception.ObjectGenerationException;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.DecimalMax;
@@ -22,6 +26,7 @@ import jakarta.validation.constraints.Size;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -361,6 +366,100 @@ class BeanValidationPropertyDeclarationsTest {
         assertEquals(new BigDecimal("5"), model.numeric().lower().value());
         for (long seed = 0; seed < SEEDS; seed++) {
             assertEquals(5, generate(CountedOnce.class, seed).count);
+        }
+    }
+
+    /** Members that are generated as lists, constrained on their getters. */
+    static class Shelf {
+
+        Collection<String> labels;
+
+        Iterable<String> codes;
+
+        List<String> tags;
+
+        @Size(min = 2, max = 2) public Collection<@Pattern(regexp = "AB") String> getLabels() {
+            return labels;
+        }
+
+        public Iterable<@Pattern(regexp = "CD") String> getCodes() {
+            return codes;
+        }
+
+        @Size(min = 3, max = 3) public List<String> getTags() {
+            return tags;
+        }
+    }
+
+    @Test
+    @DisplayName("the getters of Collection, Iterable and List members constrain the lists generated for them")
+    void gettersConstrainListMembers() {
+        assertValidForEverySeed(Shelf.class);
+        for (long seed = 0; seed < SEEDS; seed++) {
+            Shelf shelf = generate(Shelf.class, seed);
+
+            assertEquals(List.of("AB", "AB"), shelf.labels);
+            assertInstanceOf(ArrayList.class, shelf.labels);
+            shelf.codes.forEach(code -> assertEquals("CD", code));
+            assertEquals(3, shelf.tags.size());
+            // A List member is mutable, and stays so with a constraint on its getter.
+            shelf.tags.add("more");
+        }
+    }
+
+    @Test
+    @DisplayName(
+            "a subclass's by-name override of an inherited field gives its value, as overrides do over constraints")
+    void subclassOverrideOfInheritedFieldIsNotPostValidated() {
+        GeneratorConfig config = GeneratorConfig.builder()
+                .seed(1L)
+                .objectOverride(Item.class, "quantity", () -> 9)
+                .build();
+
+        assertEquals(9, new ObjectGenerator<>(Item.class, config).generate().quantity);
+        // Without the override the subclass getter's constraint applies to the same inherited field.
+        assertEquals(5, generate(Item.class, 1L).quantity);
+    }
+
+    static class FakedCount {
+
+        @Fake("email")
+        int count;
+
+        @Min(1) @Max(3) public int getCount() {
+            return count;
+        }
+    }
+
+    static class PlainFakedCount {
+
+        @Fake("email")
+        int count;
+    }
+
+    @Test
+    @DisplayName(
+            "an override that names no member, and an inapplicable @Fake, are rejected with or without constraints")
+    void rejectedDeclarationsDoNotDependOnConstraints() {
+        for (Class<?> type : List.of(FieldAndGetter.class, Stock.class)) {
+            GeneratorConfig misspelt = GeneratorConfig.builder()
+                    .objectOverride(type, "nmae", () -> "x")
+                    .build();
+
+            IllegalArgumentException unknown = assertThrows(
+                    IllegalArgumentException.class, () -> new ObjectGenerator<>(type, misspelt).generate());
+            assertTrue(unknown.getMessage().contains("nmae"), unknown.getMessage());
+        }
+        for (Class<?> type : List.of(FakedCount.class, PlainFakedCount.class)) {
+            ObjectGenerationException inapplicable =
+                    assertThrows(ObjectGenerationException.class, () -> generate(type, 1L));
+
+            assertEquals(
+                    GenerationFailureCategory.CUSTOM_GENERATOR,
+                    inapplicable.getContext().orElseThrow().category());
+            assertEquals(
+                    type.getSimpleName() + ".count",
+                    inapplicable.getContext().orElseThrow().path());
         }
     }
 }

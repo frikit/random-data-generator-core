@@ -63,18 +63,11 @@ class ObjectGeneratorCircularRefTest {
     }
 
     @Test
-    @DisplayName("the next reference is either null (cycle broken) or a valid CircularNode")
-    void nextIsNullOrValidNode() {
+    @DisplayName("the next reference of the root is null: a node is being built, so its next node is not")
+    void nextOfTheRootIsNull() {
         CircularNode node = new ObjectGenerator<>(CircularNode.class).generate();
-        // next may be null (cycle broken) or a non-null node — never an infinite chain
-        if (node.getNext() != null) {
-            // We can navigate the chain: it must terminate (no infinite loop)
-            CircularNode current = node.getNext();
-            for (int steps = 0; steps < 10 && current != null; steps++) {
-                current = current.getNext();
-            }
-            // If we reach here the chain terminated within 10 steps — no infinite recursion
-        }
+
+        assertNull(node.getNext());
     }
 
     @Test
@@ -83,14 +76,6 @@ class ObjectGeneratorCircularRefTest {
         var list = new ObjectGenerator<>(CircularNode.class).generateList(5);
         assertEquals(5, list.size());
         list.forEach(n -> assertNotNull(n, "each generated node must be non-null"));
-    }
-
-    @Test
-    @DisplayName("objectPoolSize(0) still prevents stack overflow via in-progress cycle detection")
-    void zeroSizedObjectPoolStillPreventsOverflow() {
-        ObjectGeneratorConfig config =
-                ObjectGeneratorConfig.builder().objectPoolSize(0).build();
-        assertDoesNotThrow(() -> new ObjectGenerator<>(CircularNode.class, config).generate());
     }
 
     @Test
@@ -110,49 +95,52 @@ class ObjectGeneratorCircularRefTest {
     }
 
     @Test
-    @DisplayName("a @NotNull self-typed member below the depth limit is cut by the cycle guard and stays null")
-    void requiredSelfTypedMemberBelowTheLimitStaysNull() {
+    @DisplayName("a @NotNull self-typed member is cut by the cycle guard and stays null, whatever its constraints")
+    void requiredSelfTypedMemberStaysNull() {
         RequiredNode root = new ObjectGenerator<>(RequiredNode.class).generate();
 
-        assertNotNull(root.next, "the first self-typed member is generated");
-        assertNull(root.next.next, "the cycle guard cuts the next one, whatever its constraints");
+        assertNull(root.next, "the root is a RequiredNode that is being built");
     }
 
     @Test
-    @DisplayName("a @NotNull self-typed member at the depth limit fails like any required member")
-    void requiredSelfTypedMemberAtTheLimitFails() {
+    @DisplayName(
+            "the cycle guard comes before the depth limit, so a @NotNull self-typed member at the limit stays null")
+    void requiredSelfTypedMemberAtTheLimitStaysNull() {
+        GeneratorConfig limit = GeneratorConfig.builder().objectMaxDepth(1).build();
+
+        RequiredHolder holder = new ObjectGenerator<>(RequiredHolder.class, limit).generate();
+
+        assertNotNull(holder.node, "the holder's node is below the limit, and no RequiredNode is being built");
+        assertNull(holder.node.next, "at the limit a required member fails, but this one repeats its own type");
+    }
+
+    @Test
+    @DisplayName("a required member of another type at the depth limit still fails")
+    void requiredMemberOfAnotherTypeAtTheLimitFails() {
         GeneratorConfig limit = GeneratorConfig.builder().objectMaxDepth(1).build();
 
         ObjectGenerationException error = assertThrows(
-                ObjectGenerationException.class, () -> new ObjectGenerator<>(RequiredNode.class, limit).generate());
+                ObjectGenerationException.class, () -> new ObjectGenerator<>(LeafHolder.class, limit).generate());
 
         GenerationFailureContext context = error.getContext().orElseThrow();
-        assertEquals("RequiredNode.next.next", context.path());
-        assertEquals(RequiredNode.class, context.ownerType());
+        assertEquals("LeafHolder.branch.leaf", context.path());
+        assertEquals(Branch.class, context.ownerType());
         assertEquals(1, context.depth());
         assertTrue(error.getCause().getMessage().contains("objectMaxDepth 1"));
     }
 
     @Test
-    @DisplayName("a larger depth limit moves a @NotNull self-typed member to the cycle guard")
-    void largerLimitMovesRequiredSelfTypedMemberToTheCycleGuard() {
-        GeneratorConfig limit = GeneratorConfig.builder().objectMaxDepth(2).build();
+    @DisplayName("an unannotated self-typed member is null at any depth limit")
+    void nullableSelfTypedMemberStaysNull() {
+        for (int depth : new int[] {1, 2, 5}) {
+            GeneratorConfig limit =
+                    GeneratorConfig.builder().objectMaxDepth(depth).build();
 
-        RequiredNode root = new ObjectGenerator<>(RequiredNode.class, limit).generate();
+            CircularNode root = new ObjectGenerator<>(CircularNode.class, limit).generate();
 
-        assertNotNull(root.next);
-        assertNull(root.next.next);
-    }
-
-    @Test
-    @DisplayName("an unannotated self-typed member at the depth limit stays null")
-    void nullableSelfTypedMemberAtTheLimitStaysNull() {
-        GeneratorConfig limit = GeneratorConfig.builder().objectMaxDepth(1).build();
-
-        CircularNode root = new ObjectGenerator<>(CircularNode.class, limit).generate();
-
-        assertNotNull(root.getNext());
-        assertNull(root.getNext().getNext());
+            assertNotNull(root.getName());
+            assertNull(root.getNext());
+        }
     }
 
     @Test
@@ -178,6 +166,22 @@ class ObjectGeneratorCircularRefTest {
 
     static class RequiredNode {
         @NotNull RequiredNode next;
+    }
+
+    static class RequiredHolder {
+        RequiredNode node;
+    }
+
+    static class Leaf {
+        String value;
+    }
+
+    static class Branch {
+        @NotNull Leaf leaf;
+    }
+
+    static class LeafHolder {
+        Branch branch;
     }
 
     static class Swap<A, B> {

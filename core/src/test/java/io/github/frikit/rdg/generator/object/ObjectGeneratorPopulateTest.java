@@ -82,12 +82,7 @@ class ObjectGeneratorPopulateTest {
 
         PopulateTarget target = new PopulateTarget();
         ObjectGenerator<PopulateTarget> scoped = new ObjectGenerator<>(
-                PopulateTarget.class,
-                config,
-                1,
-                new ObjectPool(config.getObjectPoolSize()),
-                123L,
-                new UniqueFieldTracker());
+                PopulateTarget.class, config, 1, new ObjectPool(), 123L, new UniqueFieldTracker());
 
         scoped.populate(target);
 
@@ -103,12 +98,7 @@ class ObjectGeneratorPopulateTest {
 
         PopulateTarget target = new PopulateTarget();
         ObjectGenerator<PopulateTarget> scoped = new ObjectGenerator<>(
-                PopulateTarget.class,
-                config,
-                0,
-                new ObjectPool(config.getObjectPoolSize()),
-                123L,
-                new UniqueFieldTracker());
+                PopulateTarget.class, config, 0, new ObjectPool(), 123L, new UniqueFieldTracker());
 
         scoped.populate(target);
 
