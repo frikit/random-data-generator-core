@@ -161,4 +161,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `generateWithNickname`. `DomainGenerator.getLocaleTLD`, which returns the locale's TLD without drawing, is
   `getLocaleTld`. Every remaining method draws as before, so seeded output is unchanged.
 
+### Fixed
+
+- **Changes seeded output, before 1.0.0:** the financial terms of `fi_FI`, `hr_HR`, `ko_KR`, `ru_RU` and `sv_SE`
+  listed one term twice (`Velka`, `Kapital`, `부채`, `Капитал` and `Skuld`), so `FinancialTermGenerator` drew it twice
+  as often as any other. The second copy is removed and no term is added, so these five locales have 11 terms where
+  the others have 12, and a seed picks other terms there. The Vietnamese surname `Tặng` is now stored in Unicode
+  normalization form C, as every other entry is; it was a decomposed spelling of the same name. A test checks every
+  bundled data file for a repeated entry and for a line outside form C.
+
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main
