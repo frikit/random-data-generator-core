@@ -112,6 +112,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `2026-06-12`, and the first `past(7)` is `2026-06-01` where it was `2026-06-03`. A limit of one draws nothing, so
   the values after a `past(1)` or `future(1)` of the same generator move up by one draw. `n` below one is rejected
   as before.
+- **Breaking, before 1.0.0:** `new DateGenerator(min, max)` rejects a missing bound with a `NullPointerException`
+  and a `min` after `max` with an `IllegalArgumentException` that names both dates. A reversed range failed only
+  at the first `generate()`, with `bound must be positive`, a `null` `max` failed there with no message, and a
+  `null` `min` silently gave a generator without a range. `DateGenerator.generateWithDay(day)` rejects a day outside 1
+  to 31 with an `IllegalArgumentException`; a day above 31 was accepted and gave the month's last day, and a day
+  below 1 failed with a `DateTimeException`. Its documentation now says what it always did for 29, 30 and 31 in a
+  shorter month, which is to give the month's last day, and the class documentation lists the methods the range of
+  `new DateGenerator(min, max)` applies to (`generate()` and the methods that give its date in another form) and
+  those that do not read it (`generateWithYear`, `generateWithMonth`, `generateWithDay`, `generateYear`,
+  `generateMonth`, `generateMonthName`, `past`, `future`, `between`). No seeded value changes.
 
 ### Removed
 

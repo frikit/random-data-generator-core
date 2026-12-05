@@ -61,6 +61,21 @@ import java.util.Random;
  * LocalDate date15th = gen.generateWithDay(15);     // Date on the 15th
  * }</pre>
  *
+ * <p><strong>A Date Range:</strong>
+ * <pre>{@code
+ * DateGenerator gen = new DateGenerator(LocalDate.of(2023, 2, 1), LocalDate.of(2023, 2, 28));
+ * LocalDate date = gen.generate();  // A day of February 2023
+ * }</pre>
+ * The range of {@link #DateGenerator(LocalDate, LocalDate)} applies to {@link #generate()} and to the
+ * methods that give that date in another form: {@link #generateString()}, {@link #generateAmerican()},
+ * {@link #generateEuropean()}, {@link #generateDateTime()}, {@link #generateDateTimeString()},
+ * {@link #generateTimestamp()} and {@link #generateUnixTime()}. The other methods do not read it. Those
+ * that take or give a component ({@link #generateWithYear(int)}, {@link #generateWithMonth(int)},
+ * {@link #generateWithDay(int)}, {@link #generateYear()}, {@link #generateMonth()},
+ * {@link #generateMonthName()}) draw from 1970 to 2100 as without a range, {@link #past()} and
+ * {@link #future()} count from the clock's day, and {@link #between(LocalDate, LocalDate)} takes its own
+ * bounds.
+ *
  * <p><strong>Seeded Generation:</strong>
  * <pre>{@code
  * GeneratorConfig config = GeneratorConfig.builder().seed(12345L).build();
@@ -117,13 +132,23 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
     }
 
     /**
-     * Creates a date generator restricted to the given date range.
-     * Intended for use by {@code FieldGeneratorResolver} when a date range is configured.
+     * Creates a date generator restricted to the given date range, with the default configuration and an
+     * unseeded random source; {@link #reseed(long)} makes its dates repeat.
      *
-     * @param min earliest date (inclusive)
-     * @param max latest date (inclusive)
+     * <p>The range applies to {@link #generate()} and to the methods that give that date in another form;
+     * the class description lists them, and the methods that do not read the range.
+     *
+     * @param min earliest date (inclusive); must not be {@code null}
+     * @param max latest date (inclusive); must not be {@code null} or before {@code min}
+     * @throws NullPointerException     if {@code min} or {@code max} is {@code null}
+     * @throws IllegalArgumentException if {@code min} is after {@code max}
      */
     public DateGenerator(LocalDate min, LocalDate max) {
+        Objects.requireNonNull(min, "min must not be null");
+        Objects.requireNonNull(max, "max must not be null");
+        if (min.isAfter(max)) {
+            throw new IllegalArgumentException("min must be <= max, got: " + min + " > " + max);
+        }
         this.config = GeneratorConfig.defaults();
         this.random = new Random();
         this.clock = this.config.getClock();
@@ -134,7 +159,8 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
     /**
      * {@inheritDoc}
      *
-     * <p>Generates a random date between 1970 and 2100.
+     * <p>Generates a random date between 1970 and 2100, or within the range of
+     * {@link #DateGenerator(LocalDate, LocalDate)} when the generator was built with one.
      *
      * @return a random date; never {@code null}
      */
@@ -178,13 +204,21 @@ public final class DateGenerator implements Generator<LocalDate>, Seedable {
     /**
      * Generates a random date with the specified day of month.
      *
-     * @param day the day (1-28, safe for all months)
-     * @return a random date on the specified day; never {@code null}
+     * <p>The year and the month are drawn first. In a month that is shorter than {@code day}, the date is
+     * the month's last day: {@code generateWithDay(31)} gives April 30 and, in a common year, February 28.
+     * Days 1 to 28 are in every month.
+     *
+     * @param day the day of month, from 1 to 31
+     * @return a random date on the specified day, or on the last day of a shorter month; never {@code null}
+     * @throws IllegalArgumentException if {@code day} is not between 1 and 31
      */
     public LocalDate generateWithDay(int day) {
+        if (day < 1 || day > 31) {
+            throw new IllegalArgumentException("day must be between 1 and 31, got: " + day);
+        }
         int year = generateYear();
         int month = generateMonth();
-        // Ensure day is valid for the month
+        // The last day of a month that is shorter than the requested day.
         int maxDay = LocalDate.of(year, month, 1).lengthOfMonth();
         int actualDay = Math.min(day, maxDay);
         return LocalDate.of(year, month, actualDay);

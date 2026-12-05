@@ -81,16 +81,131 @@ class DateGeneratorTest {
     }
 
     @Test
-    void testGenerateWithDayHandlesFebruary() {
+    void testGenerateWithDayGivesTheLastDayOfAShorterMonth() {
         DateGenerator generator =
                 new DateGenerator(GeneratorConfig.builder().seed(42L).build());
-        // Test with day 30 - should be capped to February's max
-        for (int i = 0; i < 50; i++) {
+        Set<Integer> days = new HashSet<>();
+        for (int i = 0; i < 500; i++) {
             LocalDate date = generator.generateWithDay(30);
-            if (date.getMonthValue() == 2) {
-                assertTrue(date.getDayOfMonth() <= 29, "February day should be <= 29: " + date);
-            }
+            assertEquals(Math.min(30, date.lengthOfMonth()), date.getDayOfMonth(), date.toString());
+            days.add(date.getDayOfMonth());
         }
+        // The thirtieth, and the last day of a February in a common and in a leap year.
+        assertEquals(Set.of(28, 29, 30), days);
+    }
+
+    @Test
+    void testSeededGenerateWithDayOfTheThirtyFirst() {
+        DateGenerator generator =
+                new DateGenerator(GeneratorConfig.builder().seed(42L).build());
+        assertEquals(LocalDate.of(1995, 4, 30), generator.generateWithDay(31));
+        assertEquals(LocalDate.of(2083, 9, 30), generator.generateWithDay(31));
+        assertEquals(LocalDate.of(2031, 2, 28), generator.generateWithDay(31));
+        assertEquals(LocalDate.of(2087, 3, 31), generator.generateWithDay(31));
+        assertEquals(LocalDate.of(2032, 6, 30), generator.generateWithDay(31));
+        assertEquals(LocalDate.of(1986, 3, 31), generator.generateWithDay(31));
+    }
+
+    @Test
+    void testGenerateWithDayAcceptsTheFirstAndTheThirtyFirst() {
+        DateGenerator generator =
+                new DateGenerator(GeneratorConfig.builder().seed(7L).build());
+        for (int i = 0; i < 100; i++) {
+            assertEquals(1, generator.generateWithDay(1).getDayOfMonth());
+            LocalDate last = generator.generateWithDay(31);
+            assertEquals(last.lengthOfMonth(), last.getDayOfMonth(), last.toString());
+        }
+    }
+
+    @Test
+    void testGenerateWithDayRejectsADayNoMonthHas() {
+        DateGenerator generator =
+                new DateGenerator(GeneratorConfig.builder().seed(42L).build());
+        for (int day : new int[] {Integer.MIN_VALUE, -1, 0, 32, 99, Integer.MAX_VALUE}) {
+            IllegalArgumentException failure =
+                    assertThrows(IllegalArgumentException.class, () -> generator.generateWithDay(day));
+            assertEquals("day must be between 1 and 31, got: " + day, failure.getMessage());
+        }
+        // A rejected day draws nothing: the next date is the first of the seed.
+        assertEquals(LocalDate.of(1995, 4, 30), generator.generateWithDay(31));
+    }
+
+    @Test
+    void testRangeConstructorRejectsMissingBounds() {
+        LocalDate day = LocalDate.of(2023, 2, 1);
+        assertEquals(
+                "min must not be null",
+                assertThrows(NullPointerException.class, () -> new DateGenerator(null, day))
+                        .getMessage());
+        assertEquals(
+                "max must not be null",
+                assertThrows(NullPointerException.class, () -> new DateGenerator(day, null))
+                        .getMessage());
+        assertThrows(NullPointerException.class, () -> new DateGenerator((LocalDate) null, (LocalDate) null));
+    }
+
+    @Test
+    void testRangeConstructorRejectsAnEmptyRange() {
+        LocalDate day = LocalDate.of(2023, 2, 1);
+        IllegalArgumentException failure =
+                assertThrows(IllegalArgumentException.class, () -> new DateGenerator(day, day.minusDays(1)));
+        assertEquals("min must be <= max, got: 2023-02-01 > 2023-01-31", failure.getMessage());
+    }
+
+    @Test
+    void testRangeConstructorAcceptsASingleDay() {
+        LocalDate day = LocalDate.of(2023, 2, 1);
+        DateGenerator generator = new DateGenerator(day, day);
+        for (int i = 0; i < 20; i++) {
+            assertEquals(day, generator.generate());
+        }
+    }
+
+    @Test
+    void testRangeAppliesToTheGeneratedDateAndItsOtherForms() {
+        LocalDate min = LocalDate.of(2023, 2, 1);
+        LocalDate max = LocalDate.of(2023, 2, 3);
+        DateGenerator generator = new DateGenerator(min, max);
+        generator.reseed(42L);
+        Set<LocalDate> dates = new HashSet<>();
+        for (int i = 0; i < 200; i++) {
+            dates.add(generator.generate());
+            assertTrue(generator.generateString().matches("2023-02-0[123]"));
+            assertTrue(generator.generateAmerican().matches("02/0[123]/2023"));
+            assertTrue(generator.generateEuropean().matches("0[123]/02/2023"));
+            assertTrue(generator.generateDateTimeString().matches("2023-02-0[123]T00:00"));
+            assertEquals(
+                    LocalDate.of(2023, 2, 1),
+                    generator.generateDateTime().toLocalDate().withDayOfMonth(1));
+            long timestamp = generator.generateTimestamp();
+            assertTrue(timestamp >= 1_675_209_600L && timestamp <= 1_675_382_400L, "timestamp " + timestamp);
+            long unixTime = generator.generateUnixTime();
+            assertTrue(unixTime >= 1_675_209_600L && unixTime <= 1_675_382_400L, "unix time " + unixTime);
+        }
+        assertEquals(Set.of(min, min.plusDays(1), max), dates);
+    }
+
+    @Test
+    void testRangeDoesNotApplyToTheMethodsThatTakeOrGiveAComponent() {
+        LocalDate min = LocalDate.of(2023, 2, 1);
+        LocalDate max = LocalDate.of(2023, 2, 28);
+        DateGenerator ranged = new DateGenerator(min, max);
+        ranged.reseed(42L);
+        DateGenerator unranged = new DateGenerator(GeneratorConfig.defaults());
+        unranged.reseed(42L);
+
+        // The same draws as a generator without a range, and so dates and years outside it.
+        assertEquals(unranged.generateWithYear(2020), ranged.generateWithYear(2020));
+        assertEquals(unranged.generateWithMonth(3), ranged.generateWithMonth(3));
+        assertEquals(unranged.generateWithDay(15), ranged.generateWithDay(15));
+        assertEquals(unranged.generateYear(), ranged.generateYear());
+        assertEquals(unranged.generateMonth(), ranged.generateMonth());
+        assertEquals(unranged.generateMonthName(Locale.US), ranged.generateMonthName(Locale.US));
+        assertEquals(
+                unranged.between(LocalDate.of(2000, 1, 1), LocalDate.of(2000, 12, 31)),
+                ranged.between(LocalDate.of(2000, 1, 1), LocalDate.of(2000, 12, 31)));
+        assertEquals(2020, ranged.generateWithYear(2020).getYear());
+        assertEquals(3, ranged.generateWithMonth(3).getMonthValue());
     }
 
     @Test
