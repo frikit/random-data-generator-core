@@ -143,9 +143,10 @@ public final class ParagraphGenerator implements Generator<String> {
     /**
      * Option bag for paragraph generation.
      *
-     * @param sentences optional exact sentence count (positive)
+     * @param sentences exact sentence count (positive), or {@code null} for the generator's own range
      */
-    public record ParagraphOptions(Integer sentences) {
+    public record ParagraphOptions(
+            @org.jspecify.annotations.Nullable Integer sentences) {
 
         public ParagraphOptions {
             if (sentences != null && sentences <= 0) {

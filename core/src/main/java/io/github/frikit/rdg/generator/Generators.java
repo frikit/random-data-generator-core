@@ -17,6 +17,7 @@ import io.github.frikit.rdg.generator.base.CharGenerator;
 import io.github.frikit.rdg.generator.base.ConstantGenerator;
 import io.github.frikit.rdg.generator.base.DigitGenerator;
 import io.github.frikit.rdg.generator.base.DoubleGenerator;
+import io.github.frikit.rdg.generator.base.EnumGenerator;
 import io.github.frikit.rdg.generator.base.FloatGenerator;
 import io.github.frikit.rdg.generator.base.IntGenerator;
 import io.github.frikit.rdg.generator.base.LongGenerator;
@@ -263,6 +264,17 @@ import org.jspecify.annotations.Nullable;
  *   // Generic lookup by Class
  *   Generator<Integer> g = Generators.forType(Integer.class);
  * }</pre>
+ *
+ * <p><strong>Bounds.</strong> The numeric factories that take {@code (min, max)} ({@code ofByte},
+ * {@code ofShort}, {@code ofInt}, {@code ofNaturalNumber}, {@code ofLong}, {@code ofAtomicInteger},
+ * {@code ofAtomicLong}, {@code ofFloat}, {@code ofDouble} and {@code ofPrime}) draw from the half-open
+ * range {@code [min, max)}, as {@link java.util.Random} and {@link BoundedGenerator} do: {@code max}
+ * is never returned, so {@code ofInt(1, 7)} gives 1 to 6. Every other range includes its maximum:
+ * {@code ofBigDecimal(min, max)}, {@code ofBigInteger(min, max)}, the date range of
+ * {@code ofCalendar(min, max)} and of the date and time generators' constructors, the years of
+ * {@code YearGenerator} and {@code YearMonthGenerator}, ages, string lengths, collection sizes, and
+ * {@link RandomDataGenerator#intBetween(int, int)}. Each factory and constructor whose range includes
+ * its maximum says so.
  *
  * <p>All generators returned by this class are independent instances — they do not share state.
  *
@@ -1226,10 +1238,13 @@ public final class Generators {
     }
 
     /**
-     * Returns a generator producing random {@link BigDecimal} values in [min, max] with scale 2.
+     * Returns a generator producing random {@link BigDecimal} values in [min, max] with scale 2. A bound
+     * with more than two decimal places is rounded into the range.
      *
      * @param min lower bound (inclusive)
      * @param max upper bound (inclusive)
+     * @throws IllegalArgumentException if {@code min >= max}, or no value with two decimal places lies in
+     *     [{@code min}, {@code max}]
      */
     public static BigDecimalGenerator ofBigDecimal(BigDecimal min, BigDecimal max) {
         return new BigDecimalGenerator(min, max);
@@ -1645,13 +1660,23 @@ public final class Generators {
 
     /**
      * Returns a generator that produces legacy {@link Calendar} values in the provided date range.
+     *
+     * @param min earliest date, inclusive
+     * @param max latest date, inclusive
+     * @return calendar generator
      */
     public static CalendarGenerator ofCalendar(LocalDate min, LocalDate max) {
         return new CalendarGenerator(min, max);
     }
 
     /**
-     * Returns a generator that produces legacy {@link Calendar} values in the provided date range.
+     * Returns a generator that produces legacy {@link Calendar} values in the provided date range
+     * using explicit configuration.
+     *
+     * @param min    earliest date, inclusive
+     * @param max    latest date, inclusive
+     * @param config generator configuration; must not be {@code null}
+     * @return calendar generator
      */
     public static CalendarGenerator ofCalendar(LocalDate min, LocalDate max, GeneratorConfig config) {
         return new CalendarGenerator(min, max, config);
@@ -4089,6 +4114,29 @@ public final class Generators {
      */
     public static IsbnGenerator ofIsbn(IsbnGenerator.IsbnType type, GeneratorConfig config) {
         return new IsbnGenerator(type, config);
+    }
+
+    /**
+     * Returns a generator of the constants of an enum type, using the default fast PRNG.
+     *
+     * @param enumClass the enum type; must not be {@code null} and must have a constant
+     * @param <E>       the enum type
+     * @return enum generator
+     */
+    public static <E extends Enum<E>> EnumGenerator<E> ofEnum(Class<E> enumClass) {
+        return new EnumGenerator<>(enumClass);
+    }
+
+    /**
+     * Returns a generator of the constants of an enum type using explicit configuration.
+     *
+     * @param enumClass the enum type; must not be {@code null} and must have a constant
+     * @param config    generator configuration; must not be {@code null}
+     * @param <E>       the enum type
+     * @return enum generator
+     */
+    public static <E extends Enum<E>> EnumGenerator<E> ofEnum(Class<E> enumClass, GeneratorConfig config) {
+        return new EnumGenerator<>(enumClass, config);
     }
 
     /**

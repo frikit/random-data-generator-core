@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.frikit.rdg.generator.extension.ExtensionModule;
+import io.github.frikit.rdg.generator.extension.ExtensionModuleContext;
 import io.github.frikit.rdg.generator.failure.GenerationFailureListener;
 import io.github.frikit.rdg.generator.finance.BankingSafetyPolicy;
 import io.github.frikit.rdg.generator.finance.CryptoAddressSafetyPolicy;
@@ -19,6 +21,7 @@ import io.github.frikit.rdg.generator.finance.PaymentCardSafetyPolicy;
 import io.github.frikit.rdg.generator.finance.SecuritiesIdentifierSafetyPolicy;
 import io.github.frikit.rdg.generator.location.PhoneNumberSafetyPolicy;
 import io.github.frikit.rdg.generator.network.NetworkSafetyPolicy;
+import io.github.frikit.rdg.generator.object.ObjectConstructionPolicy;
 import io.github.frikit.rdg.generator.object.ObjectGenerationSemanticMode;
 import io.github.frikit.rdg.generator.object.SemanticFieldRegistry;
 import io.github.frikit.rdg.generator.user.IdentityDocumentSafetyPolicy;
@@ -36,6 +39,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -309,9 +313,9 @@ class GeneratorConfigTest {
     }
 
     @ParameterizedTest(name = "{0} then {2}")
-    @MethodSource("conflictingRandomSources")
-    @DisplayName("build rejects conflicting random sources regardless of call order")
-    void conflictingRandomSourcesRejected(
+    @MethodSource("randomSourcePairs")
+    @DisplayName("the random source set last on a builder wins, whatever was set before")
+    void lastRandomSourceWins(
             String firstName,
             Consumer<GeneratorConfig.Builder> first,
             String secondName,
@@ -320,14 +324,53 @@ class GeneratorConfigTest {
         first.accept(builder);
         second.accept(builder);
 
-        IllegalStateException error = assertThrows(IllegalStateException.class, builder::build);
-        assertEquals(
-                "Configure only one random source: seed, random, randomFactory, or secureRandom", error.getMessage());
+        assertOnlySource(secondName, builder.build());
     }
 
-    private static Stream<Arguments> conflictingRandomSources() {
+    @ParameterizedTest(name = "{0} then {2}")
+    @MethodSource("randomSourcePairs")
+    @DisplayName("a copy of a built configuration takes the random source its builder is given")
+    void copyTakesANewRandomSource(
+            String firstName,
+            Consumer<GeneratorConfig.Builder> first,
+            String secondName,
+            Consumer<GeneratorConfig.Builder> second) {
+        GeneratorConfig.Builder builder = GeneratorConfig.builder();
+        first.accept(builder);
+        GeneratorConfig base = builder.build();
+        GeneratorConfig.Builder copy = base.toBuilder();
+        second.accept(copy);
+
+        assertOnlySource(secondName, copy.build());
+        assertOnlySource(firstName, base);
+        assertOnlySource(firstName, base.toBuilder().build());
+    }
+
+    private static void assertOnlySource(String name, GeneratorConfig config) {
+        assertEquals(
+                name.equals("seed"),
+                config.getSeed().isPresent() && config.getStringSeed().isEmpty(),
+                name);
+        assertEquals(name.equals("seed text"), config.getStringSeed().isPresent(), name);
+        assertEquals(name.startsWith("seed"), config.getSeed().isPresent(), name);
+        assertEquals(name.equals("random"), config.getRandom().isPresent(), name);
+        assertEquals(name.equals("randomFactory"), config.getRandomFactory().isPresent(), name);
+        assertEquals(name.equals("secureRandom"), config.isSecureRandom(), name);
+        Random created = config.createRandom();
+        switch (name) {
+            case "seed" -> assertEquals(new Random(42L).nextLong(), created.nextLong());
+            case "seed text" ->
+                assertEquals(new Random(GeneratorConfig.deriveSeed("forty-two")).nextLong(), created.nextLong());
+            case "random" -> assertSame(config.getRandom().orElseThrow(), created);
+            case "randomFactory" -> assertEquals(new Random(11L).nextLong(), created.nextLong());
+            default -> assertTrue(created instanceof SecureRandom);
+        }
+    }
+
+    private static Stream<Arguments> randomSourcePairs() {
         var sources = java.util.List.of(
                 new RandomSourceConfiguration("seed", builder -> builder.seed(42L)),
+                new RandomSourceConfiguration("seed text", builder -> builder.seed("forty-two")),
                 new RandomSourceConfiguration("random", builder -> builder.random(new Random(7L))),
                 new RandomSourceConfiguration("randomFactory", builder -> builder.randomFactory(() -> new Random(11L))),
                 new RandomSourceConfiguration("secureRandom", GeneratorConfig.Builder::secureRandom));
@@ -341,6 +384,40 @@ class GeneratorConfigTest {
                                 sources.get(first).configure(),
                                 sources.get(second).name(),
                                 sources.get(second).configure())));
+    }
+
+    @Test
+    @DisplayName("secureRandom(false) turns secure mode off and leaves another random source alone")
+    void secureRandomOffLeavesOtherSources() {
+        Random owned = new Random(7L);
+
+        assertOnlySource(
+                "seed", GeneratorConfig.builder().seed(42L).secureRandom(false).build());
+        assertSame(
+                owned,
+                GeneratorConfig.builder()
+                        .random(owned)
+                        .secureRandom(false)
+                        .build()
+                        .createRandom());
+        GeneratorConfig unseeded =
+                GeneratorConfig.builder().secureRandom().secureRandom(false).build();
+        assertFalse(unseeded.isSecureRandom());
+        assertFalse(unseeded.createRandom() instanceof SecureRandom);
+        assertTrue(unseeded.getSeed().isEmpty());
+    }
+
+    @Test
+    @DisplayName("a rejected random source leaves the builder's source as it was")
+    void rejectedSourceLeavesTheBuilderAlone() {
+        GeneratorConfig.Builder builder = GeneratorConfig.builder().seed(42L);
+
+        assertThrows(NullPointerException.class, () -> builder.random(null));
+        assertThrows(NullPointerException.class, () -> builder.randomFactory(null));
+        assertThrows(NullPointerException.class, () -> builder.seed((String) null));
+        assertThrows(IllegalArgumentException.class, () -> builder.seed(" "));
+
+        assertOnlySource("seed", builder.build());
     }
 
     @Test
@@ -937,6 +1014,273 @@ class GeneratorConfigTest {
             assertEquals(expected, actual, name + " must survive the toBuilder round-trip");
         }
     }
+
+    @Test
+    @DisplayName("a module is configured once, when it is installed, and not again for copies with the same modules")
+    void moduleIsConfiguredOnceForCopies() {
+        AtomicInteger configured = new AtomicInteger();
+        GeneratorConfig config = GeneratorConfig.builder()
+                .seed(42L)
+                .install(new CountingModule("counting", configured))
+                .build();
+        assertEquals(1, configured.get());
+
+        GeneratorConfig copy = config.toBuilder().build();
+        GeneratorConfig changed = config.toBuilder()
+                .locale(Locale.FRANCE)
+                .seed(7L)
+                .stringLength(2, 4)
+                .build();
+        GeneratorConfig snapshot = config.snapshotClock();
+        GeneratorConfig child = config.forChildStream("invoice").forChildStream("line");
+        GeneratorConfig profiled = GeneratorProfile.FAST.applyTo(config);
+        RandomDataGenerator session = RandomDataGenerator.of(config);
+        session.firstName();
+        session.email();
+        session.streamConfig("mine");
+
+        assertEquals(1, configured.get());
+        for (GeneratorConfig derived : List.of(copy, changed, snapshot, child, profiled)) {
+            assertSame(config.getExtensionRegistry(), derived.getExtensionRegistry());
+            assertEquals(List.of("counting"), derived.getExtensionRegistry().getModuleIds());
+        }
+    }
+
+    @Test
+    @DisplayName("installing another module on a copy configures every module of the copy again")
+    void installingOnACopyConfiguresItsModulesAgain() {
+        AtomicInteger first = new AtomicInteger();
+        AtomicInteger second = new AtomicInteger();
+        GeneratorConfig config = GeneratorConfig.builder()
+                .install(new CountingModule("first", first))
+                .build();
+
+        GeneratorConfig.Builder builder = config.toBuilder().install(new CountingModule("second", second));
+        assertEquals(1, first.get());
+        assertEquals(0, second.get());
+        GeneratorConfig extended = builder.build();
+
+        assertEquals(2, first.get());
+        assertEquals(1, second.get());
+        assertEquals(List.of("first"), config.getExtensionRegistry().getModuleIds());
+        assertEquals(List.of("first", "second"), extended.getExtensionRegistry().getModuleIds());
+
+        extended.toBuilder().build();
+        assertEquals(2, first.get());
+        assertEquals(1, second.get());
+    }
+
+    @Test
+    @DisplayName("a copy with the same modules applies their contributions to a semantic registry set on it")
+    void copyAppliesItsModulesToANewSemanticRegistry() {
+        AtomicInteger configured = new AtomicInteger();
+        GeneratorConfig config = GeneratorConfig.builder()
+                .install(new CountingModule("counting", configured))
+                .build();
+        assertEquals("countingkey", config.getObjectSemanticRegistry().semanticKeyForFieldName("countingField"));
+
+        GeneratorConfig copy = config.toBuilder()
+                .objectSemanticRegistry(SemanticFieldRegistry.defaults().toBuilder()
+                        .alias("email", "contactMail")
+                        .build())
+                .build();
+
+        assertEquals(1, configured.get());
+        assertEquals("countingkey", copy.getObjectSemanticRegistry().semanticKeyForFieldName("countingField"));
+        assertEquals("email", copy.getObjectSemanticRegistry().semanticKeyForFieldName("contactMail"));
+        assertNull(config.getObjectSemanticRegistry().semanticKeyForFieldName("contactMail"));
+    }
+
+    private record CountingModule(String id, AtomicInteger configured) implements ExtensionModule {
+
+        @Override
+        public void configure(ExtensionModuleContext context) {
+            configured.incrementAndGet();
+            context.registerSemanticAliases("countingkey", "countingField");
+        }
+    }
+
+    @Test
+    @DisplayName("toString describes the default configuration")
+    void toStringDescribesTheDefaults() {
+        GeneratorConfig config =
+                GeneratorConfig.builder().clock(new UnreadableClock()).build();
+
+        assertEquals(
+                "GeneratorConfig[randomSource=unseeded Random, locale=en-US, charset=US-ASCII, stringLength=5..20,"
+                        + " collectionSize=1..10, clockZone=Z, generationProfile=custom,"
+                        + " providerDatasetVersion=builtin-v1, modules=[], restoredFromRecipe=false,"
+                        + " objectMaxDepth=" + config.getObjectMaxDepth()
+                        + ", objectConstructionPolicy=SAFE_CONSTRUCTORS, objectSemanticMode=RELAXED,"
+                        + " objectNullProbability=0.0, objectOptionalEmptyProbability=0.0, objectIgnoreErrors=false,"
+                        + " objectOverrideDefaultInitialization=false, objectDateRange=default, objectUniqueFields=[],"
+                        + " objectUniquenessMaxAttempts=" + config.getObjectUniquenessMaxAttempts()
+                        + ", objectOverrides=0, objectExclusions=0, objectSubtypes=0,"
+                        + " paymentCardSafetyPolicy=TEST_SAFE_NON_ROUTABLE, bankingSafetyPolicy=DISABLED,"
+                        + " businessTaxIdentifierSafetyPolicy=" + config.getBusinessTaxIdentifierSafetyPolicy()
+                        + ", cryptoAddressSafetyPolicy=DISABLED,"
+                        + " securitiesIdentifierSafetyPolicy=" + config.getSecuritiesIdentifierSafetyPolicy()
+                        + ", phoneNumberSafetyPolicy=TEST_SAFE_WHERE_AVAILABLE, nationalIdSafetyPolicy=DISABLED,"
+                        + " identityDocumentSafetyPolicy=DISABLED, emailDomainPolicy=TEST_SAFE_RESERVED_DOMAINS,"
+                        + " networkSafetyPolicy=TEST_SAFE_RESERVED]",
+                config.toString());
+    }
+
+    @Test
+    @DisplayName("toString gives every setting as a value and every override, exclusion and subtype as a count")
+    void toStringDescribesEverySetting() {
+        AtomicInteger configured = new AtomicInteger();
+        GeneratorConfig config = GeneratorConfig.builder()
+                .seed(42L)
+                .locale(Locale.JAPAN)
+                .charset(StandardCharsets.UTF_8)
+                .stringLength(3, 9)
+                .collectionSize(2, 4)
+                .clock(new UnreadableClock())
+                .generationProfile("nightly")
+                .providerDatasetVersion("dataset-7")
+                .install(new CountingModule("counting", configured))
+                .objectMaxDepth(6)
+                .objectConstructionPolicy(ObjectConstructionPolicy.UNSAFE_CONSTRUCTOR_BYPASS)
+                .objectSemanticMode(ObjectGenerationSemanticMode.STRICT)
+                .objectNullProbability(0.25)
+                .objectOptionalEmptyProbability(0.5)
+                .objectIgnoreErrors(true)
+                .objectOverrideDefaultInitialization(true)
+                .objectDateRange(LocalDate.of(2022, 1, 1), LocalDate.of(2022, 12, 31))
+                .objectUniqueField("accountId")
+                .objectUniquenessMaxAttempts(13)
+                .objectOverride(String.class, () -> "type")
+                .objectOverride(Long.class, () -> 7L)
+                .objectOverride(Owner.class, "name", () -> "field")
+                .objectOverride(Integer.class, (ContextualGenerator<Integer>) context -> 3)
+                .objectOverride(Owner.class, "score", (ContextualGenerator<Integer>) context -> 5)
+                .objectOverride(field -> field.getName().startsWith("a"), () -> "predicate")
+                .objectOverride(field -> field.getName().startsWith("b"), (ContextualGenerator<String>) c -> "b")
+                .objectExclude(field -> field.getName().startsWith("x"))
+                .objectExcludeField("secret")
+                .objectExcludeField("internalNote")
+                .objectExcludeType(Short.class)
+                .objectSubtype(List.class, java.util.ArrayList.class)
+                .paymentCardSafetyPolicy(PaymentCardSafetyPolicy.STRIPE_SANDBOX)
+                .bankingSafetyPolicy(BankingSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .cryptoAddressSafetyPolicy(CryptoAddressSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .phoneNumberSafetyPolicy(PhoneNumberSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .nationalIdSafetyPolicy(NationalIdSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .identityDocumentSafetyPolicy(IdentityDocumentSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .networkSafetyPolicy(NetworkSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .build();
+
+        assertEquals(
+                "GeneratorConfig[randomSource=seed 42, locale=ja-JP, charset=UTF-8, stringLength=3..9,"
+                        + " collectionSize=2..4, clockZone=Z, generationProfile=nightly,"
+                        + " providerDatasetVersion=dataset-7, modules=[counting], restoredFromRecipe=false,"
+                        + " objectMaxDepth=6, objectConstructionPolicy=UNSAFE_CONSTRUCTOR_BYPASS,"
+                        + " objectSemanticMode=STRICT, objectNullProbability=0.25, objectOptionalEmptyProbability=0.5,"
+                        + " objectIgnoreErrors=true, objectOverrideDefaultInitialization=true,"
+                        + " objectDateRange=2022-01-01..2022-12-31, objectUniqueFields=[accountid],"
+                        + " objectUniquenessMaxAttempts=13, objectOverrides=7, objectExclusions=4, objectSubtypes=1,"
+                        + " paymentCardSafetyPolicy=STRIPE_SANDBOX, bankingSafetyPolicy=REALISTIC_UNCLASSIFIED,"
+                        + " businessTaxIdentifierSafetyPolicy=" + config.getBusinessTaxIdentifierSafetyPolicy()
+                        + ", cryptoAddressSafetyPolicy=REALISTIC_UNCLASSIFIED,"
+                        + " securitiesIdentifierSafetyPolicy=" + config.getSecuritiesIdentifierSafetyPolicy()
+                        + ", phoneNumberSafetyPolicy=REALISTIC_UNCLASSIFIED,"
+                        + " nationalIdSafetyPolicy=REALISTIC_UNCLASSIFIED,"
+                        + " identityDocumentSafetyPolicy=REALISTIC_UNCLASSIFIED,"
+                        + " emailDomainPolicy=TEST_SAFE_RESERVED_DOMAINS, networkSafetyPolicy=REALISTIC_UNCLASSIFIED]",
+                config.toString());
+    }
+
+    @Test
+    @DisplayName("toString names the random source by its kind, and leaves seed text and caller objects out")
+    void toStringNamesTheRandomSource() {
+        Random owned = new Random(1L) {
+            @Override
+            public String toString() {
+                throw new AssertionError("toString read the caller's Random");
+            }
+        };
+        Supplier<Random> factory = new Supplier<>() {
+            @Override
+            public Random get() {
+                throw new AssertionError("toString drew from the random factory");
+            }
+
+            @Override
+            public String toString() {
+                throw new AssertionError("toString read the random factory");
+            }
+        };
+        GenerationFailureListener listener = new GenerationFailureListener() {
+            @Override
+            public void onFailure(io.github.frikit.rdg.generator.failure.GenerationFailureDiagnostic diagnostic) {}
+
+            @Override
+            public String toString() {
+                throw new AssertionError("toString read the listener");
+            }
+        };
+        GeneratorConfig fromText = GeneratorConfig.builder()
+                .seed("customer-4711@example.test")
+                .generationFailureListener(listener)
+                .build();
+        GeneratorConfig restored = GenerationRecipe.parse(
+                        fromText.getGenerationRecipe().orElseThrow().serialize())
+                .toGeneratorConfig();
+
+        assertTrue(fromText.toString().startsWith("GeneratorConfig[randomSource=seed text, "), fromText::toString);
+        assertFalse(fromText.toString().contains("4711"), fromText::toString);
+        assertFalse(
+                fromText.toString().contains(Long.toString(fromText.getSeed().getAsLong())), fromText::toString);
+        assertTrue(restored.toString().startsWith("GeneratorConfig[randomSource=seed text, "), restored::toString);
+        assertTrue(restored.toString().contains(", restoredFromRecipe=true, "), restored::toString);
+        assertFalse(restored.toString().contains("4711"), restored::toString);
+        assertEquals(
+                "randomSource=caller-owned Random",
+                sourceOf(GeneratorConfig.builder().random(owned).build()));
+        assertEquals(
+                "randomSource=random factory",
+                sourceOf(GeneratorConfig.builder().randomFactory(factory).build()));
+        assertEquals(
+                "randomSource=SecureRandom",
+                sourceOf(GeneratorConfig.builder().secureRandom().build()));
+        assertEquals(
+                "randomSource=seed -3",
+                sourceOf(GeneratorConfig.builder().seed(-3L).build()));
+        assertEquals("randomSource=unseeded Random", sourceOf(GeneratorConfig.defaults()));
+    }
+
+    private static String sourceOf(GeneratorConfig config) {
+        String text = config.toString();
+        return text.substring("GeneratorConfig[".length(), text.indexOf(", locale="));
+    }
+
+    /** A clock that fails if anything but its zone is read, so that toString cannot depend on the time. */
+    private static final class UnreadableClock extends Clock {
+
+        @Override
+        public ZoneId getZone() {
+            return java.time.ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            throw new AssertionError("toString changed the clock's zone");
+        }
+
+        @Override
+        public Instant instant() {
+            throw new AssertionError("toString read the clock");
+        }
+
+        @Override
+        public String toString() {
+            throw new AssertionError("toString printed the clock");
+        }
+    }
+
+    /** An owner type for field overrides, which name a field by its owner's class name. */
+    private static final class Owner {}
 
     private record RandomSourceConfiguration(String name, Consumer<GeneratorConfig.Builder> configure) {}
 }

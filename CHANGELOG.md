@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `EnumGenerator(Class, GeneratorConfig)` and `Generators.ofEnum(Class)` / `Generators.ofEnum(Class, GeneratorConfig)`:
+  an enum generator follows a configuration's random source and child streams as the other base generators do.
+  A seeded configuration gives the values of `new EnumGenerator<>(type, seed)`. **Breaking for Java source, before
+  1.0.0:** `new EnumGenerator<>(type, null)` no longer compiles, because the `null` matches both two-argument
+  constructors; write `(Long) null` or use `new EnumGenerator<>(type)`.
+- `GeneratorConfig.toString()` describes a configuration on one line, where it printed only the class name and a
+  hash: the kind of random source, the locale, ranges, profile, modules, object settings and safety policies, with
+  overrides, exclusions and subtypes as counts. A numeric seed is printed; a seed given as text is shown as
+  `seed text`, without the text. It reads nothing from a caller's `Random`, random factory, clock or listener but
+  the clock's zone. The format is for logs and may change.
+- The `Generators` Javadoc and the generator catalog state which ranges exclude their maximum (the numeric
+  `(min, max)` factories, as `java.util.Random` does) and which include it (big numbers, dates, years, ages, string
+  lengths, collection sizes and `RandomDataGenerator.intBetween`), and the constructors of `YearGenerator`,
+  `YearMonthGenerator`, `UtilDateGenerator`, `SqlTimestampGenerator` and `Generators.ofCalendar(min, max)` now say
+  that both bounds are inclusive. No behaviour changes.
+
 ### Changed
 
 - random-data-generator-core starts from the kRandom 4.1.0 core (`io.github.frikit:krandom-core`), whose history
@@ -82,6 +100,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   names, of which every letter was dropped, now derive an email and a company domain at all
   (`lyubomir.vlasov@…`). A name in a script that is not transliterated, such as Japanese, leaves the generated
   email as it is.
+- **Breaking for Kotlin source, before 1.0.0:** the package `io.github.frikit.rdg.generator.failure` is
+  `@NullMarked`, as every other exported package is. Kotlin and null-checked Java now read the components of
+  `GenerationFailureContext` and `GenerationFailureDiagnostic` and the parameter of
+  `GenerationFailureListener.onFailure` as non-null, except `ownerType` and `declaredType`, which stay `@Nullable`;
+  they were platform types, so Kotlin accepted a `null` path that the constructor rejects.
+- **Breaking for Kotlin source, before 1.0.0:** the optional components of three option records are `@Nullable`:
+  `gender` and `nationality` of `FullNameGenerator.NameOptions`, `words` of `SentenceGenerator.SentenceOptions` and
+  `sentences` of `ParagraphGenerator.ParagraphOptions`. `null` leaves the choice to the generator, as it always did,
+  and null-marked code can now pass it; Kotlin reads the four accessors as nullable.
+- **Breaking, before 1.0.0:** the random source set last on a `GeneratorConfig.Builder` wins. `seed(long)`,
+  `seed(String)`, `random(Random)`, `randomFactory(Supplier)` and `secureRandom()` each replace the source set
+  before, on the same builder or in the configuration that `toBuilder()` copied, so `config.toBuilder().seed(7L)`
+  and `config.toBuilder().random(source)` work for any configuration. `build()` threw
+  `IllegalStateException: Configure only one random source` for two sources and no longer does;
+  `secureRandom(false)` turns secure mode off and leaves another source alone.
+- **Changes seeded output, before 1.0.0:** `GeneratorProfile.applyTo(config)` keeps the random source of the
+  configuration it is given. `STRICT.applyTo` and `FAST.applyTo` replaced a seed with `1` and `0`, and threw for a
+  configuration with a caller-owned `Random`, a random factory or `secureRandom()`; they now set their seed only
+  where the configuration has no source, so a seeded configuration gives the values of its own seed with the
+  profile's ranges. `createConfig()` and `applyToBuilder(builder)` set the profile's seed as before, which now
+  replaces a source set earlier on the builder. `GeneratorProfile` constants no longer have class bodies.
 
 ### Removed
 
@@ -161,5 +200,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `generatePath`, and `MbtiGenerator.withNickname`, which drew a value but read like a configuring method, is
   `generateWithNickname`. `DomainGenerator.getLocaleTLD`, which returns the locale's TLD without drawing, is
   `getLocaleTld`. Every remaining method draws as before, so seeded output is unchanged.
+
+### Fixed
+
+- `RegexGenerator` kept the parse of every pattern it had ever seen for the life of the JVM, so a process that
+  builds patterns from data (`TextFormatProvider.regexify`, a JSON Schema `pattern`, `@Pattern`) grew without
+  limit. It now keeps the 1,024 patterns used most recently and parses an older one again when it comes back.
+  Generated values are unchanged.
+- **Changes seeded output, before 1.0.0:** `BigDecimalGenerator` and `Generators.ofBigDecimal(min, max)` returned
+  values outside a bound that has more decimal places than the scale: [0.005, 0.015] at scale 2 gave `0.00`,
+  [-0.015, -0.005] gave `0.00` and [1.999, 2.001] gave `1.99`. Such a bound is now rounded into the range, `min` up
+  and `max` down, so those ranges give `0.01`, `-0.01` and `2.00`. A range that holds no value of the scale, such
+  as [1.001, 1.009] at scale 2, which gave `1.00`, is rejected with an `IllegalArgumentException`. Seeded values
+  change only for a range with a positive `min` or a negative `max` that is finer than the scale.
+- An `ExtensionModule`'s `configure()` ran again for every configuration derived from the one that installed it:
+  each `toBuilder().build()`, `snapshotClock()`, child stream and `RandomDataGenerator` method, and each value of a
+  seeded schema. It now runs when the configuration that installs the module is built, and again only when
+  another module is installed on a copy; a copy with the same modules keeps what they contributed. Generated
+  values are unchanged. The `GeneratorConfig` class Javadoc said that no callback runs while a configuration is
+  built or copied, and now names this one.
+- **Changes seeded output, before 1.0.0:** `NaturalNumberGenerator.excluding(...)` returned a generator with a
+  fresh unseeded `Random`, so `Generators.ofNaturalNumber(0, 1000, seeded).excluding(5)` gave other values on
+  every run and ignored a caller-owned `Random`. The generator it returns now keeps the seed of the
+  configuration or of the last `reseed(long)` and starts at that seed, and keeps the random source of an unseeded
+  configuration, as `DoubleGenerator.withPrecision` does. A seeded generator with exclusions gives the seed's
+  values, drawing again where one is excluded.
+- `PrimeGenerator.generate(min, max)` ignored its arguments and drew from the range given to the constructor, so
+  `generate(17, 18)` could return 2 and `generate(20, 10)` did not throw. It now returns a prime of
+  `[min, max)`, throws `IllegalArgumentException` for `min >= max` and `IllegalStateException` for a range without
+  a prime, as the constructor does. `generate()` gives the same seeded values as before. The sieve now crosses out
+  only the range itself, so `new PrimeGenerator(2_000_000_000, 2_000_001_000)` no longer allocates an array of two
+  billion entries, and a range ending near `Integer.MAX_VALUE` no longer fails.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main

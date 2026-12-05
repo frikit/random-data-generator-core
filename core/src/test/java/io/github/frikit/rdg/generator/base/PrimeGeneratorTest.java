@@ -9,9 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.frikit.rdg.generator.BoundedGenerator;
 import io.github.frikit.rdg.generator.GeneratorConfig;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -194,6 +198,113 @@ class PrimeGeneratorTest {
                 assertTrue(isPrime(prime), "All values should be prime");
                 assertTrue(prime >= 2 && prime < 50);
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("Explicit range of generate(min, max)")
+    class ExplicitRange {
+
+        @Test
+        @DisplayName("a range inside the constructor's gives primes of that range only")
+        void rangeInsideTheConstructorRange() {
+            BoundedGenerator<Integer> generator = new PrimeGenerator(seeded(42L));
+
+            assertEquals(17, generator.generate(17, 18));
+            Set<Integer> seen = new HashSet<>();
+            for (int i = 0; i < 200; i++) {
+                int value = generator.generate(100, 130);
+                assertTrue(isPrime(value) && value >= 100 && value < 130, "got " + value);
+                seen.add(value);
+            }
+            assertEquals(Set.of(101, 103, 107, 109, 113, 127), seen);
+        }
+
+        @Test
+        @DisplayName("a range outside the constructor's gives primes of that range")
+        void rangeOutsideTheConstructorRange() {
+            BoundedGenerator<Integer> generator = new PrimeGenerator(2, 20, seeded(42L));
+
+            for (int i = 0; i < 100; i++) {
+                int value = generator.generate(1_000, 1_100);
+                assertTrue(isPrime(value) && value >= 1_000 && value < 1_100, "got " + value);
+                int low = generator.generate(0, 3);
+                assertEquals(2, low);
+            }
+            assertEquals(1_009, generator.generate(1_000, 1_010));
+        }
+
+        @Test
+        @DisplayName("a range that overlaps the constructor's gives primes of that range")
+        void rangeOverlappingTheConstructorRange() {
+            BoundedGenerator<Integer> generator = new PrimeGenerator(10, 30, seeded(42L));
+            Set<Integer> seen = new HashSet<>();
+            for (int i = 0; i < 300; i++) {
+                seen.add(generator.generate(2, 14));
+            }
+            assertEquals(Set.of(2, 3, 5, 7, 11, 13), seen);
+        }
+
+        @Test
+        @DisplayName("a reversed or empty range is rejected, and a range without a prime fails as the constructor does")
+        void invalidRanges() {
+            BoundedGenerator<Integer> generator = new PrimeGenerator(seeded(42L));
+
+            assertThrows(IllegalArgumentException.class, () -> generator.generate(20, 10));
+            assertThrows(IllegalArgumentException.class, () -> generator.generate(20, 20));
+            IllegalStateException inside = assertThrows(IllegalStateException.class, () -> generator.generate(24, 29));
+            assertEquals("No prime numbers exist in range [24, 29)", inside.getMessage());
+            IllegalStateException outside =
+                    assertThrows(IllegalStateException.class, () -> generator.generate(1_130, 1_151));
+            assertEquals("No prime numbers exist in range [1130, 1151)", outside.getMessage());
+            assertThrows(IllegalStateException.class, () -> generator.generate(-10, 2));
+        }
+
+        @Test
+        @DisplayName("generate() draws from the constructor's range as before, for the same seed")
+        void noArgumentGenerateIsUnchanged() {
+            PrimeGenerator generator = new PrimeGenerator(seeded(42L));
+            PrimeGenerator explicit = new PrimeGenerator(seeded(42L));
+
+            assertEquals(List.of(233, 383, 227, 977, 797, 601, 619, 167), generator.generateList(8));
+            for (int i = 0; i < 50; i++) {
+                assertEquals(new PrimeGenerator(seeded(i)).generate(), new PrimeGenerator(seeded(i)).generate(2, 1000));
+            }
+            assertEquals(new PrimeGenerator(seeded(42L)).generateList(20), explicitList(explicit, 20));
+        }
+
+        @Test
+        @DisplayName("a range near the largest int is computed without an array as long as its maximum")
+        void rangeNearTheLargestInt() {
+            PrimeGenerator generator = new PrimeGenerator(Integer.MAX_VALUE - 100, Integer.MAX_VALUE, seeded(42L));
+
+            assertEquals(
+                    List.of(
+                            Integer.MAX_VALUE - 98,
+                            Integer.MAX_VALUE - 84,
+                            Integer.MAX_VALUE - 68,
+                            Integer.MAX_VALUE - 60,
+                            Integer.MAX_VALUE - 18),
+                    sortedPrimes(generator));
+            int value = new PrimeGenerator(seeded(42L)).generate(Integer.MAX_VALUE - 20, Integer.MAX_VALUE);
+            assertEquals(Integer.MAX_VALUE - 18, value);
+        }
+
+        private List<Integer> explicitList(PrimeGenerator generator, int size) {
+            List<Integer> values = new ArrayList<>();
+            for (int i = 0; i < size; i++) {
+                values.add(generator.generate(generator.getMin(), generator.getMax()));
+            }
+            return values;
+        }
+
+        private List<Integer> sortedPrimes(PrimeGenerator generator) {
+            Set<Integer> seen = new TreeSet<>();
+            for (int i = 0; i < 200; i++) {
+                seen.add(generator.generate());
+            }
+            assertEquals(seen.size(), generator.getPrimeCount());
+            return new ArrayList<>(seen);
         }
     }
 

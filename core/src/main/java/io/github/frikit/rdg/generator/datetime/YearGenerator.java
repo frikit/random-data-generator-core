@@ -32,6 +32,14 @@ public final class YearGenerator implements Generator<Year>, Seedable {
         this(DEFAULT_MIN_YEAR, DEFAULT_MAX_YEAR, config);
     }
 
+    /**
+     * Creates a year generator over {@code [minYear, maxYear]}; unlike the numeric generators, both
+     * bounds are inclusive.
+     *
+     * @param minYear lowest year (inclusive)
+     * @param maxYear highest year (inclusive)
+     * @throws IllegalArgumentException if {@code minYear > maxYear}
+     */
     public YearGenerator(int minYear, int maxYear) {
         this(minYear, maxYear, GeneratorConfig.defaults());
     }

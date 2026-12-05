@@ -15,6 +15,7 @@ import io.github.frikit.rdg.generator.GeneratorConfig;
 import java.lang.reflect.Field;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.DisplayName;
@@ -297,6 +298,98 @@ class NaturalNumberGeneratorTest {
             List<Integer> list = generator.generateList(100);
 
             assertFalse(list.contains(10), "List should not contain excluded value 10");
+        }
+    }
+
+    @Nested
+    @DisplayName("Random source of excluding(...)")
+    class ExcludingKeepsTheSource {
+
+        @Test
+        @DisplayName("a seeded generator with exclusions repeats for the same seed")
+        void seededGeneratorWithExclusionsRepeats() {
+            List<Integer> first = new NaturalNumberGenerator(0, 1000, seeded(42L))
+                    .excluding(5)
+                    .generateList(20);
+            List<Integer> second = new NaturalNumberGenerator(0, 1000, seeded(42L))
+                    .excluding(5)
+                    .generateList(20);
+
+            assertEquals(first, second);
+            assertEquals(List.of(130, 763, 248, 884, 970), first.subList(0, 5));
+        }
+
+        @Test
+        @DisplayName("an exclusion outside the drawn values leaves the seeded values as they are")
+        void exclusionLeavesTheSeededValues() {
+            List<Integer> plain = new NaturalNumberGenerator(0, 1000, seeded(42L)).generateList(20);
+
+            assertEquals(
+                    plain,
+                    new NaturalNumberGenerator(0, 1000, seeded(42L))
+                            .excluding(5000)
+                            .generateList(20));
+            assertEquals(
+                    plain,
+                    new NaturalNumberGenerator(0, 1000, seeded(42L))
+                            .excluding(5000)
+                            .excluding(-3, 7000)
+                            .generateList(20));
+        }
+
+        @Test
+        @DisplayName("a generator of a caller-owned Random with exclusions draws from that Random")
+        void callerOwnedRandomIsKept() {
+            Random owned = new Random(42L);
+            GeneratorConfig config = GeneratorConfig.builder().random(owned).build();
+            NaturalNumberGenerator generator = new NaturalNumberGenerator(0, 1000, config).excluding(5000);
+
+            List<Integer> values = generator.generateList(5);
+
+            Random expected = new Random(42L);
+            assertEquals(
+                    List.of(
+                            expected.nextInt(0, 1000),
+                            expected.nextInt(0, 1000),
+                            expected.nextInt(0, 1000),
+                            expected.nextInt(0, 1000),
+                            expected.nextInt(0, 1000)),
+                    values);
+            assertEquals(expected.nextLong(), owned.nextLong());
+        }
+
+        @Test
+        @DisplayName("a reseeded generator hands its seed to the generator with exclusions")
+        void reseedIsKept() {
+            NaturalNumberGenerator unseeded = new NaturalNumberGenerator(0, 1000);
+            unseeded.reseed(7L);
+            NaturalNumberGenerator seededElsewhere = new NaturalNumberGenerator(0, 1000, seeded(42L));
+            seededElsewhere.reseed(7L);
+            List<Integer> expected = new NaturalNumberGenerator(0, 1000, seeded(7L)).generateList(20);
+
+            assertEquals(expected, unseeded.excluding(5000).generateList(20));
+            assertEquals(expected, seededElsewhere.excluding(5000).generateList(20));
+            assertEquals(expected, unseeded.excluding(5000).excluding(6000).generateList(20));
+        }
+
+        @Test
+        @DisplayName("the generator with exclusions starts at the seed, whatever the original has drawn")
+        void copyStartsAtTheSeed() {
+            NaturalNumberGenerator original = new NaturalNumberGenerator(0, 1000, seeded(42L));
+            List<Integer> expected = new NaturalNumberGenerator(0, 1000, seeded(42L)).generateList(20);
+            original.generateList(3);
+
+            assertEquals(expected, original.excluding(5000).generateList(20));
+            assertEquals(expected.subList(3, 20), original.generateList(17));
+        }
+
+        @Test
+        @DisplayName("an unseeded generator with exclusions stays unseeded")
+        void unseededStaysUnseeded() {
+            List<Integer> first = new NaturalNumberGenerator().excluding(5).generateList(20);
+            List<Integer> second = new NaturalNumberGenerator().excluding(5).generateList(20);
+
+            assertNotEquals(first, second);
         }
     }
 

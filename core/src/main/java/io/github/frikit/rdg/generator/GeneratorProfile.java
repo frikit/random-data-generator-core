@@ -7,49 +7,74 @@ package io.github.frikit.rdg.generator;
 
 import java.util.Locale;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Named configuration presets for common generation modes.
+ *
+ * <p>{@link #STRICT} and {@link #FAST} come with a fixed seed. {@link #createConfig()},
+ * {@link #createConfig(Locale)} and {@link #applyToBuilder(GeneratorConfig.Builder)} set it, and as the
+ * random source set last on a builder wins, it replaces a source the builder already had.
+ * {@link #applyTo(GeneratorConfig)} keeps the random source of the configuration it is given, and sets the
+ * profile's seed only where that configuration has none.
  */
 public enum GeneratorProfile {
 
     /**
-     * Deterministic and tighter default ranges.
+     * Deterministic (seed {@code 1}) and tighter default ranges.
      */
-    STRICT {
-        @Override
-        public GeneratorConfig.Builder applyToBuilder(GeneratorConfig.Builder builder) {
-            Objects.requireNonNull(builder, "builder");
-            return builder.seed(1L).stringLength(3, 12).collectionSize(1, 6);
-        }
-    },
+    STRICT(1L, 3, 12, 1, 6),
 
     /**
-     * User-facing defaults with broader ranges and locale-first behavior.
+     * User-facing defaults with broader ranges and locale-first behavior. Sets no seed.
      */
-    REALISTIC {
-        @Override
-        public GeneratorConfig.Builder applyToBuilder(GeneratorConfig.Builder builder) {
-            Objects.requireNonNull(builder, "builder");
-            return builder.stringLength(5, 24).collectionSize(1, 12);
-        }
-    },
+    REALISTIC(null, 5, 24, 1, 12),
 
     /**
-     * Performance-oriented defaults using inexpensive seeded PRNG and small payloads.
+     * Performance-oriented defaults using inexpensive seeded PRNG (seed {@code 0}) and small payloads.
      */
-    FAST {
-        @Override
-        public GeneratorConfig.Builder applyToBuilder(GeneratorConfig.Builder builder) {
-            Objects.requireNonNull(builder, "builder");
-            return builder.seed(0L).stringLength(3, 10).collectionSize(0, 5);
-        }
-    };
+    FAST(0L, 3, 10, 0, 5);
+
+    private final @Nullable Long seed;
+    private final int minStringLength;
+    private final int maxStringLength;
+    private final int minCollectionSize;
+    private final int maxCollectionSize;
+
+    GeneratorProfile(
+            @Nullable Long seed,
+            int minStringLength,
+            int maxStringLength,
+            int minCollectionSize,
+            int maxCollectionSize) {
+        this.seed = seed;
+        this.minStringLength = minStringLength;
+        this.maxStringLength = maxStringLength;
+        this.minCollectionSize = minCollectionSize;
+        this.maxCollectionSize = maxCollectionSize;
+    }
 
     /**
-     * Applies this profile template to an existing builder.
+     * Applies this profile template to an existing builder: its string-length and collection-size ranges
+     * and, for a profile with a fixed seed, that seed, which replaces a random source the builder was
+     * given before. Set a seed or another source after this call to keep it.
+     *
+     * @param builder builder to change
+     * @return the same builder
      */
-    public abstract GeneratorConfig.Builder applyToBuilder(GeneratorConfig.Builder builder);
+    public GeneratorConfig.Builder applyToBuilder(GeneratorConfig.Builder builder) {
+        Objects.requireNonNull(builder, "builder");
+        applyRanges(builder);
+        if (seed != null) {
+            builder.seed(seed);
+        }
+        return builder;
+    }
+
+    private GeneratorConfig.Builder applyRanges(GeneratorConfig.Builder builder) {
+        return builder.stringLength(minStringLength, maxStringLength)
+                .collectionSize(minCollectionSize, maxCollectionSize);
+    }
 
     /**
      * Creates a new config for this profile with default locale.
@@ -70,10 +95,25 @@ public enum GeneratorProfile {
     }
 
     /**
-     * Derives a config from an existing base config using this profile.
+     * Derives a config from an existing base config using this profile: the base configuration with this
+     * profile's string-length and collection-size ranges and its name.
+     *
+     * <p>The base configuration keeps its own random source: its numeric or textual seed, its caller-owned
+     * {@link java.util.Random}, its random factory or its secure mode. Only a base configuration with none
+     * of them takes the fixed seed of {@link #STRICT} or {@link #FAST}.
+     *
+     * @param baseConfig configuration to derive from
+     * @return the derived configuration
      */
     public GeneratorConfig applyTo(GeneratorConfig baseConfig) {
         Objects.requireNonNull(baseConfig, "baseConfig");
-        return applyToBuilder(baseConfig.toBuilder()).generationProfile(name()).build();
+        boolean hasRandomSource = baseConfig.getSeed().isPresent()
+                || baseConfig.getRandom().isPresent()
+                || baseConfig.getRandomFactory().isPresent()
+                || baseConfig.isSecureRandom();
+        GeneratorConfig.Builder builder = baseConfig.toBuilder();
+        return (hasRandomSource ? applyRanges(builder) : applyToBuilder(builder))
+                .generationProfile(name())
+                .build();
     }
 }

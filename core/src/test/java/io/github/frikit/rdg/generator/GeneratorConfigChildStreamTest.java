@@ -39,6 +39,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -137,6 +138,31 @@ class GeneratorConfigChildStreamTest {
         }
     }
 
+    @Test
+    @DisplayName("the internal seed copy of a parent with another random source has the seed alone, as the rebuild")
+    void internalSeedCopyReplacesAnotherRandomSource() throws IllegalAccessException {
+        List<GeneratorConfig> parents = List.of(
+                GeneratorConfig.builder()
+                        .random(new Random(7L))
+                        .locale(Locale.JAPAN)
+                        .build(),
+                GeneratorConfig.builder().randomFactory(() -> new Random(11L)).build(),
+                GeneratorConfig.builder().secureRandom().build(),
+                GeneratorConfig.defaults());
+
+        for (GeneratorConfig parent : parents) {
+            GeneratorConfig copy = io.github.frikit.rdg.internal.ConfigAccess.withSeed(parent, 5L);
+
+            assertSameFields(parent.toBuilder().seed(5L).build(), copy);
+            assertEquals(5L, copy.getSeed().getAsLong());
+            assertTrue(copy.getRandom().isEmpty());
+            assertTrue(copy.getRandomFactory().isEmpty());
+            assertFalse(copy.isSecureRandom());
+            assertEquals(new Random(5L).nextLong(), copy.createRandom().nextLong());
+            assertEquals(parent.getLocale(), copy.getLocale());
+        }
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("seededParents")
     @DisplayName("a child of a child equals in every field the configuration rebuilt twice")
@@ -159,8 +185,8 @@ class GeneratorConfigChildStreamTest {
     }
 
     @Test
-    @DisplayName("a child stream of a configuration with a module is built again, which configures the module again")
-    void childOfAConfigurationWithAModuleIsBuiltAgain() {
+    @DisplayName("a child stream of a configuration with a module keeps its modules as resolved, and configures none")
+    void childOfAConfigurationWithAModuleKeepsItsResolvedModules() {
         AtomicInteger configured = new AtomicInteger();
         GeneratorConfig parent = GeneratorConfig.builder()
                 .seed(42L)
@@ -169,11 +195,9 @@ class GeneratorConfigChildStreamTest {
         assertEquals(1, configured.get());
 
         GeneratorConfig child = parent.forChildStream("invoice");
-        assertEquals(2, configured.get());
         GeneratorConfig grandchild = child.forChildStream("line");
-        assertEquals(3, configured.get());
         parent.forChildStream("order");
-        assertEquals(4, configured.get());
+        assertEquals(1, configured.get());
 
         assertEquals(
                 GenerationRecipe.deriveChildSeed(42L, "invoice"),
@@ -182,7 +206,8 @@ class GeneratorConfigChildStreamTest {
                 GenerationRecipe.deriveChildSeed(child.getSeed().getAsLong(), "line"),
                 grandchild.getSeed().getAsLong());
         assertEquals(List.of("counting"), child.getExtensionRegistry().getModuleIds());
-        assertNotSame(parent.getExtensionRegistry(), child.getExtensionRegistry());
+        assertSame(parent.getExtensionRegistry(), child.getExtensionRegistry());
+        assertSame(parent.getExtensionRegistry(), grandchild.getExtensionRegistry());
     }
 
     @Test
