@@ -76,6 +76,16 @@ gives the argument too. Without compiled parameter names the engine addresses ar
 `objectOverride(Money.class, "constructorArg0", ...)` targets the first argument and exclusions by
 name, and a `@Randomizer` on a field that only the constructor fills, have no effect.
 
+After construction the engine fills the mutable fields that the constructor left at their default. A
+field that a parameter initialized, found as for Bean Validation below, keeps the argument the
+constructor stored in it and is not generated a second time, also where that argument is a generated
+`null`, `0` or `false`: a `boolean` filled through the constructor is `true` for half of the seeds, and
+`objectNullProbability` applies to it once. Such a field is generated after construction only with
+`objectOverrideDefaultInitialization(true)`, or by an override that targets the field and did not
+already give the argument, such as a field predicate override. Without compiled parameter names the
+engine cannot tell which field an argument filled, so every field that still holds its default is
+generated.
+
 An argument meets the Bean Validation constraints declared on its parameter and on the field it
 initializes: the nearest field with the parameter's name and declared type, on the class or a
 superclass. So a constraint on a final field reaches the argument that fills it:
@@ -576,8 +586,9 @@ follow a parent behind a constructor argument or a record component: where gener
 such a member, past `objectMaxDepth`, at a `null` draw or as an excluded argument, a nested rule builds the
 parent as a root of its own, and a root rule that reaches its members goes unreported.
 `followConstructorArguments()` makes the check take every constructor to store its arguments as given, as a
-record's canonical constructor does, in the fields of their names, which generation fills again where one
-holds its default, and report those routes too:
+record's canonical constructor does, in the fields of their names, where generation leaves them unless
+`objectOverrideDefaultInitialization(true)` or an override of the field fills it again, and report those
+routes too:
 
 ```java
 record Node(String label, Node child) {}

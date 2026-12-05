@@ -161,20 +161,22 @@ class ObjectFakerStrictConstructorArgumentsTest {
     }
 
     @Test
-    @DisplayName("an argument whose field generation fills afterwards is not a parent that a rule builds")
-    void argumentFilledAgainByItsFieldIsNotFollowed() {
+    @DisplayName("a null argument stays in its field, so the parent that a rule builds there is followed")
+    void nullArgumentStaysInItsFieldAndIsFollowed() {
         ObjectFaker<NullArgumentRoot> faker = new ObjectFaker<>(
                         NullArgumentRoot.class,
                         GeneratorConfig.builder().objectMaxDepth(1).build())
                 .ruleFor("id", () -> "x")
                 .ruleFor("purchase.note", () -> "n");
 
-        // The constructor stores the null that @Null asks for, and generation fills the field again, within
-        // objectMaxDepth: the root rule reaches purchase.id, and no rule builds purchase.child.
+        // The constructor stores the null that @Null asks for, and generation leaves it in the field: the nested
+        // rule builds the purchase as a root of its own, with a depth of its own, so the root rule reaches
+        // purchase.id and, in the child that the purchase now has room for, purchase.child.id.
         NullArgumentRoot generated = faker.generate();
         assertEquals("x", generated.purchase.id);
-        assertEquals(null, generated.purchase.child);
-        assertAmbiguousAt(faker.followConstructorArguments(), "id", "purchase.id");
+        assertEquals("x", generated.purchase.child.id);
+        assertEquals(List.of(), problemsOf(faker));
+        assertAmbiguousAt(faker.followConstructorArguments(), "id", "purchase.id', 'purchase.child.id");
     }
 
     @Test

@@ -82,6 +82,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   names, of which every letter was dropped, now derive an email and a company domain at all
   (`lyubomir.vlasov@…`). A name in a script that is not transliterated, such as Japanese, leaves the generated
   email as it is.
+- **Changes generated objects, before 1.0.0:** a class built through its constructor keeps the argument that the
+  constructor stored in a mutable field, and the field is not generated a second time. It was generated again
+  whenever it held its type's default, so a generated `false`, `0` or `null` got a second draw: a `boolean`
+  filled through the constructor was `true` for three seeds in four, and `objectNullProbability(p)` left such a
+  field `null` with probability `p²`. A field that a parameter initialized (the nearest field with the
+  parameter's name and declared type, as for Bean Validation; the class is compiled with `-parameters`) now
+  keeps a generated default too, so the `boolean` is `true` for half of the seeds and the probability is `p`.
+  It is still generated after construction with `objectOverrideDefaultInitialization(true)`, by an override that
+  targets the field and did not give the argument, such as a field predicate override, and where the constructor
+  left it at its default although the argument was not. Only such fields change, and only for the seeds whose
+  argument is the default: with a seed the other members keep their values, and with a caller-owned `Random` the
+  later values of the sequence shift. Records, final fields and classes that a construction adapter builds were
+  never generated twice. `ObjectFaker.followConstructorArguments()` follows the same rule: a `null` argument stays
+  in its field, where a nested rule then builds the parent.
 
 ### Removed
 

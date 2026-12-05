@@ -2480,9 +2480,11 @@ class ObjectGeneratorTest {
         @DisplayName("a lenient constructor argument's fallback gives nothing back")
         void lenientConstructorArgumentFallbackGivesNothingBack() {
             List<GenerationFailureDiagnostic> diagnostics = new ArrayList<>();
+            // With objectOverrideDefaultInitialization the field is generated after its argument.
             ObjectGenerator<BooleanConstructorId> generator = new ObjectGenerator<>(
                     BooleanConstructorId.class,
                     unique("id")
+                            .objectOverrideDefaultInitialization(true)
                             .objectIgnoreErrors(true)
                             .generationFailureListener(diagnostics::add)
                             .build());
@@ -2522,9 +2524,11 @@ class ObjectGeneratorTest {
         @DisplayName("a lenient fallback equal to an earlier value gives that value nothing back")
         void lenientFallbackEqualToAnEarlierValueGivesNothingBack() {
             List<GenerationFailureDiagnostic> diagnostics = new ArrayList<>();
+            // With objectOverrideDefaultInitialization the field is generated after its argument.
             ObjectGenerator<ZeroConstructorId> generator = new ObjectGenerator<>(
                     ZeroConstructorId.class,
                     unique("id")
+                            .objectOverrideDefaultInitialization(true)
                             .objectIgnoreErrors(true)
                             .generationFailureListener(diagnostics::add)
                             .build());
@@ -2715,14 +2719,17 @@ class ObjectGeneratorTest {
         @Test
         @DisplayName("a default name keeps a constructor argument's value when its field is generated again")
         void defaultNameKeepsAConstructorArgumentsValue() {
-            ObjectGenerator<BooleanConstructorId> own = new ObjectGenerator<>(
-                    BooleanConstructorId.class,
-                    GeneratorConfig.builder().seed(1L).build());
+            // With objectOverrideDefaultInitialization the field is generated after its argument, and takes the
+            // second of the two values.
+            GeneratorConfig config = GeneratorConfig.builder()
+                    .seed(1L)
+                    .objectOverrideDefaultInitialization(true)
+                    .build();
+            ObjectGenerator<BooleanConstructorId> own = new ObjectGenerator<>(BooleanConstructorId.class, config);
             own.generate();
             assertThrows(ObjectGenerationException.class, own::generate);
 
-            ObjectGenerator<InheritedFlagChild> inherited = new ObjectGenerator<>(
-                    InheritedFlagChild.class, GeneratorConfig.builder().seed(1L).build());
+            ObjectGenerator<InheritedFlagChild> inherited = new ObjectGenerator<>(InheritedFlagChild.class, config);
             inherited.generate();
             assertThrows(ObjectGenerationException.class, inherited::generate);
         }

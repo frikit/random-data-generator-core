@@ -701,7 +701,8 @@ final class FixtureRuleAnalysis {
                 recordRoutes(type, prefix);
             }
             // With followConstructorArguments, what each constructor argument left null, by name: the constructor
-            // stores it in the field of that name, which generation may fill again afterwards.
+            // stores it in the field of that name, which generation fills again only where a setting or an
+            // override says so.
             Map<String, Set<String>> storedArguments = new HashMap<>();
             for (Member member : members(type, !(populating && prefix.isEmpty()))) {
                 // A constructor argument, a record component's too, may be replaced by the constructor, unless
@@ -711,14 +712,12 @@ final class FixtureRuleAnalysis {
                 String path = prefix + member.name() + ".";
                 Set<String> stored = argument ? null : storedArguments.get(member.name());
                 if (stored != null) {
-                    // Generation fills the field again where the constructor stored the default, as it fills a
-                    // field that holds its default, and where objectOverrideDefaultInitialization, a field or
+                    // Generation fills the field again where objectOverrideDefaultInitialization, a field or
                     // predicate override or a root rule says so; then what the argument left is gone. Otherwise,
-                    // with a @Randomizer too, the field keeps the argument.
+                    // with a @Randomizer too, the field keeps the argument, a null one as well.
                     Field field = Objects.requireNonNull(member.field(), "a field member");
                     if (!isGenerated(member)
-                            || !(stored.contains(path)
-                                    || config.isOverrideDefaultInitialization()
+                            || !(config.isOverrideDefaultInitialization()
                                     || overridesField(member.owner(), member.name(), field)
                                     || installedKeys.contains(key(member.owner(), member.name())))) {
                         continue;
@@ -1050,7 +1049,7 @@ final class FixtureRuleAnalysis {
                 for (Field field : declared) {
                     int modifiers = field.getModifiers();
                     // With followConstructorArguments, a field holds what the constructor stored for the argument of
-                    // its name, which generation fills again if it is the default.
+                    // its name, which generation leaves there unless a setting or an override fills it again.
                     if (!Modifier.isStatic(modifiers)
                             && !Modifier.isFinal(modifiers)
                             && (generationFills(type, field)
