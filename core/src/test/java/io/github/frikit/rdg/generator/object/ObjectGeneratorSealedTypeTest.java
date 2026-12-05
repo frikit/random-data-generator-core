@@ -588,8 +588,8 @@ class ObjectGeneratorSealedTypeTest {
                 ObjectGenerationException.class,
                 () -> new ObjectGenerator<>(JdkSealedHolder.class, seeded(1L)).generate());
 
-        assertEquals(
-                "No generator is registered for the declared type",
+        assertTrue(
+                failure.getCause().getMessage().startsWith("No generator is registered for the declared type;"),
                 failure.getCause().getMessage());
     }
 

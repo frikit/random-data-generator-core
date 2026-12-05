@@ -59,6 +59,23 @@ its primitive default, the rest of the object is generated, and the `generationF
 `@FakeRange` that holds no value of its member's type, such as `@FakeRange(min = 5, max = 5)`, fails the same
 way, with `Could not apply @FakeRange at` the member's path.
 
+## Member types
+
+Besides primitives, their wrappers, `String`, the `java.time` types, `UUID`, `BigDecimal`, `BigInteger`,
+enums, arrays, `Optional`, nested objects and sealed types, a member may be a collection or a map:
+
+- `List<T>`, `Collection<T>` and `Iterable<T>` are an `ArrayList`, `Set<T>` is a `LinkedHashSet`, `Map<K, V>`
+  is a `LinkedHashMap`, and `Queue<T>` is an `ArrayDeque`; a sorted interface is a `TreeSet` or a `TreeMap`. A
+  concrete class, such as `LinkedList<T>`, is that class. Every one of them is mutable, so a test can add to
+  what it was given.
+- A `Locale` is one of the locales the library supports (`SupportedLocale`), and a `java.util.Currency` a
+  currency of the configured locale.
+
+Any other type that the engine cannot build, such as `Object`, `File` or an interface with no mapped
+implementation, fails with `Unsupported type at` the member's path, category `UNSUPPORTED_TYPE`, whose cause
+names the override that would give the member a value, such as `objectOverride(Order.class, "attachment",
+generator)` or `objectOverride(File.class, generator)`.
+
 ## Construction policy
 
 `SAFE_CONSTRUCTORS` is the default. It runs constructors instead of manufacturing partially

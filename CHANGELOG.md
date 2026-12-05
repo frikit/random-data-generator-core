@@ -162,6 +162,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   which is an explicit annotation rather than a field-name semantic: `@Fake("email") String contact` is an email
   address there too, where it was structural text. Its generators are built only for a type with a `@Fake`, from a
   seed derived by name, so the values of a type without one are unchanged.
+- A `Collection<T>` or `Iterable<T>` member is now generated as a mutable `ArrayList`, and a `java.util.Locale` and
+  a `java.util.Currency` member have built-in generators: a locale is one of the supported locales
+  (`SupportedLocale`), a currency one of the configured locale. Each of these failed as an unsupported type
+  before. Their values come from a source derived by name, so the other members of a seeded object keep theirs.
+  The cause of an unsupported-type failure now names the override that would give the member a value, such as
+  `objectOverride(Order.class, "attachment", generator)` or `objectOverride(File.class, generator)`.
+- **Changes generated objects, before 1.0.0:** a member declared as `List<T>` is now a mutable `ArrayList` and one
+  declared as `Map<K, V>` a mutable `LinkedHashMap`, as a `Set<T>` member already was a `LinkedHashSet`. They were
+  unmodifiable views, so a test that added to them threw `UnsupportedOperationException`. The elements and their
+  order are unchanged.
 
 ### Removed
 

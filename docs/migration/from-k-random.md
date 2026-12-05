@@ -129,6 +129,10 @@ UserProfile profile = Generators.ofObject(UserProfile.class, config).generate();
 
 Use `collectionSize(min, max)` to replace k-random's `collectionSizeRange(min, max)`. Use `objectOptionalEmptyProbability(...)` when you want some optional fields to become `Optional.empty()`.
 
+A `List`, `Collection` or `Iterable` field is an `ArrayList`, a `Set` a `LinkedHashSet` and a `Map` a
+`LinkedHashMap`, all of them mutable. A field of another JDK type with no built-in generator, such as `File`,
+fails with a message that names the `objectOverride` to register for it.
+
 ## Circular References And Object Depth
 
 random-data-generator detects recursive object graphs and bounds traversal with a max-depth setting. A member

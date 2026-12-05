@@ -32,6 +32,7 @@ import io.github.frikit.rdg.generator.failure.GenerationFailureContext;
 import io.github.frikit.rdg.generator.failure.GenerationOperation;
 import io.github.frikit.rdg.generator.finance.CurrencyGenerator;
 import io.github.frikit.rdg.generator.identifier.UuidGenerator;
+import io.github.frikit.rdg.generator.locale.SupportedLocale;
 import io.github.frikit.rdg.generator.location.CoordinatesGenerator;
 import io.github.frikit.rdg.generator.network.UriGenerator;
 import io.github.frikit.rdg.generator.network.UrlGenerator;
@@ -80,6 +81,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.NavigableSet;
@@ -239,6 +241,9 @@ final class FieldGeneratorResolver {
     private @Nullable SemanticStringGenerators structuralFakeStrings;
 
     private @Nullable Map<String, Map<Class<?>, Generator<?>>> structuralFakeTyped;
+
+    /** The built-in generators of types that are built on first use, such as {@link Locale}. */
+    private final Map<Class<?>, Generator<?>> lazyBuiltins = new HashMap<>();
 
     FieldGeneratorResolver(
             ObjectGeneratorConfig config,
@@ -754,6 +759,28 @@ final class FieldGeneratorResolver {
                 (key, seed) ->
                         buildProviderBackedSemanticGenerator(configWithSeed(config, seed), semanticRegistry, key),
                 () -> newStatusStringGenerator(configWithSeed(config, statusSeed)));
+    }
+
+    /**
+     * The built-in generator of a {@link Locale} or a {@link java.util.Currency}, built on its first use. A
+     * seeded resolver gives it a source of its own, derived by name, so that it shifts no other member's
+     * draws; an unseeded one draws on its own source, as every value it generates does.
+     */
+    private @Nullable Generator<?> lazyBuiltin(Class<?> rawType) {
+        if (rawType != Locale.class && rawType != java.util.Currency.class) {
+            return null;
+        }
+        return lazyBuiltins.computeIfAbsent(rawType, type -> {
+            Random source = generationSeed != null
+                    ? new Random(GenerationRecipe.deriveChildSeed(generationSeed, "built-in:" + type.getName()))
+                    : sequenceRandom;
+            if (type == Locale.class) {
+                // One of the locales the library supports, whose data is curated.
+                SupportedLocale[] locales = SupportedLocale.values();
+                return (Generator<Locale>) () -> locales[source.nextInt(locales.length)].locale();
+            }
+            return buildJavaCurrencyGenerator(generatorConfig, source);
+        });
     }
 
     /** Looks up a provider-backed semantic string generator by semantic key. */
@@ -1524,9 +1551,14 @@ final class FieldGeneratorResolver {
 
     // ── Array generation ──────────────────────────────────────────────────────
 
+    /** A {@code Collection} or {@code Iterable} member, which is generated as a mutable list. */
+    private static boolean isListLike(Class<?> rawType) {
+        return rawType == Collection.class || rawType == Iterable.class;
+    }
+
     private static @Nullable List<Object> toListType(Class<?> rawType, List<Object> values) {
-        if (rawType == List.class) {
-            return Collections.unmodifiableList(values);
+        if (rawType == List.class || isListLike(rawType)) {
+            return new ArrayList<>(values);
         }
         if (rawType == LinkedList.class) {
             return new LinkedList<>(values);
@@ -2274,6 +2306,9 @@ final class FieldGeneratorResolver {
 
         // ── 4. Built-in (primitives, wrappers, String, JSR-310, UUID, BigDecimal, BigInteger) ──
         var builtin = builtins.get(rawType);
+        if (builtin == null) {
+            builtin = lazyBuiltin(rawType);
+        }
         if (builtin != null) {
             GenerationReporter.builtIn(trace, rawType, config);
             return generateWithUniqueness(builtin, null, rawType, genericType, ownerType, fieldName, currentDepth);
@@ -2298,7 +2333,8 @@ final class FieldGeneratorResolver {
         if (Set.class.isAssignableFrom(rawType)
                 || List.class.isAssignableFrom(rawType)
                 || Queue.class.isAssignableFrom(rawType)
-                || Map.class.isAssignableFrom(rawType)) {
+                || Map.class.isAssignableFrom(rawType)
+                || isListLike(rawType)) {
             if (rawType.getClassLoader() == null) {
                 return generateContainer(
                         genericType, rawType, fieldName, ownerType, currentDepth, element, bvConstraints, trace);
@@ -2489,9 +2525,11 @@ final class FieldGeneratorResolver {
             }
         }
 
-        // ── 6c. List / Queue ──────────────────────────────────────────────────
-        if (List.class.isAssignableFrom(rawType) || Queue.class.isAssignableFrom(rawType)) {
-            Class<?> containerContract = List.class.isAssignableFrom(rawType) ? List.class : Queue.class;
+        // ── 6c. List / Queue, and a Collection or Iterable, which is generated as a list ──
+        if (List.class.isAssignableFrom(rawType) || Queue.class.isAssignableFrom(rawType) || isListLike(rawType)) {
+            Class<?> containerContract = List.class.isAssignableFrom(rawType)
+                    ? List.class
+                    : Queue.class.isAssignableFrom(rawType) ? Queue.class : rawType;
             if (!hasResolvedArguments(genericType, containerContract)) {
                 return unsupported(trace, rawType, genericType, ownerType, fieldName, currentDepth);
             }
@@ -2511,9 +2549,10 @@ final class FieldGeneratorResolver {
                 els.add(value);
             }
             try {
-                Collection<Object> collection = List.class.isAssignableFrom(rawType)
-                        ? toListType(rawType, els)
-                        : toQueueType(rawType, elem, els);
+                Collection<Object> collection =
+                        Queue.class.isAssignableFrom(rawType) && !List.class.isAssignableFrom(rawType)
+                                ? toQueueType(rawType, elem, els)
+                                : toListType(rawType, els);
                 return collection != null
                         ? collection
                         : handleNonConstructibleCollection(rawType, genericType, ownerType, fieldName, currentDepth);
@@ -2591,9 +2630,6 @@ final class FieldGeneratorResolver {
                 cut ? null : sizeShortfall(map.size(), bvConstraints);
         if (shortfall != null) {
             return handleConstraintConflict(rawType, genericType, ownerType, fieldName, currentDepth, shortfall);
-        }
-        if (rawType == Map.class) {
-            return Collections.unmodifiableMap(map);
         }
         return map;
     }
@@ -2946,7 +2982,10 @@ final class FieldGeneratorResolver {
                 ownerType,
                 fieldName,
                 depth,
-                new UnsupportedOperationException("No generator is registered for the declared type"));
+                new UnsupportedOperationException("No generator is registered for the declared type; give the member"
+                        + " a value with objectOverride(" + ownerType.getSimpleName() + ".class, \"" + fieldName
+                        + "\", generator), or every member of its type with objectOverride("
+                        + rawType.getSimpleName() + ".class, generator)"));
     }
 
     private @Nullable Object handleUnsupportedType(

@@ -984,7 +984,7 @@ class ObjectGeneratorTest {
         @Test
         @DisplayName("unsupported JDK-typed field reports context in strict mode")
         void jdkTypeFieldIsUnsupported() {
-            assertUnsupportedTypeFailure(WithJdkTypeField.class, "locale", java.util.Locale.class);
+            assertUnsupportedTypeFailure(WithJdkTypeField.class, "file", java.io.File.class);
         }
 
         @Test
@@ -998,7 +998,7 @@ class ObjectGeneratorTest {
         void lenientUnsupportedFieldsAreNull() throws ReflectiveOperationException {
             assertUnsupportedTypeFallback(WithInterfaceField.class, "runner");
             assertUnsupportedTypeFallback(WithAbstractField.class, "base");
-            assertUnsupportedTypeFallback(WithJdkTypeField.class, "locale");
+            assertUnsupportedTypeFallback(WithJdkTypeField.class, "file");
             assertUnsupportedTypeFallback(WithObjectField.class, "value");
         }
 
@@ -1254,7 +1254,7 @@ class ObjectGeneratorTest {
 
         static class WithJdkTypeField {
 
-            java.util.Locale locale;
+            java.io.File file;
         }
 
         static class WithObjectField {
@@ -1605,12 +1605,15 @@ class ObjectGeneratorTest {
 
         record RequiredBagTop(RequiredBagOwner mid) {}
 
-        record NullableOwner(Leaf leaf, Collection<String> values, Bag bag, Shape shape, Object anything) {}
+        /** A collection interface of the application, which generation has no implementation of. */
+        interface Strings extends Collection<String> {}
+
+        record NullableOwner(Leaf leaf, Strings values, Bag bag, Shape shape, Object anything) {}
 
         record NullableTop(NullableOwner mid) {}
 
         record SizedOwner(
-                @Size(min = 1) Collection<String> values,
+                @Size(min = 1) Strings values,
                 @Size(min = 1) Bag bag) {}
 
         record SizedTop(SizedOwner mid) {}
@@ -1623,11 +1626,11 @@ class ObjectGeneratorTest {
 
         record RequiredShapeTop(RequiredShapeOwner mid) {}
 
-        record RequiredInterfaceCollectionOwner(@NotNull Collection<String> values) {}
+        record RequiredInterfaceCollectionOwner(@NotNull Strings values) {}
 
         record RequiredInterfaceCollectionTop(RequiredInterfaceCollectionOwner mid) {}
 
-        record NotEmptyInterfaceCollectionOwner(@NotEmpty Collection<String> values) {}
+        record NotEmptyInterfaceCollectionOwner(@NotEmpty Strings values) {}
 
         record NotEmptyInterfaceCollectionTop(NotEmptyInterfaceCollectionOwner mid) {}
 
@@ -1810,11 +1813,11 @@ class ObjectGeneratorTest {
             assertUnsupportedFailure(
                     RequiredInterfaceCollectionTop.class,
                     "RequiredInterfaceCollectionTop.mid.values",
-                    "java.util.Collection<java.lang.String>");
+                    Strings.class.getTypeName());
             assertUnsupportedFailure(
                     NotEmptyInterfaceCollectionTop.class,
                     "NotEmptyInterfaceCollectionTop.mid.values",
-                    "java.util.Collection<java.lang.String>");
+                    Strings.class.getTypeName());
             assertUnsupportedFailure(RequiredObjectTop.class, "RequiredObjectTop.mid.anything", "java.lang.Object");
         }
 
