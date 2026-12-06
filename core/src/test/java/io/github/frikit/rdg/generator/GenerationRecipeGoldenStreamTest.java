@@ -36,7 +36,7 @@ class GenerationRecipeGoldenStreamTest {
     @Test
     void objectGoldenStream() {
         assertEquals(
-                new GoldenPerson("OnpnCq", 2_104_905_691),
+                new GoldenPerson("HnWNsS", -2_007_032_459),
                 new ObjectGenerator<>(GoldenPerson.class, CONFIG).generate());
     }
 
@@ -46,7 +46,7 @@ class GenerationRecipeGoldenStreamTest {
         fields.put("id", context -> context.random().nextInt(1_000));
         fields.put("active", context -> context.random().nextBoolean());
         assertEquals(
-                List.of(Map.of("id", 515, "active", true), Map.of("id", 978, "active", false)),
+                List.of(Map.of("id", 564, "active", true), Map.of("id", 742, "active", false)),
                 new Schema(CONFIG, fields).nextRecords(2));
     }
 

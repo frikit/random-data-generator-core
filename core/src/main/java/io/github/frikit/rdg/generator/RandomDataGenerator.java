@@ -55,10 +55,9 @@ import org.jspecify.annotations.Nullable;
  */
 public final class RandomDataGenerator {
 
-    // The prefix of each method's stream key, from which its seed is derived. It keeps the kRandom value so
-    // that a seeded method gives the same values as in kRandom 4.1.0, as generators do; generated objects
-    // do not. Changing it changes every seeded value of these methods.
-    private static final String KIND_STREAM_PREFIX = "krandom.";
+    // The prefix of each method's stream key, from which its seed is derived. Changing it changes every seeded
+    // value of these methods.
+    private static final String KIND_STREAM_PREFIX = "rdg.";
     private static final Pattern NATIONAL_ID_SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}]");
 
     private final GeneratorConfig config;
@@ -126,10 +125,9 @@ public final class RandomDataGenerator {
      * each draw fresh randomness. Equal names give equal streams, so build each generator once and
      * keep it.
      *
-     * <p>Names that start with {@code krandom.} are the session's own: each method draws from a stream
-     * named {@code krandom.} and its kind of value, such as {@code krandom.firstName} for
-     * {@link #firstName()}, a prefix kept from kRandom so that a seed gives the values of kRandom
-     * 4.1.0's session methods. A stream of your own under such a name repeats a method's values, so
+     * <p>Names that start with {@code rdg.} are the session's own: each method draws from a stream
+     * named {@code rdg.} and its kind of value, such as {@code rdg.firstName} for
+     * {@link #firstName()}. A stream of your own under such a name repeats a method's values, so
      * pick another name.
      *
      * @param name a stable, non-blank, single-line stream name

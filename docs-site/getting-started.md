@@ -192,7 +192,8 @@ locale)` is the short form when dates may follow the system clock, and
 `NationalIdSafetyPolicy.REALISTIC_UNCLASSIFIED` on the configuration allows `nationalId()`.
 `postalCode()` and `city()` draw separately; `postalLocality()` gives a city with one of its own postal
 codes, in a locale with [postal places]({{ '/guides/locale-aware-data/' | relative_url }}#coherent-addresses). For any
-other generator, build it from `fake.streamConfig("name")` so it gets a stream of its own.
+other generator, build it from `fake.streamConfig("name")` so it gets a stream of its own. Names that start
+with `rdg.` are the session's own, such as `rdg.firstName` for `firstName()`, so pick another name.
 
 ## See also
 

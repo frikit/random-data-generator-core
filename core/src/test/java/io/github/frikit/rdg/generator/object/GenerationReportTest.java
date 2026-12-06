@@ -57,7 +57,7 @@ class GenerationReportTest {
         assertEquals(GenerationStep.SEMANTIC, email.step());
         assertEquals("email", email.generator());
         assertEquals(SeedSource.DERIVED_STREAM, email.seedSource());
-        assertEquals(Optional.of("rdg-recipe/v3"), email.recipeFormat());
+        assertEquals(Optional.of("rdg-recipe/v4"), email.recipeFormat());
         assertEquals(List.of("object.semantic-mode", "email.domain-policy", "network.safety-policy"), email.settings());
         assertEquals("TEST_SAFE_RESERVED", email.safetyPolicies().get("network.safety-policy"));
         assertEquals("TEST_SAFE_RESERVED_DOMAINS", email.safetyPolicies().get("email.domain-policy"));

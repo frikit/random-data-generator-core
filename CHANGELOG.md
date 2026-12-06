@@ -40,18 +40,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   generation fills, as a generated object or a member of one, takes other seeded values, because the streams of
   its components follow its class name. The IP generators keep their names (`IPGenerator`, `ofIP()`).
 - Renamed contracts: the built-in data resources are under `rdg/` instead of `krandom/`, a local data pack's
-  manifest is `rdg-data-pack.properties`, a recipe's format is `rdg-recipe` (version `v3`, below), a schema export's
+  manifest is `rdg-data-pack.properties`, a recipe's format is `rdg-recipe` (version `v4`, below), a schema export's
   safety extension is `x-rdg-safety`, and the system property that supplies a development build's library version
   is `rdg.version`. kRandom data packs and schema exports use the old names and need the new ones.
-- A seed gives generators and `RandomDataGenerator` methods the same values as in kRandom 4.1.0: the seed
-  derivation and stream keys are unchanged. Generated objects can take other values than in kRandom 4.1.0: object
-  generation derives every member's stream and every semantic provider's seed by name (see `ObjectFieldStreamPolicy`
-  under Removed), and a member's stream follows its owner's class name, which is in `io.github.frikit.rdg` for the
-  library's own records (`AddressInfo`, `PersonInfo`, `PostalLocality`, `CountryCodes` and the other `*Info`
-  records).
+- **Breaking, before 1.0.0, changes every seeded value that comes from a derived stream:** every derived seed
+  passes once through the SplitMix64 finalizer after its FNV-1a 64 hash, so streams whose names differ only in
+  their last character draw independent values. Before, such siblings correlated: the first `nextDouble()` of the
+  child streams `x` and `y`, or `item10` and `item11`, of one seed had a correlation of about -0.36 over many seeds,
+  and the text seeds `run-<n>-a` and `run-<n>-b` about -0.21; now both are within noise of zero. This applies to
+  `GenerationRecipe.deriveChildSeed` and so to `GeneratorConfig.forChildStream`, `GenerationRecipe.childRandom` and
+  every composite generator's child generators, to `GeneratorConfig.deriveSeed` and so to `seed(String)`, whose
+  derivation is now `fnv1a64-splitmix64-v1` (`GeneratorConfig.STRING_SEED_DERIVATION`, was `fnv1a64-v1`), to every
+  `RandomDataGenerator` method and `streamConfig` stream, to every column and nested member of a seeded `Schema`,
+  and to every member of a generated object. The seed a configuration reports is unchanged; a child's children
+  derive from the child's finalized seed. A generator that draws only from its own numeric seed, such as
+  `IntGenerator` or `CityGenerator`, keeps its values, and so the values of kRandom 4.1.0; everything above takes
+  other values than kRandom 4.1.0 did. Tests that pin such values need the new ones. For example:
+  - `GeneratorConfig.deriveSeed("phase2-seed")`: `5324094342740825832` before, `2983896381251625077` now.
+  - `new EmailGenerator(GeneratorConfig.builder().seed(42L).build()).generateCompanyEmail()`:
+    `aharris@advancedassociatesco.test` before, `hpeterson@advancedmanagementcorp.test` now.
+  - `new ProductInfoGenerator(GeneratorConfig.builder().locale(Locale.US).seed(42L).build()).generate().name()`:
+    `Premium Cotton Shoes` before, `Sleek Steel Table` now.
+- **Breaking, before 1.0.0, changes every seeded value of `RandomDataGenerator`:** each method draws from a stream
+  named `rdg.` and its kind of value, such as `rdg.firstName`, instead of `krandom.firstName`, and
+  `RandomDataGenerator.streamConfig` reserves names that start with `rdg.` for the session's own streams. A stream of
+  your own named `krandom.<kind>` no longer repeats a method's values. For example,
+  `RandomDataGenerator.seeded("pins", Locale.US).postalLocality()` gives Richardson, Texas 75081 with the
+  `krandom.` prefix and Virginia Beach, Virginia 23452 now (it gave Pasadena, Texas 77505 before every derived seed
+  was finalized).
+- **Breaking, before 1.0.0:** a recipe is `rdg-recipe/v4`, because the same `v3` recipe would replay with other
+  values. A `v3` recipe is rejected with `Unsupported recipe version: v3. This release replays rdg-recipe/v4 recipes
+  only`, before its `seed-text`, whose seed has changed, is checked. Record it again with this release.
+- Generated objects can take other values than in kRandom 4.1.0: object generation derives every member's stream
+  and every semantic provider's seed by name (see `ObjectFieldStreamPolicy` under Removed), and a member's stream
+  follows its owner's class name, which is in `io.github.frikit.rdg` for the library's own records (`AddressInfo`,
+  `PersonInfo`, `PostalLocality`, `CountryCodes` and the other `*Info` records).
 - A kRandom recipe (format `krandom-recipe`, any version) is rejected with a message that says it replays only
   with the kRandom release its `library-version` line names; it is not converted. An `rdg-recipe` of any version
-  but `v3`, `v2` included, is rejected as unsupported.
+  but `v4`, `v3` and `v2` included, is rejected as unsupported.
 - The Jackson, JUnit and Spring Boot modules move to `random-data-generator-java`, and the Kotlin DSL and Kotest
   modules to `random-data-generator-kotlin`. The guides of the Java modules use that repository's names: `RdgExtension`,
   `@RdgSeed`, `RdgJackson`, `RdgJacksonModule`, `RdgObjectFakerFactory`, `RdgProviderCustomizer`, `@RdgTest`, the
@@ -245,7 +271,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `generateMonth`, `generateMonthName`, `past`, `future`, `between`). No seeded value changes.
 - **Changes seeded values, before 1.0.0:** a generated `ProductInfo` is of one product. `CommerceGenerator.generateProductInfo()`
   draws one adjective, one material and one product, writes the name and the description from them and gives that
-  material as `material`: for seed 42 in `en_US`, `Premium Cotton Shoes`, `Premium Shoes in blue.` and `Cotton`.
+  material as `material`: for seed 42 in `en_US`, a `ProductInfoGenerator` gives `Sleek Steel Table`,
+  `Sleek Table in black.` and `Steel`.
   The name, the description and the material were three separate draws, so the record named one product,
   described another and listed a material that was not the one in the name: `Premium Cotton Shoes` beside
   `A Sleek Shoes in silver.`. The description, the category and, where it differed, the material of every seeded

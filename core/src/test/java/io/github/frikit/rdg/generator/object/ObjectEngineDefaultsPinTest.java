@@ -101,26 +101,26 @@ class ObjectEngineDefaultsPinTest {
                         PLAIN_FIRST,
                         PLAIN_SECOND,
                         // A root rule: only its member changes.
-                        "EVWEkr|X|54|naomi_ramos@example.org|7328 Broadway Ln/Berkeley/1478226111",
-                        "EbdmcM|X|20|elizabeth.hall@example.org|9962 Adams Ln/Cary/-1022329198",
+                        "cnMddtHlJHLIMz|X|43|myers.steven@example.org|2944 Spring Hwy/Chesapeake/-1034358474",
+                        "iVVHkycjsGOmWaZpw|X|18|long.alexandra@example.net|8937 Walnut Plz/San Bernardino/836368620",
                         // A root ignore: only its member changes, as with a root rule.
-                        "EVWEkr|null|54|naomi_ramos@example.org|7328 Broadway Ln/Berkeley/1478226111",
-                        "EbdmcM|null|20|elizabeth.hall@example.org|9962 Adams Ln/Cary/-1022329198",
+                        "cnMddtHlJHLIMz|null|43|myers.steven@example.org|2944 Spring Hwy/Chesapeake/-1034358474",
+                        "iVVHkycjsGOmWaZpw|null|18|long.alexandra@example.net|8937 Walnut Plz/San Bernardino/836368620",
                         // A dependent rule: only its member changes.
-                        "EVWEkr|X|54|naomi_ramos@example.org|7328 Broadway Ln/Berkeley/1478226111",
-                        "EbdmcM|X|20|elizabeth.hall@example.org|9962 Adams Ln/Cary/-1022329198",
+                        "cnMddtHlJHLIMz|X|43|myers.steven@example.org|2944 Spring Hwy/Chesapeake/-1034358474",
+                        "iVVHkycjsGOmWaZpw|X|18|long.alexandra@example.net|8937 Walnut Plz/San Bernardino/836368620",
                         // A nested rule: only its member changes.
-                        "EVWEkr|rEcDCWZJcizPNSfstgZT|54|naomi_ramos@example.org|7328 Broadway Ln/C/1478226111",
-                        "EbdmcM|FtreFAAaCEhpdYK|20|elizabeth.hall@example.org|9962 Adams Ln/C/-1022329198"),
+                        "cnMddtHlJHLIMz|zMRLdwhDudbvBvbAPtfP|43|myers.steven@example.org|2944 Spring Hwy/C/-1034358474",
+                        "iVVHkycjsGOmWaZpw|puCXVlM|18|long.alexandra@example.net|8937 Walnut Plz/C/836368620"),
                 values);
     }
 
     /** The first two members that seed 42 gives with no rule. */
     static final String PLAIN_FIRST =
-            "EVWEkr|rEcDCWZJcizPNSfstgZT|54|naomi_ramos@example.org|7328 Broadway Ln/Berkeley/1478226111";
+            "cnMddtHlJHLIMz|zMRLdwhDudbvBvbAPtfP|43|myers.steven@example.org|2944 Spring Hwy/Chesapeake/-1034358474";
 
     static final String PLAIN_SECOND =
-            "EbdmcM|FtreFAAaCEhpdYK|20|elizabeth.hall@example.org|9962 Adams Ln/Cary/-1022329198";
+            "iVVHkycjsGOmWaZpw|puCXVlM|18|long.alexandra@example.net|8937 Walnut Plz/San Bernardino/836368620";
 
     /** The report of a {@link Shipment} for seed 42: each object after its members. */
     static final List<String> SHIPMENT_REPORT = List.of(
@@ -161,10 +161,10 @@ class ObjectEngineDefaultsPinTest {
     @Test
     @DisplayName("a root rule and a root ignore drop the recipe from the report, other rules keep it")
     void rootRulesDropTheRecipe() {
-        Optional<String> v3 = Optional.of("rdg-recipe/v3");
+        Optional<String> recipe = Optional.of("rdg-recipe/v4");
         Function<Member, String> dependent = member -> "X";
 
-        assertEquals(List.of(v3), recipeFormats(config -> new ObjectFaker<>(Member.class, config)));
+        assertEquals(List.of(recipe), recipeFormats(config -> new ObjectFaker<>(Member.class, config)));
         assertEquals(
                 List.of(Optional.empty()),
                 recipeFormats(config -> new ObjectFaker<>(Member.class, config).ruleFor("nickname", () -> "X")));
@@ -172,10 +172,10 @@ class ObjectEngineDefaultsPinTest {
                 List.of(Optional.empty()),
                 recipeFormats(config -> new ObjectFaker<>(Member.class, config).ignore("nickname")));
         assertEquals(
-                List.of(v3),
+                List.of(recipe),
                 recipeFormats(config -> new ObjectFaker<>(Member.class, config).ruleFor("nickname", dependent)));
         assertEquals(
-                List.of(v3),
+                List.of(recipe),
                 recipeFormats(config -> new ObjectFaker<>(Member.class, config).ruleFor("address.city", () -> "C")));
     }
 

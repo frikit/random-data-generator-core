@@ -80,41 +80,41 @@ class ChildStreamsTest {
      * ({@code generateCompanyEmail}, the middle-name methods and {@code generatePriceTag}).
      */
     private static final Map<String, String> FINGERPRINTS = Map.ofEntries(
-            Map.entry("sentence", "ef455c60ad7bd1c55e42c413"),
-            Map.entry("word", "a947c592410a2cd4721ce768"),
-            Map.entry("paragraph", "729efacb53f219cd2e44928b"),
-            Map.entry("offsetDateTime", "c6bf5ecd053c16335541ea34"),
-            Map.entry("url", "945da45b66cfe8ec36823c70"),
-            Map.entry("uri", "d6f3ceb244a25781a90ab489"),
-            Map.entry("hostname", "140af7f858e34fa1674516f8"),
-            Map.entry("companyEmail", "298d21c091a492eda9706aa6"),
-            Map.entry("fullName", "f50583b2b93d58ed6df426f5"),
-            Map.entry("avatarUrl", "2821714eeab54a71be97163d"),
-            Map.entry("username", "400f9408368e35a7aecf65a7"),
-            Map.entry("socialProfile", "10d757591832cff3040a753b"),
-            Map.entry("middleName", "9ea3d7c9b397f2429bd6499b"),
-            Map.entry("addressInfo", "3faf7240ef852e9c91f27722"),
+            Map.entry("sentence", "64abacdb3f6afed522bc2a9d"),
+            Map.entry("word", "adc4ec7aa976ab81bbd6d336"),
+            Map.entry("paragraph", "469209304a7f050d2229d362"),
+            Map.entry("offsetDateTime", "a9d33250661222f4ed3143ca"),
+            Map.entry("url", "cdaf38180c4d3a597fba4bb6"),
+            Map.entry("uri", "0b4b67328d1e4f809e82f3d6"),
+            Map.entry("hostname", "896df11b46aa658a8d53a586"),
+            Map.entry("companyEmail", "8141756fbe56c0b518c8b14c"),
+            Map.entry("fullName", "03cdf4d426c2395530e873bc"),
+            Map.entry("avatarUrl", "d6a8fa4ff127ea3c4f2148c7"),
+            Map.entry("username", "4cb90653b62915c655352971"),
+            Map.entry("socialProfile", "373641318bcfe27fd2c78e8f"),
+            Map.entry("middleName", "2deaf66fca7f043b6d34c365"),
+            Map.entry("addressInfo", "586fc2c3333aaa839e2bf137"),
             Map.entry("commerce", "17ce302ae4e7a1fb4764c2b5"),
-            Map.entry("email", "26b800511dedab89fbf82b61"),
-            Map.entry("orderInfo", "dc1ede7881ab8949b44035bf"),
-            Map.entry("contactInfo", "045743f457119e34ef0a942d"),
+            Map.entry("email", "62660ba67619d76ffeb8398e"),
+            Map.entry("orderInfo", "91619a44abc42cb7bb7484bb"),
+            Map.entry("contactInfo", "ed05ccbb47ce064962f1a303"),
             Map.entry("streetAddress", "1ec7f4fed1d423cc422b036d"),
-            Map.entry("personInfo", "00e3fbd744e7620c2711890e"),
-            Map.entry("shipmentInfo", "ed99f4f707b8d215443bc1cc"),
-            Map.entry("profile", "8a030d005a463f3396e0a61a"),
-            Map.entry("filePath", "27bbf3aa053cd6477449445a"),
-            Map.entry("productInfo", "681d7a63cb86419d058c0883"),
-            Map.entry("jobInfo", "8e65091f58b496238fafc2a5"),
-            Map.entry("invoiceInfo", "b16bbc5f09a5bfeeeb239f89"),
-            Map.entry("companyInfo", "4a8348e0011ca4dd46fa9b87"),
-            Map.entry("simpleProfile", "bbe06d5e09be6535ea4af6ed"),
-            Map.entry("bankInfo", "9c88d6bdeb31db31dd24e3ad"),
-            Map.entry("paymentInfo", "ce29172be61611a5384e88aa"),
-            Map.entry("creditCardInfo", "c9a336712de7a0bbbabae13a"),
-            Map.entry("fullNameWithMiddle", "dc81d22e69c6347ef888b1a8"),
-            Map.entry("fullNameWithInitial", "f30b2286d04ef39834028be2"),
-            Map.entry("emailCompany", "6ceac5f8372f721ffa9605ba"),
-            Map.entry("priceTag", "2616c2999ecdf06951a2d7d5"));
+            Map.entry("personInfo", "da32d960c3701f897eded4c0"),
+            Map.entry("shipmentInfo", "77361488d05fb28ddab32477"),
+            Map.entry("profile", "09cdf19f05e6f51263227554"),
+            Map.entry("filePath", "eed926571d77af1192c39cef"),
+            Map.entry("productInfo", "e16e74dc226fa2eb1105385e"),
+            Map.entry("jobInfo", "6e532232e81b93b930b257dd"),
+            Map.entry("invoiceInfo", "f4eee33453942be32a01a1c9"),
+            Map.entry("companyInfo", "29fd449d119b1b87370ca3cb"),
+            Map.entry("simpleProfile", "43d9cc887810552df525b2bb"),
+            Map.entry("bankInfo", "bf443d913ad5632f58bd3dec"),
+            Map.entry("paymentInfo", "33c85fab30741b9e496a7b20"),
+            Map.entry("creditCardInfo", "31193154256f8d8b72804be2"),
+            Map.entry("fullNameWithMiddle", "1882f3d90ef17ad87a370d1e"),
+            Map.entry("fullNameWithInitial", "ed7e80780d19bde5191f9dc4"),
+            Map.entry("emailCompany", "5a6167d47c30cf582d4dc520"),
+            Map.entry("priceTag", "cebf97fb1a2db738cb0e27ed"));
 
     @Test
     @DisplayName("composites keep their seeded output")
@@ -128,9 +128,9 @@ class ChildStreamsTest {
         GeneratorConfig config = baseConfig().build();
         PaymentInfo payment = new PaymentInfoGenerator(config).generate();
 
-        assertEquals("PAY-7DC1F9C37F29", payment.paymentNumber());
-        assertEquals("INV-F852387C7D39", payment.invoiceNumber());
-        assertEquals("ORD-B9D4F25FCB19", payment.orderNumber());
+        assertEquals("PAY-73BC8B6E0CBC", payment.paymentNumber());
+        assertEquals("INV-CB5B20EA2B3F", payment.invoiceNumber());
+        assertEquals("ORD-826C9A520C89", payment.orderNumber());
         assertNotEquals(suffix(payment.paymentNumber()), suffix(payment.invoiceNumber()));
         assertNotEquals(suffix(payment.paymentNumber()), suffix(payment.orderNumber()));
         assertNotEquals(suffix(payment.invoiceNumber()), suffix(payment.orderNumber()));

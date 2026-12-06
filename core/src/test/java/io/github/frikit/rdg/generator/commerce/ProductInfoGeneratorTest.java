@@ -86,16 +86,16 @@ class ProductInfoGeneratorTest {
         ProductInfoGenerator generator = new ProductInfoGenerator(
                 GeneratorConfig.builder().locale(Locale.US).seed(42L).build());
         ProductInfo first = generator.generate();
-        assertEquals("Premium Cotton Shoes", first.name());
-        assertEquals("Premium Shoes in blue.", first.description());
-        assertEquals("Toys", first.category());
-        assertEquals("Cotton", first.material());
+        assertEquals("Sleek Steel Table", first.name());
+        assertEquals("Sleek Table in black.", first.description());
+        assertEquals("Outdoors", first.category());
+        assertEquals("Steel", first.material());
 
         ProductInfo second = generator.generate();
-        assertEquals("Ergonomic Concrete Watch", second.name());
-        assertEquals("Ergonomic Watch in red.", second.description());
-        assertEquals("Home", second.category());
-        assertEquals("Concrete", second.material());
+        assertEquals("Premium Granite Shoes", second.name());
+        assertEquals("Premium Shoes in silver.", second.description());
+        assertEquals("Electronics", second.category());
+        assertEquals("Granite", second.material());
     }
 
     @Test

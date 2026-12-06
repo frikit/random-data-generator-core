@@ -138,7 +138,7 @@ class SchemaParserNamedValueCopyTest {
             assertEquals(null, record.get("none"));
             picks.add(record.get("pick"));
         }
-        assertEquals(List.of("a", "c", "a", "a", "a", "d"), picks);
+        assertEquals(List.of("c", "a", "b", "c", "d", "b"), picks);
     }
 
     /** A document whose one column, {@code v}, has the schema given. */

@@ -67,7 +67,7 @@ and collection bounds, object settings, and safety and construction policies, so
 `rdg.*` generation property above is rejected next to it instead of silently overriding part of
 the recorded configuration. The error names each conflicting property; blank values count as unset.
 
-`rdg.recipe` must be a `rdg-recipe/v3` recipe. A `krandom-recipe` recipe, which kRandom wrote, fails at
+`rdg.recipe` must be a `rdg-recipe/v4` recipe. A `krandom-recipe` recipe, which kRandom wrote, fails at
 context startup: it replays only with the kRandom release that its `library-version` line names.
 
 Invalid combinations fail at context startup with an actionable message: a recipe combined with any

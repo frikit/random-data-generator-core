@@ -70,12 +70,13 @@ class OrderInfoGeneratorTest {
                 .build());
         LocalDate earliest = LocalDate.MAX;
         LocalDate latest = LocalDate.MIN;
-        for (int i = 0; i < 3_000; i++) {
+        // 20,000 draws over 730 days miss a given day with a chance of about e^-27, so both ends are drawn.
+        for (int i = 0; i < 20_000; i++) {
             LocalDate orderedOn = generator.generate().orderedOn();
             earliest = orderedOn.isBefore(earliest) ? orderedOn : earliest;
             latest = orderedOn.isAfter(latest) ? orderedOn : latest;
         }
-        // From the same day two years earlier to yesterday: 730 days, both ends drawn.
+        // From the same day two years earlier to yesterday: 730 days.
         assertEquals(LocalDate.of(2024, 6, 15), earliest);
         assertEquals(LocalDate.of(2026, 6, 14), latest);
     }
@@ -108,8 +109,8 @@ class OrderInfoGeneratorTest {
                 .seed(42L)
                 .clock(clock)
                 .build());
-        assertEquals(LocalDate.of(2024, 9, 18), generator.generate().orderedOn());
-        assertEquals(LocalDate.of(2024, 10, 6), generator.generate().orderedOn());
+        assertEquals(LocalDate.of(2026, 2, 18), generator.generate().orderedOn());
+        assertEquals(LocalDate.of(2025, 5, 27), generator.generate().orderedOn());
     }
 
     @Test

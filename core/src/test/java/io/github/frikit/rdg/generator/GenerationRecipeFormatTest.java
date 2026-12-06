@@ -7,6 +7,7 @@ package io.github.frikit.rdg.generator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,11 +24,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * A recipe is {@code rdg-recipe/v3}. Any other recipe version, {@code v2} included, is rejected, and so is a line
+ * A recipe is {@code rdg-recipe/v4}. Any other recipe version, {@code v3} included, is rejected, and so is a line
  * this library does not read. A recipe that kRandom wrote, format {@code krandom-recipe}, is rejected with a message that says it replays
  * only with the kRandom release that wrote it.
  */
-@DisplayName("rdg-recipe/v3, other versions and kRandom recipes")
+@DisplayName("rdg-recipe/v4, other versions and kRandom recipes")
 class GenerationRecipeFormatTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-07-10T12:00:00Z"), ZoneOffset.UTC);
@@ -60,6 +61,25 @@ class GenerationRecipeFormatTest {
             setting.string.min=5
             """;
 
+    /**
+     * A recipe as the {@code v3} format wrote it for the text seed {@code checkout-flow}, whose numeric seed is the
+     * text's seed before every derived seed was finalized.
+     */
+    static final String V3_TEXT_SEED_RECIPE = """
+            format=rdg-recipe
+            recipe-version=v3
+            library-version=1.0.0-dev.0cd269f
+            algorithm=java.util.Random-v1
+            seed=6798234456136626260
+            seed-text=checkout-flow
+            locale=de-DE
+            clock-instant=2026-07-10T12%3A00%3A00Z
+            clock-zone=Z
+            profile=custom
+            construction-policy=safe-constructors
+            provider-dataset-version=builtin-v1
+            """;
+
     private static final String KRANDOM_REJECTION = "Unsupported format: krandom-recipe. kRandom wrote this recipe;"
             + " random-data-generator, which continues kRandom, names its recipes rdg-recipe and does not replay"
             + " kRandom recipes. A krandom-recipe recipe replays only with the kRandom release that its"
@@ -78,13 +98,13 @@ class GenerationRecipeFormatTest {
     }
 
     @Test
-    @DisplayName("a recipe is rdg-recipe/v3 and has no safety-policy label or unknown setting")
-    void writesV3() {
+    @DisplayName("a recipe is rdg-recipe/v4 and has no safety-policy label or unknown setting")
+    void writesV4() {
         GenerationRecipe recipe = seeded().getGenerationRecipe().orElseThrow();
 
-        assertEquals("v3", GenerationRecipe.RECIPE_VERSION);
-        assertEquals("v3", recipe.getRecipeVersion());
-        assertTrue(recipe.serialize().startsWith("format=rdg-recipe\nrecipe-version=v3\n"), recipe.serialize());
+        assertEquals("v4", GenerationRecipe.RECIPE_VERSION);
+        assertEquals("v4", recipe.getRecipeVersion());
+        assertTrue(recipe.serialize().startsWith("format=rdg-recipe\nrecipe-version=v4\n"), recipe.serialize());
         assertFalse(recipe.serialize().contains("\nsafety-policy="), recipe.serialize());
         for (String key : UNKNOWN_SETTINGS) {
             assertFalse(recipe.getSettings().containsKey(key), key);
@@ -92,11 +112,11 @@ class GenerationRecipeFormatTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"v1", "v2", "v4", "v99"})
+    @ValueSource(strings = {"v1", "v2", "v3", "v5", "v99"})
     @DisplayName("an rdg-recipe of another version is rejected, parsed or built in code")
     void otherVersionsAreRejected(String version) {
-        String recipe = serialized().replace("recipe-version=v3", "recipe-version=" + version);
-        String rejection = "Unsupported recipe version: " + version + ". This release replays rdg-recipe/v3 recipes"
+        String recipe = serialized().replace("recipe-version=v4", "recipe-version=" + version);
+        String rejection = "Unsupported recipe version: " + version + ". This release replays rdg-recipe/v4 recipes"
                 + " only: replay it with the release that wrote it, which its library-version line names, or record"
                 + " it again with this release.";
 
@@ -113,6 +133,25 @@ class GenerationRecipeFormatTest {
                                         .libraryVersion("1.0.0")
                                         .seed(1L)
                                         .build())
+                        .getMessage());
+    }
+
+    @Test
+    @DisplayName("a v3 recipe whose text seed gave another number is rejected for its version, not for its seed")
+    void v3TextSeedRecipeIsRejectedForItsVersion() {
+        assertEquals(
+                "Unsupported recipe version: v3. This release replays rdg-recipe/v4 recipes only: replay it with the"
+                        + " release that wrote it, which its library-version line names, or record it again with this"
+                        + " release.",
+                assertThrows(IllegalArgumentException.class, () -> GenerationRecipe.parse(V3_TEXT_SEED_RECIPE))
+                        .getMessage());
+        assertNotEquals(6798234456136626260L, GeneratorConfig.deriveSeed("checkout-flow"));
+        assertEquals(
+                "seedText must derive the configured seed",
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> GenerationRecipe.parse(
+                                        V3_TEXT_SEED_RECIPE.replace("recipe-version=v3", "recipe-version=v4")))
                         .getMessage());
     }
 

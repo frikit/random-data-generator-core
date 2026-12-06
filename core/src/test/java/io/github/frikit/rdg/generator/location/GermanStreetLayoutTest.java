@@ -51,14 +51,14 @@ class GermanStreetLayoutTest {
 
         assertEquals("Schlossanger 7389", streets.generate());
         assertEquals("Rosenstrasse 9180", streets.generate(false));
-        assertEquals("Kantgart. 1014, Konstanz, Baden-Württemberg 78462, Deutschland", streets.generateFullAddress());
+        assertEquals("Kantgart. 1014, Halle (Saale), Sachsen-Anhalt 06108, Deutschland", streets.generateFullAddress());
 
         AddressInfo info = new AddressInfoGenerator(config("de-DE")).generate();
-        assertEquals("Tulpenpfad 8680", info.street());
-        assertEquals("Tulpenpfad 8680, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland", info.address());
-        assertEquals("8680", info.streetNumber());
-        assertEquals("Tulpen", info.streetName());
-        assertEquals("Pfad", info.streetSuffix());
+        assertEquals("Blumenstr. 8101", info.street());
+        assertEquals("Blumenstr. 8101, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland", info.address());
+        assertEquals("8101", info.streetNumber());
+        assertEquals("Blumen", info.streetName());
+        assertEquals("Str.", info.streetSuffix());
     }
 
     @ParameterizedTest

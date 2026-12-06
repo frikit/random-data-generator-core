@@ -22,9 +22,11 @@ alter it. The user-facing policy is [VERSIONING.md](../../VERSIONING.md); this g
   and each generator built from the configuration, a source of its own, so such a change moves the values
   drawn after it from the same source. Either is a change of output, under the same rules as a seeded one,
   and a contract fix lists those later values too.
-- **Recipes.** A release replays a `rdg-recipe/v3` recipe that an earlier release of its major line
+- **Recipes.** A release replays a `rdg-recipe/v4` recipe that an earlier release of its major line
   wrote. `GenerationRecipe` is the format; `GeneratorConfig.getGenerationRecipe()` writes it.
-- **String seeds.** `fnv1a64-v1`, the derivation of a seed from text, never changes.
+- **String seeds and child streams.** `fnv1a64-splitmix64-v1`, the derivation of a seed from text, and the
+  derivation of a child stream's seed from its parent's seed and name, which recipe version `v4` fixes, never
+  change. Both are FNV-1a 64 followed by the SplitMix64 finalizer.
 - **Public API.** The public types and members of the packages `random-data-generator-core` exports. The
   integration modules of the `-java`, `-kotlin` and `-scala` repositories define their own. A minor or patch release only adds; removals and incompatible changes wait for a
   major release, after a deprecation in a minor release that names the replacement.
@@ -51,8 +53,10 @@ of its own. The usual causes:
   hashing. Use a `LinkedHashMap`, a sorted collection or a list.
 - **Changed defaults.** A new default for any `GeneratorConfig.Builder` setting changes output for
   everyone who did not set it.
-- **The hash.** FNV-1a is implemented in `GeneratorConfig`, `GenerationRecipe` and
-  `internal/StreamSeeds.java`. A change to any one of them changes seeds everywhere.
+- **The derivation.** `internal/StreamSeeds.java` holds the hash and its finalizer, which
+  `GeneratorConfig.deriveSeed`, `GenerationRecipe.deriveChildSeed` and `Schema` call. A change there changes
+  seeds everywhere. A new place that derives a seed calls it too, and finalizes exactly once: a hash state
+  handed out as a seed without `finish`, or finalized twice, gives other values than the recipe describes.
 
 Some values depend on the Java runtime rather than on random-data-generator: time-zone and locale data (TZDB, CLDR).
 `VERSIONING.md` documents these; do not try to pin them in tests. The catalog baseline below leaves them out.

@@ -14,6 +14,7 @@ import io.github.frikit.rdg.generator.network.NetworkSafetyPolicy;
 import io.github.frikit.rdg.generator.object.ObjectConstructionPolicy;
 import io.github.frikit.rdg.generator.user.IdentityDocumentSafetyPolicy;
 import io.github.frikit.rdg.generator.user.nationalid.NationalIdSafetyPolicy;
+import io.github.frikit.rdg.internal.StreamSeeds;
 import java.lang.module.ModuleDescriptor;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
@@ -43,8 +44,11 @@ import org.jspecify.annotations.Nullable;
  * #RECIPE_VERSION} uses {@value #ALGORITHM}; patch releases must preserve its child-stream and
  * {@link Random} behavior. A future algorithm change requires a new recipe version.
  *
- * <p>A recipe is {@code rdg-recipe/v3}: version {@code v3} derives every member stream and semantic provider
- * seed of a seeded object by name. A recipe of another version, such as {@code v2}, is rejected as unsupported.
+ * <p>A recipe is {@code rdg-recipe/v4}: version {@code v4} derives every named stream with
+ * {@link #deriveChildSeed(long, String)}, an FNV-1a 64 hash finished by the SplitMix64 finalizer, and every member
+ * stream and semantic provider seed of a seeded object by name. A recipe of another version is rejected as
+ * unsupported, with a message that names the version this release replays. Among them is {@code v3}, which
+ * derived the same streams without the finalizer, so its seeds would give other values here.
  * A recipe that kRandom wrote has the format {@code krandom-recipe}; it is rejected with a message that says it
  * replays only with the kRandom release that wrote it.
  *
@@ -68,12 +72,16 @@ public final class GenerationRecipe {
      * it: code compiled against one release keeps that release's value, even on a later release, until
      * it is compiled again.
      */
-    public static final String RECIPE_VERSION = "v3";
+    public static final String RECIPE_VERSION = "v4";
 
     /** The format name of a recipe that kRandom, which this library continues, wrote. */
     private static final String KRANDOM_FORMAT = "krandom-recipe";
 
-    /** Random algorithm and named-child derivation used by recipe version {@value #RECIPE_VERSION}. */
+    /**
+     * Random algorithm used by recipe version {@value #RECIPE_VERSION}: {@link Random}, seeded with the recipe's seed
+     * and with the seeds that {@link #deriveChildSeed(long, String)} derives. The derivation itself is part of the
+     * recipe version.
+     */
     public static final String ALGORITHM = "java.util.Random-v1";
 
     /** Version label for the built-in provider datasets shipped by this library line. */
@@ -97,9 +105,6 @@ public final class GenerationRecipe {
     private static final String SETTING_PREFIX = "setting.";
     /** No field names, because a setting cannot be blank. A name holds only letters and digits, so none is this. */
     private static final String NO_FIELD_NAMES = "-";
-
-    private static final long FNV1A_64_OFFSET_BASIS = 0xcbf29ce484222325L;
-    private static final long FNV1A_64_PRIME = 0x100000001b3L;
 
     private final String libraryVersion;
     private final String recipeVersion;
@@ -416,22 +421,20 @@ public final class GenerationRecipe {
      * <p>This is the low-level form of {@link #childRandom(String)} for internal generation
      * boundaries that already hold a deterministic parent seed.
      *
+     * <p>The seed is the FNV-1a 64 hash of the parent seed's eight bytes, lowest first, and the identity's UTF-8
+     * bytes, passed once through the SplitMix64 finalizer. The finalizer spreads every input bit over the whole
+     * seed, so identities that differ only in their last character, such as {@code item1} and {@code item2}, give
+     * seeds whose {@link Random} sequences do not correlate. A child of a child derives from the child's seed,
+     * the finished value this method returned.
+     *
      * @param parentSeed parent stream seed
      * @param streamIdentity non-blank structural stream identity
      * @return deterministic child seed
      */
     public static long deriveChildSeed(long parentSeed, String streamIdentity) {
         String identity = requireToken("streamIdentity", streamIdentity);
-        long hash = FNV1A_64_OFFSET_BASIS;
-        for (int shift = 0; shift < Long.SIZE; shift += Byte.SIZE) {
-            hash ^= (parentSeed >>> shift) & 0xffL;
-            hash *= FNV1A_64_PRIME;
-        }
-        for (byte value : identity.getBytes(StandardCharsets.UTF_8)) {
-            hash ^= value & 0xffL;
-            hash *= FNV1A_64_PRIME;
-        }
-        return hash;
+        return StreamSeeds.finish(
+                StreamSeeds.fold(StreamSeeds.start(parentSeed), identity.getBytes(StandardCharsets.UTF_8)));
     }
 
     private void applySettings(GeneratorConfig.Builder builder) {

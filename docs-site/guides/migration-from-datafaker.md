@@ -89,7 +89,7 @@ batch. For generated row-style data use `Field` + `Schema`; for existing objects
 
 DataFaker shares one `Random` across the whole faker instance. random-data-generator seeds
 per generator or per shared `GeneratorConfig`; string seeds are supported via
-a stable derivation (`GeneratorConfig.deriveSeed`, `fnv1a64-v1`). Tests
+a stable derivation (`GeneratorConfig.deriveSeed`, `fnv1a64-splitmix64-v1`). Tests
 should assert on shape, not exact values — see
 [VERSIONING.md](https://github.com/frikit/random-data-generator-core/blob/main/VERSIONING.md)
 for the seed-stability policy.

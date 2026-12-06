@@ -58,43 +58,43 @@ class SeededDefaultsPinsTest {
     static final List<String> LOCALES = List.of("de", "de-DE", "de-AT", "de-CH", "nl-NL", "en-US");
 
     static final String VALUES = """
-            company emails [aharris@advancedassociatesco.test, juliagarcia@advancedresourcesltd.test, edavis@alpharesourcescorp.test]
-            middle names [Caroline Hazel Tran, Steven Audrey Mitchell, Olivia Amanda Taylor, Carter L. Green, Stephanie J. Reyes, Hunter P. Bell]
-            session mnelson@example.org | Walter Ross
-            de street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Konstanz, Baden-Württemberg 78462, Deutschland
-            de info Tulpenpfad 8680 | Tulpenpfad 8680, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland
-            de schema [{street=Tannenhöhe 3876, email=waltervogt@example.net}, {street=Parkberg 1951, email=laura_becker@example.com}]
-            de session Beethovenring 7072
-            de object Leonie, Bismarckberg 4305, Domprom. 2356 | Oliver, Hafenpark 2174, Bismarckwall 9816
-            de-DE street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Konstanz, Baden-Württemberg 78462, Deutschland
-            de-DE info Tulpenpfad 8680 | Tulpenpfad 8680, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland
-            de-DE schema [{street=Tannenhöhe 3876, email=waltervogt@example.net}, {street=Parkberg 1951, email=laura_becker@example.com}]
-            de-DE session Beethovenring 7072
-            de-DE object Leonie, Mozartwall 7448, Domprom. 2356 | Oliver, Waldaue 2922, Bismarckwall 9816
-            de-AT street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Rostock, Baden-Württemberg 9342, Österreich
-            de-AT info Tulpenpfad 8680 | Tulpenpfad 8680, Oldenburg, Rheinland-Pfalz 9342, Österreich
-            de-AT schema [{street=Tannenhöhe 3876, email=waltervogt@example.net}, {street=Parkberg 1951, email=laura_becker@example.com}]
-            de-AT session Beethovenring 7072
-            de-AT object Leonie, Mozartwall 7448, Domprom. 2356 | Oliver, Waldaue 2922, Bismarckwall 9816
-            de-CH street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Rostock, Baden-Württemberg 9342, Schweiz
-            de-CH info Tulpenpfad 8680 | Tulpenpfad 8680, Oldenburg, Rheinland-Pfalz 9342, Schweiz
-            de-CH schema [{street=Tannenhöhe 3876, email=waltervogt@example.net}, {street=Parkberg 1951, email=laura_becker@example.com}]
-            de-CH session Beethovenring 7072
-            de-CH object Leonie, Mozartwall 7448, Domprom. 2356 | Oliver, Waldaue 2922, Bismarckwall 9816
-            nl-NL street 7389 Molenstraat pad | 9180 Dorpsstraat Plantsoen | 1014 Beatrixstraat erf, Reusel, GR 8649 ST, Nederland
-            nl-NL info 8680 Boslaan bn. | 8680 Boslaan bn., Helmond, DR 8649 ST, Nederland
-            nl-NL schema [{street=3876 Wilhelminastraat gr., email=mariusveenstra@example.net}, {street=1951 Stationsstraat wg., email=charlotte_vanschaik@example.com}]
-            nl-NL session 7072 Hoofdstraat wg.
-            nl-NL object Linda, 7448 Julianastraat pad, 2356 Eikenlaan pln. | Casper, 2922 Wilhelminastraat erf, 9816 Lindelaan wg.
-            en-US street 7389 River Park | 9180 Jefferson Grove | 1014 Willow Xing, Renton, WA 98056, United States
-            en-US info 8680 Lakeview Holw | 8680 Lakeview Holw, Fontana, CA 92335, United States
-            en-US schema [{street=3876 Elm Knl, email=landonhill@example.net}, {street=1951 Cherry Mnr, email=savannah_edwards@example.com}]
-            en-US session 7072 Fairview Pt
-            en-US object Angela, 7448 Washington Anx, 2356 Park Tpke | Ryan, 2922 Elm Hl, 9816 Grove Anx
-            randomizers -52 1899316059 xEBuGWSyXlEeMKNL
-            randomizers 24 -1303009490 ntNJKYOFUIMPbndTZYE
-            randomizers 78 -1434291171 SgHgtUvBfXdiyLSnHe
-            built-in randomizers [05175d9b-579f-414d-a58c-e4889f457455 Leo 1634 Main Row, ea4ad5bf-96d4-40ed-bfd7-eeb704690af1 Cooper 3596 Willow Hwy, f01178b2-d24c-4a89-88fa-dc7d5936e816 David 941 Woodland Path]
+            company emails [hpeterson@advancedmanagementcorp.test, aramirez@innovativeresourcesenterprises.test, stephanie.hill@digitalgroupco.test]
+            middle names [Walter Juan Roberts, Brian Eric Hayes, Nancy Ava Jenkins, Daniel S. Garcia, Stella H. Johnson, Noah T. Green]
+            session michael_ross@example.org | Nathan Lee
+            de street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Halle (Saale), Sachsen-Anhalt 06108, Deutschland
+            de info Blumenstr. 8101 | Blumenstr. 8101, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland
+            de schema [{street=Kanthöhe 9105, email=pmartin@example.net}, {street=Schillerprom. 3778, email=svoigt@example.com}]
+            de session Heideg. 6857
+            de object Clara, Tannenring 1882, Goetheanger 6520 | Felix, Tulpenmarkt 1887, Parkanger 2019
+            de-DE street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Halle (Saale), Sachsen-Anhalt 06108, Deutschland
+            de-DE info Blumenstr. 8101 | Blumenstr. 8101, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland
+            de-DE schema [{street=Kanthöhe 9105, email=pmartin@example.net}, {street=Schillerprom. 3778, email=svoigt@example.com}]
+            de-DE session Heideg. 6857
+            de-DE object Clara, Blumenmarkt 217, Goetheanger 6520 | Felix, Kantufer 7138, Parkanger 2019
+            de-AT street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Wuppertal, Hamburg 2617, Österreich
+            de-AT info Blumenstr. 8101 | Blumenstr. 8101, Oldenburg, Rheinland-Pfalz 2617, Österreich
+            de-AT schema [{street=Kanthöhe 9105, email=pmartin@example.net}, {street=Schillerprom. 3778, email=svoigt@example.com}]
+            de-AT session Heideg. 6857
+            de-AT object Clara, Blumenmarkt 217, Goetheanger 6520 | Felix, Kantufer 7138, Parkanger 2019
+            de-CH street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Wuppertal, Hamburg 2617, Schweiz
+            de-CH info Blumenstr. 8101 | Blumenstr. 8101, Oldenburg, Rheinland-Pfalz 2617, Schweiz
+            de-CH schema [{street=Kanthöhe 9105, email=pmartin@example.net}, {street=Schillerprom. 3778, email=svoigt@example.com}]
+            de-CH session Heideg. 6857
+            de-CH object Clara, Blumenmarkt 217, Goetheanger 6520 | Felix, Kantufer 7138, Parkanger 2019
+            nl-NL street 7389 Molenstraat pad | 9180 Dorpsstraat Plantsoen | 1014 Beatrixstraat erf, Doetinchem, ZH 9596 HQ, Nederland
+            nl-NL info 8101 Julianastraat rng. | 8101 Julianastraat rng., Helmond, DR 9596 HQ, Nederland
+            nl-NL schema [{street=9105 Beatrixstraat dr., email=mheijmans@example.net}, {street=3778 Waterstraat gr., email=wkuiper@example.com}]
+            nl-NL session 6857 Acacialaan prk.
+            nl-NL object Emma, 217 Kastanjelaan pad, 6520 Beatrixstraat bn. | Siem, 7138 Esdoornstraat pad, 2019 Dorpsweg pad
+            en-US street 7389 River Park | 9180 Jefferson Grove | 1014 Willow Xing, Reno, NV 89512, United States
+            en-US info 8101 Broadway Grv | 8101 Broadway Grv, Fontana, CA 92335, United States
+            en-US schema [{street=9105 Union Run, email=jhernandez@example.net}, {street=3778 Grove Pkwy, email=ccox@example.com}]
+            en-US session 6857 Main Dr
+            en-US object Rebecca, 217 Washington Pike, 6520 Lake Park | Victor, 7138 Chestnut Way, 2019 Brookside Park
+            randomizers 119 643041830 oCDCjRTWrEBUEw
+            randomizers -112 -1126867821 hVhubfB
+            randomizers -90 -745238489 nrQbMuGrjUvS
+            built-in randomizers [1ab24567-1f10-4e5b-a706-1dc402adcdc9 Adrian 6542 Adams Run, d9e4c03e-0d21-47ed-8729-b91eadff728e Mia 542 Pleasant Knl, 6e0a9cba-0b39-4696-aba7-5b0496db8616 Adrian 7008 Hillside Pass]
             gaussian 10 [-0.0388436147345816, 0.7916654062154486, 0.08786661673846564, 2.3761061677475346] [99.41734577898127, 111.87498109323172]
             gaussian 14 [0.7299233329370594, -0.31054186561011643, -1.0265431925416346, 1.0495360551026751] [110.94884999405589, 95.34187201584825]
             gaussian 42 [-0.3249011602434719, -0.7283863934921454, -0.25959749624431383, 1.5110439411230536] [95.12648259634793, 89.07420409761782]

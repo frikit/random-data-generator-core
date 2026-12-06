@@ -153,6 +153,8 @@ pitest {
             "io.github.frikit.rdg.generator.object.SemanticCoherenceAdjuster$*",
             "io.github.frikit.rdg.generator.text.NextWordGenerator",
             "io.github.frikit.rdg.generator.user.EmailGenerator",
+            // The one derivation of child and text seeds, with its finalizer.
+            "io.github.frikit.rdg.internal.StreamSeeds",
         ),
     )
     targetTests.set(
@@ -181,6 +183,7 @@ pitest {
             "io.github.frikit.rdg.generator.user.EmailGeneratorTest",
             // The oracles of the per-column reseed in a seeded Schema (the second is also under schema.*).
             "io.github.frikit.rdg.internal.ReseedAsBuiltTest",
+            "io.github.frikit.rdg.internal.StreamSeedsTest",
             "io.github.frikit.rdg.generator.schema.SchemaFreshBuildOracleTest",
         ),
     )

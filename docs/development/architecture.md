@@ -67,16 +67,18 @@ says what is guaranteed. The machinery:
 
 | Piece | File | Role |
 | --- | --- | --- |
-| String seeds | `GeneratorConfig` (`STRING_SEED_DERIVATION`, `deriveSeed`) | `fnv1a64-v1`: FNV-1a 64 over the UTF-8 bytes. A numeric seed wins over a string seed. |
-| Child streams | `GenerationRecipe.deriveChildSeed` | Derives a child seed from the parent seed's bytes and a stream name. `forChildStream` uses it for every seeded child. |
-| Recipes | `generator/GenerationRecipe.java` | The line-oriented `rdg-recipe/v3` format: every setting needed to replay a run. |
-| `internal.StreamSeeds` | `internal/StreamSeeds.java` | The same hash split into steps, so `Schema` derives per-cell seeds without building strings. |
+| String seeds | `GeneratorConfig` (`STRING_SEED_DERIVATION`, `deriveSeed`) | `fnv1a64-splitmix64-v1`: FNV-1a 64 over the UTF-8 bytes, then the SplitMix64 finalizer. A numeric seed wins over a string seed. |
+| Child streams | `GenerationRecipe.deriveChildSeed` | Derives a child seed from the parent seed's bytes and a stream name: FNV-1a 64, then the SplitMix64 finalizer. `forChildStream` uses it for every seeded child, and a child's children derive from its finalized seed. |
+| Recipes | `generator/GenerationRecipe.java` | The line-oriented `rdg-recipe/v4` format: every setting needed to replay a run. |
+| `internal.StreamSeeds` | `internal/StreamSeeds.java` | The one implementation of both derivations: the hash in steps, so `Schema` derives per-cell seeds without building strings, and `finish`, the finalizer that turns a hash into a seed. |
 | `internal.Reseeding` | `internal/Reseeding.java` | A registry of package-private `reseedTo(long)` hooks, so `Schema` reuses one generator per column instead of building one per value. |
 | `internal.ConfigAccess` | `internal/ConfigAccess.java` | A cheap seed-replacing copy of a configuration, whether it replays a recipe, the object engine's override and exclusion lookups, and the resolved modules, for other packages. |
 | `Seedable` | `generator/Seedable.java` | The public reseed contract. |
 
-FNV-1a is implemented in `GeneratorConfig`, `GenerationRecipe` and `internal/StreamSeeds.java`. They
-must stay identical: changing one changes seeds and breaks replay.
+`internal/StreamSeeds.java` is the only place that hashes or finalizes: `GeneratorConfig.deriveSeed`,
+`GenerationRecipe.deriveChildSeed`, `Schema` and its nested members call it. A hash state from `start`, `fold` or
+`foldDecimal` is never a seed; only `finish` makes one, exactly once. Changing any of it changes seeds and breaks
+replay.
 
 ## Locale data
 

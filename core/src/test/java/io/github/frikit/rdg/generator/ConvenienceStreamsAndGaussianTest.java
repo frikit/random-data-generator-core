@@ -57,7 +57,7 @@ class ConvenienceStreamsAndGaussianTest {
             GeneratorConfig config = seeded(42L);
             List<String> values = companyEmails(new EmailGenerator(config), 6);
 
-            assertEquals("aharris@advancedassociatesco.test", values.get(0));
+            assertEquals("hpeterson@advancedmanagementcorp.test", values.get(0));
             assertTrue(new HashSet<>(values).size() > 1, values::toString);
             assertEquals(values, companyEmails(new EmailGenerator(config), 6));
             assertEquals(values, companyEmails(new EmailGenerator(replayed(config)), 6));
@@ -82,8 +82,8 @@ class ConvenienceStreamsAndGaussianTest {
             GeneratorConfig config = seeded(42L);
             List<String> values = middleNames(new FullNameGenerator(config));
 
-            assertEquals("Caroline Hazel Tran", values.get(0));
-            assertEquals("Steven Audrey Mitchell", values.get(1));
+            assertEquals("Walter Juan Roberts", values.get(0));
+            assertEquals("Brian Eric Hayes", values.get(1));
             assertNotEquals(middleOf(values.get(0)), middleOf(values.get(1)));
             assertEquals(values, middleNames(new FullNameGenerator(config)));
             assertEquals(values, middleNames(new FullNameGenerator(replayed(config))));

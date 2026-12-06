@@ -47,7 +47,7 @@ final class MemberStreams {
         return named
                 ? new SchemaContext(
                         context.locale(),
-                        new Schema.FieldStream(StreamSeeds.fold(prefix, identity)),
+                        new Schema.FieldStream(StreamSeeds.finish(StreamSeeds.fold(prefix, identity))),
                         context.recordIndex())
                 : context;
     }

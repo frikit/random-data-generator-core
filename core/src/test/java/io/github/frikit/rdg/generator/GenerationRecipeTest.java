@@ -65,7 +65,7 @@ class GenerationRecipeTest {
     void stableSerializationRoundTrip() {
         GenerationRecipe recipe = GenerationRecipe.builder()
                 .libraryVersion("2.0.0-rc1")
-                .recipeVersion("v3")
+                .recipeVersion("v4")
                 .algorithm("java.util.Random-v1")
                 .seed(-42L)
                 .locale(Locale.CANADA_FRENCH)
@@ -81,7 +81,7 @@ class GenerationRecipeTest {
 
         assertEquals("""
             format=rdg-recipe
-            recipe-version=v3
+            recipe-version=v4
             library-version=2.0.0-rc1
             algorithm=java.util.Random-v1
             seed=-42
@@ -582,7 +582,7 @@ class GenerationRecipeTest {
         assertThrows(IllegalArgumentException.class, () -> GenerationRecipe.parse("missing-separator"));
         assertThrows(
                 IllegalArgumentException.class,
-                () -> GenerationRecipe.parse(serialized.replace("recipe-version=v3\n", "recipe-version=v3\n\n")));
+                () -> GenerationRecipe.parse(serialized.replace("recipe-version=v4\n", "recipe-version=v4\n\n")));
         assertThrows(
                 IllegalArgumentException.class,
                 () -> GenerationRecipe.parse(serialized.replace("format=rdg-recipe", "1format=rdg-recipe")));
@@ -631,7 +631,7 @@ class GenerationRecipeTest {
                 assertThrows(
                                 IllegalArgumentException.class,
                                 () -> GenerationRecipe.parse(
-                                        windows.replace("recipe-version=v3\r\n", "recipe-version=v3\r\n\r\n")))
+                                        windows.replace("recipe-version=v4\r\n", "recipe-version=v4\r\n\r\n")))
                         .getMessage());
         assertThrows(IllegalArgumentException.class, () -> GenerationRecipe.parse(unix.replace("\n", "\r")));
         assertEquals(

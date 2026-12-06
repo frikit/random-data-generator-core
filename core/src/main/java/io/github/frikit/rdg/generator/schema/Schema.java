@@ -758,9 +758,9 @@ public final class Schema implements Generator<Map<String, @Nullable Object>> {
             return random;
         }
         // The source that a recipe's childRandom gives for this identity, marked as a named stream.
-        return new FieldStream(StreamSeeds.fold(
+        return new FieldStream(StreamSeeds.finish(StreamSeeds.fold(
                 StreamSeeds.foldDecimal(fieldStreamPrefix, recordIndex),
-                Objects.requireNonNull(fieldStreamSuffixes.get(fieldName))));
+                Objects.requireNonNull(fieldStreamSuffixes.get(fieldName)))));
     }
 
     /**

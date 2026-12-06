@@ -151,9 +151,9 @@ class SchemaNamedChildStreamTest {
             }
         };
         List<Map<String, Object>> expected = List.of(
-                pinnedRecord("Grace", "62-ls", "droushsuldchassiest", "smierdclou"),
-                pinnedRecord("Ivy", "02-us", "chogreasnermean", "glaeldstae"),
-                pinnedRecord("Benjamin", "86-rw", "fasgrourkpreert", "croandnund"));
+                pinnedRecord("Zoey", "41-uc", "glantsheerkmardnot", "joumseastswurstush"),
+                pinnedRecord("Anna", "58-ib", "drandtreardjietvul", "stoaschaing"),
+                pinnedRecord("Roger", "54-tb", "staertcruirprair", "truirdniethtaethpruil"));
         assertEquals(expected, new Schema(portable, pinned(new Field(portable))).nextRecords(3));
         // An object rule, an exclusion or a module has nothing to do with a schema, so none of them moves a
         // value; they used to leave every column on one shared sequence.
@@ -181,8 +181,8 @@ class SchemaNamedChildStreamTest {
             properties.put("email", Map.of());
             assertEquals(
                     List.of(
-                            Map.of("firstName", "Stella", "email", "landonhill@example.net"),
-                            Map.of("firstName", "Dennis", "email", "savannah_edwards@example.com")),
+                            Map.of("firstName", "Carter", "email", "jhernandez@example.net"),
+                            Map.of("firstName", "Hudson", "email", "ccox@example.com")),
                     SchemaParser.fromJsonSchema(Map.of("type", "object", "properties", properties), other)
                             .nextRecords(2));
         }
@@ -224,8 +224,8 @@ class SchemaNamedChildStreamTest {
                 new Schema(portable, pinned(new Field(secure))).nextRecords(3));
         // A provider template passes its own context, which is no named stream.
         ProviderTemplateGenerator template = new ProviderTemplateGenerator("{firstname} ##-?? {word}", portable);
-        assertEquals("Victor 84-ah vaerksmoondmeestsweeld", template.generate());
-        assertEquals("Kenneth 58-ar fompfoo", template.generate());
+        assertEquals("Victor 84-ah nessleengzeethstuld", template.generate());
+        assertEquals("Kenneth 58-ar swoanshoang", template.generate());
         // A caller-owned source has no seed to derive streams from: the schema's columns, and the members
         // of a nested object, draw from it in turn.
         Map<String, SchemaValueProvider> members = new LinkedHashMap<>();
@@ -348,11 +348,11 @@ class SchemaNamedChildStreamTest {
         assertEquals(
                 List.of(
                         Map.of(
-                                "address", Map.of("city", "Birmingham", "zip", "76475"),
-                                "payload", Map.of("customer", "Maxwell Sanchez", "reference", "ORD-5950")),
+                                "address", Map.of("city", "Columbia", "zip", "24863"),
+                                "payload", Map.of("customer", "Thomas Flores", "reference", "ORD-8277")),
                         Map.of(
-                                "address", Map.of("city", "Honolulu", "zip", "47528"),
-                                "payload", Map.of("customer", "Sofia Wilson", "reference", "ORD-1160"))),
+                                "address", Map.of("city", "Salinas", "zip", "89182"),
+                                "payload", Map.of("customer", "Sophie Reed", "reference", "ORD-6895"))),
                 new Schema(portable, columns).nextRecords(2));
 
         Map<String, Object> properties = new LinkedHashMap<>();
@@ -360,8 +360,8 @@ class SchemaNamedChildStreamTest {
         properties.put("count", Map.of("type", "integer", "minimum", 0, "maximum", 1000));
         assertEquals(
                 List.of(
-                        Map.of("address", Map.of("city", "Birmingham", "count", 990)),
-                        Map.of("address", Map.of("city", "Honolulu", "count", 706))),
+                        Map.of("address", Map.of("city", "Columbia", "count", 675)),
+                        Map.of("address", Map.of("city", "Salinas", "count", 325))),
                 SchemaParser.fromJsonSchema(
                                 Map.of(
                                         "type",
@@ -380,17 +380,17 @@ class SchemaNamedChildStreamTest {
         Field alone = new Field(portable);
         Map<String, SchemaValueProvider> single = new LinkedHashMap<>();
         single.put("x", alone.template("##"));
-        assertEquals("37", new Schema(portable, single).nextRecord().get("x"));
+        assertEquals("77", new Schema(portable, single).nextRecord().get("x"));
         Field after = new Field(portable);
         Map<String, SchemaValueProvider> pair = new LinkedHashMap<>();
         pair.put("before", after.template("##"));
         pair.put("x", after.template("##"));
-        assertEquals("37", new Schema(portable, pair).nextRecord().get("x"));
+        assertEquals("77", new Schema(portable, pair).nextRecord().get("x"));
         // A reference, a template, and a list of references.
         assertEquals(
                 List.of(
-                        pinnedRecord("Grace", "62-ls", "droushsuldchassiest", "smierdclou"),
-                        pinnedRecord("Ivy", "02-us", "chogreasnermean", "glaeldstae")),
+                        pinnedRecord("Zoey", "41-uc", "glantsheerkmardnot", "joumseastswurstush"),
+                        pinnedRecord("Anna", "58-ib", "drandtreardjietvul", "stoaschaing")),
                 new Schema(portable, pinned(new Field(portable))).nextRecords(2));
         // A reference that registerProvider adds.
         Field provider = new Field(portable)
@@ -398,7 +398,7 @@ class SchemaNamedChildStreamTest {
         Map<String, SchemaValueProvider> word = new LinkedHashMap<>();
         word.put("word", provider.bind("custom.word"));
         assertEquals(
-                List.of(Map.of("word", "sweempplearknut"), Map.of("word", "duinkootraemp")),
+                List.of(Map.of("word", "pruthshieshgeeng"), Map.of("word", "troasdulthaind")),
                 new Schema(portable, word).nextRecords(2));
         // Parsed columns that their names resolve.
         Map<String, Object> properties = new LinkedHashMap<>();
@@ -406,8 +406,8 @@ class SchemaNamedChildStreamTest {
         properties.put("email", Map.of());
         assertEquals(
                 List.of(
-                        Map.of("firstName", "Stella", "email", "landonhill@example.net"),
-                        Map.of("firstName", "Dennis", "email", "savannah_edwards@example.com")),
+                        Map.of("firstName", "Carter", "email", "jhernandez@example.net"),
+                        Map.of("firstName", "Hudson", "email", "ccox@example.com")),
                 SchemaParser.fromJsonSchema(Map.of("type", "object", "properties", properties), portable)
                         .nextRecords(2));
     }
@@ -438,37 +438,37 @@ class SchemaNamedChildStreamTest {
         assertEquals(
                 List.of(
                         orderedRecord(
-                                "326c463e-6517-400e-99ea-a1a12914b3ca",
-                                "Gary Peterson",
-                                "mgriffin@example.com",
-                                "618-555-0114",
+                                "bd425375-cc6d-4aeb-8083-1448ae41345c",
+                                "Bryan Howard",
+                                "landon.walker@example.org",
+                                "660-555-0176",
                                 "USD",
-                                "$7,134.60",
-                                "8731 Forest Aly",
-                                "Hayward",
-                                "District of Columbia",
-                                "20355",
-                                2063491200L,
-                                "Smeamgraingluisjit roldjaerksiengstiend vieldsaint zaestthelrour comchund"
-                                        + " rumppreeroanthoat seasfaird clielcrampgoutnoold chirruint"
-                                        + " mourdsnorjierdswerd praerkkaet smotgirkcreetcrurk stailgathwairgaen"
-                                        + " foohingprurtfe neaboongglem crildswooshsmaen."),
+                                "$2,321.13",
+                                "8293 Hillside Blvd",
+                                "Moreno Valley",
+                                "North Carolina",
+                                "74003",
+                                1824163200L,
+                                "Fuithcan chouldfreald giemcraeshtaeld goufundnaer vangfreetthong"
+                                        + " sliemppruingwunt frairsleasttreeng jairtprie vaeshontsnartvoont"
+                                        + " glashkindrordwim preamdurdsnem sweertboam ciethswoathsheesh."),
                         orderedRecord(
-                                "7e434675-0b7c-4c67-a1c0-91f547597f84",
-                                "Chloe Gonzales",
-                                "nkim@example.net",
-                                "(346) 555-0111",
+                                "17e5f624-0da3-408b-9e2f-f3d896ce30d6",
+                                "Brody Patterson",
+                                "gavin_myers@example.net",
+                                "(989) 555-0103",
                                 "USD",
-                                "$7,894.54",
-                                "1758 River Pike",
-                                "Evansville",
-                                "Missouri",
-                                "64650",
-                                1391385600L,
-                                "Chuirtninsweald zountprairdrirdshuirk foumootneeshzan puishrush snartdrol"
-                                        + " steertploont zerdmithmear wainsiest geensnoastdruingiel"
-                                        + " swooldpeangfrotriend heertbotploor craerpes sleentoaldfroonork"
-                                        + " brirkruird.")),
+                                "$3,530.18",
+                                "6622 Fairview Mall",
+                                "Hayward",
+                                "Hawaii",
+                                "18853",
+                                3525465600L,
+                                "Pluiththaendspeerdcal proundcrordhaemptoal smaindjealslong"
+                                        + " zoontchiempsmurtslien paetshoark chailsweem grashtous briendseesh"
+                                        + " swengluithgeenslaeng foorsoothteantglool moulsloamptrondzoost"
+                                        + " gluildspoumpgouploot ceanthunt naestcrumglear guistbrooldbirtthaild"
+                                        + " vonsist.")),
                 new Schema(config, fields).nextRecords(2));
     }
 

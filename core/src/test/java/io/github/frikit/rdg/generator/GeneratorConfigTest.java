@@ -250,7 +250,7 @@ class GeneratorConfigTest {
     void stringSeedStoredAndDerived() {
         GeneratorConfig c = GeneratorConfig.builder().seed("phase2-seed").build();
         assertEquals("phase2-seed", c.getStringSeed().orElseThrow());
-        assertEquals(5324094342740825832L, c.getSeed().orElseThrow());
+        assertEquals(2983896381251625077L, c.getSeed().orElseThrow());
     }
 
     @Test
@@ -263,9 +263,9 @@ class GeneratorConfigTest {
     @Test
     @DisplayName("deriveSeed is stable and versioned")
     void deriveSeedStable() {
-        assertEquals("fnv1a64-v1", GeneratorConfig.STRING_SEED_DERIVATION);
-        assertEquals(3327696251281893669L, GeneratorConfig.deriveSeed("krandom"));
-        assertEquals(8288510794048708030L, GeneratorConfig.deriveSeed("مرحبا"));
+        assertEquals("fnv1a64-splitmix64-v1", GeneratorConfig.STRING_SEED_DERIVATION);
+        assertEquals(-3673873418396436999L, GeneratorConfig.deriveSeed("krandom"));
+        assertEquals(-6093738575032914662L, GeneratorConfig.deriveSeed("مرحبا"));
     }
 
     @Test
@@ -489,7 +489,7 @@ class GeneratorConfigTest {
     void latestSeedWins() {
         GeneratorConfig a = GeneratorConfig.builder().seed(1L).seed("my-seed").build();
         assertTrue(a.getStringSeed().isPresent());
-        assertEquals(-4581536756751041509L, a.getSeed().orElseThrow());
+        assertEquals(-6938393584173956291L, a.getSeed().orElseThrow());
 
         GeneratorConfig b = GeneratorConfig.builder().seed("my-seed").seed(99L).build();
         assertTrue(b.getStringSeed().isEmpty());
@@ -906,7 +906,7 @@ class GeneratorConfigTest {
 
         GeneratorConfig derived = base.toBuilder().locale(Locale.JAPAN).build();
         assertTrue(derived.getSeed().isPresent());
-        assertEquals(-4581536756751041509L, derived.getSeed().getAsLong());
+        assertEquals(-6938393584173956291L, derived.getSeed().getAsLong());
         assertEquals("my-seed", derived.getStringSeed().orElseThrow());
         assertEquals(StandardCharsets.UTF_8, derived.getCharset());
         assertEquals(8, derived.getMinStringLength());
