@@ -299,11 +299,13 @@ constructor, so its `init` block runs. For a constructor parameter, the wrapped 
 under the parameter's name, and with the parameter's constraints, or else those declared inside the
 value class, outermost first. A parameter of a nullable value class is itself `null` where its null
 policy, such as `@Null` or `objectNullProbability`, says so, whatever the value class wraps, while a
-value class that is not nullable over a nullable value holds that `null` instead. Object generation does not
-know which Kotlin types are nullable, so a null policy such as `objectNullProbability` above zero can also
-choose `null` for a parameter that is not nullable, and generation then fails with "Kotlin non-null
-constructor parameter '…' of … resolved to null"; give such a parameter a rule, or keep the probability at
-zero for such classes:
+value class that is not nullable over a nullable value holds that `null` instead. The DSL tells object
+generation which members Kotlin declares non-null, so a member that is not nullable, a constructor parameter or a
+`var` that object generation fills, also one a superclass declares, gets a value where `objectNullProbability`
+above zero draws `null`. A constructor parameter whose type is a type parameter without a non-null bound, such as
+`T` rather than `T : Any`, is the exception: it still fails with "Kotlin non-null constructor parameter '…' of …
+resolved to null" when the probability draws `null`; give it a rule, or bound the type parameter. Every member of
+`Member` below gets a value whatever the probability, except `referrer`, which the probability may leave `null`:
 
 ```kotlin
 @JvmInline value class EmailAddress(val value: String)
