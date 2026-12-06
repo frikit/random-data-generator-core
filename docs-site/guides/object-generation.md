@@ -50,7 +50,12 @@ value: a member with a semantic name, such as `email`, takes it as a `String not
 pass leaves such a member `null` rather than derive a value for it. A member with an override keeps the
 override's value. A primitive, a required member (`@NotNull`), a member with a `@Randomizer` or with a
 constraint that gives its value, such as `@Email`, and the elements of a collection are never `null` this
-way, and an `Optional` takes `objectOptionalEmptyProbability` instead. An `Optional` whose content is
+way, and an `Optional` takes `objectOptionalEmptyProbability` instead. Nor is a member that a construction
+adapter declares non-null through `ObjectConstructionAdapter.requiresValue`, as a language adapter can for what
+its language declares non-null: object generation asks every adapter it discovers, for the constructor
+parameters that an adapter resolves and for the fields and record components it fills itself, after the
+probability has drawn `null`, so the draw is made either way and a member that it gave a value keeps it. An
+override that gives `null` still gives it. An `Optional` whose content is
 required, such as `Optional<@NotNull String>`, is never empty, because Bean Validation reads empty content as
 `null`; `@NotNull Optional<String>` constrains the optional itself and can still be empty. A required enum
 with no constants has no value to give, so it fails with the category `CONSTRAINT_CONFLICT`; one that is

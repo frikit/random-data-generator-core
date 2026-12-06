@@ -1397,17 +1397,22 @@ final class FieldGeneratorResolver {
 
     /**
      * Whether {@code objectNullProbability} leaves this member {@code null}. The decision is reported, and
-     * remembered for the coherence pass, which would otherwise derive a value for a member it finds empty.
+     * remembered for the coherence pass, which would otherwise derive a value for a member it finds empty. A
+     * member that a construction adapter declares non-null keeps its value; the adapters are asked only after
+     * the draw, so the draw is made whatever they answer.
      */
     private boolean leavesNull(
             GenerationReporter.@Nullable Trace trace,
             String fieldName,
+            Class<?> ownerType,
             @Nullable AnnotatedElement element,
             Class<?> rawType,
             @Nullable Generator<?> annotationGenerator,
             @Nullable Generator<?> bvGen,
             boolean requiredConstraint) {
-        if (!shouldReturnNull(element, rawType, annotationGenerator, bvGen, requiredConstraint)) {
+        if (!shouldReturnNull(element, rawType, annotationGenerator, bvGen, requiredConstraint)
+                || uniqueFieldTracker.requiresValue(
+                        ownerType, fieldName, Objects.requireNonNull(element, "a drawn member's element"))) {
             return false;
         }
         GenerationReporter.step(trace, GenerationStep.NULL, "null");
@@ -2316,7 +2321,7 @@ final class FieldGeneratorResolver {
                 && (semanticMode == ObjectGenerationSemanticMode.STRICT
                         || (annotationGenerator == null && !hasFake && !hasFakeRange))) {
             // The null decision comes first, as it does for every other route below.
-            if (leavesNull(trace, fieldName, element, rawType, annotationGenerator, bvGen, false)) {
+            if (leavesNull(trace, fieldName, ownerType, element, rawType, annotationGenerator, bvGen, false)) {
                 return null;
             }
             GenerationReporter.semantic(trace, Objects.requireNonNull(semanticKey, "semantic key"), generatorConfig);
@@ -2375,7 +2380,8 @@ final class FieldGeneratorResolver {
                     valueType, fieldName + ".value", ownerType, currentDepth, typeArgumentElement(element, 0));
             return Optional.ofNullable(nullIfCut(value));
         }
-        if (leavesNull(trace, fieldName, element, rawType, annotationGenerator, bvGen, bvConstraints.required())) {
+        if (leavesNull(
+                trace, fieldName, ownerType, element, rawType, annotationGenerator, bvGen, bvConstraints.required())) {
             return null;
         }
 

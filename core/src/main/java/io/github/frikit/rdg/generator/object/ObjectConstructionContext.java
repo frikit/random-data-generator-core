@@ -105,6 +105,9 @@ public final class ObjectConstructionContext<T> {
      * a {@link Randomizer} on that field. Any other {@code element}, such as a backing field, is read as it is,
      * its {@code @Randomizer} included.
      *
+     * <p>{@code objectNullProbability} can leave the argument {@code null}, as it can a field, unless an adapter
+     * declares the member non-null through {@link ObjectConstructionAdapter#requiresValue}.
+     *
      * @param genericType parameter generic type
      * @param rawType parameter runtime type
      * @param memberName parameter name used for semantic and explicit field overrides

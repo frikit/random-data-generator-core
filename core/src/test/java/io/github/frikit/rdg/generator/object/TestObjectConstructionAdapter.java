@@ -6,7 +6,9 @@
 package io.github.frikit.rdg.generator.object;
 
 import io.github.frikit.rdg.generator.object.exception.ObjectGenerationException;
+import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,6 +17,9 @@ import java.util.Optional;
 public final class TestObjectConstructionAdapter implements ObjectConstructionAdapter {
 
     static int calls;
+
+    /** Whether {@link #requiresValue} marks members; a test turns it off on its thread to compare. */
+    static final ThreadLocal<Boolean> markRequired = ThreadLocal.withInitial(() -> Boolean.TRUE);
 
     /** The subclasses this adapter declares for types that the JVM does not see as sealed. */
     private static final Map<Class<?>, List<Class<?>>> SEALED_SUBCLASSES = Map.of(
@@ -47,7 +52,25 @@ public final class TestObjectConstructionAdapter implements ObjectConstructionAd
                 || SEALED_SUBCLASSES.containsKey(type)
                 || type == ObjectGeneratorSealedTypeTest.AdapterJvmSealed.class
                 || type == RandomizerReplayTest.AdapterRandomized.class
+                || type == ObjectConstructionAdapterRequiredMemberTest.AdapterBuiltAddress.class
                 || type.getName().equals("NamelessCode");
+    }
+
+    /**
+     * Marks a member whose field of that name, on the owner, carries {@code Marked}, as a language adapter marks
+     * what its language declares non-null. Every other member, of any class, is left alone.
+     */
+    @Override
+    public boolean requiresValue(Class<?> ownerType, String memberName, AnnotatedElement member) {
+        if (!markRequired.get()) {
+            return false;
+        }
+        for (Field field : ownerType.getDeclaredFields()) {
+            if (field.getName().equals(memberName)) {
+                return field.isAnnotationPresent(ObjectConstructionAdapterRequiredMemberTest.Marked.class);
+            }
+        }
+        return false;
     }
 
     @Override
@@ -73,6 +96,9 @@ public final class TestObjectConstructionAdapter implements ObjectConstructionAd
         }
         if (context.getType() == ObjectConstructionPolicyTest.StructuredFailingAdapterFixture.class) {
             throw new ObjectGenerationException("structured adapter failure");
+        }
+        if (context.getType() == ObjectConstructionAdapterRequiredMemberTest.AdapterBuiltAddress.class) {
+            return constructAddress(context);
         }
         if (context.getType().getName().equals("NamelessCode")) {
             return constructNameless(context);
@@ -148,6 +174,17 @@ public final class TestObjectConstructionAdapter implements ObjectConstructionAd
                 constructor.getParameters()[2]);
         return new ObjectConstructionPolicyTest.AdapterDefaultFixture(
                 name, unbackedOverridden, (ObjectConstructionPolicyTest.AdapterInner) inner);
+    }
+
+    /** Resolves each argument through the context, with its constructor parameter as the element. */
+    private static Object constructAddress(ObjectConstructionContext<?> context) {
+        java.lang.reflect.Parameter[] parameters =
+                ObjectConstructionAdapterRequiredMemberTest.AdapterBuiltAddress.class.getDeclaredConstructors()[0]
+                        .getParameters();
+        return new ObjectConstructionAdapterRequiredMemberTest.AdapterBuiltAddress(
+                (String) context.generate(String.class, String.class, "street", parameters[0]),
+                (String) context.generate(String.class, String.class, "label", parameters[1]),
+                (String) context.generate(String.class, String.class, "note", parameters[2]));
     }
 
     /** Generates each argument with its constructor parameter as the element, whose field carries a randomizer. */

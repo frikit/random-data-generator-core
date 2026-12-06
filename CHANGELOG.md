@@ -23,6 +23,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   lengths, collection sizes and `RandomDataGenerator.intBetween`), and the constructors of `YearGenerator`,
   `YearMonthGenerator`, `UtilDateGenerator`, `SqlTimestampGenerator` and `Generators.ofCalendar(min, max)` now say
   that both bounds are inclusive. No behaviour changes.
+- `ObjectConstructionAdapter.requiresValue(Class, String, AnnotatedElement)`: a construction adapter can declare a
+  member that its language declares non-null, such as a non-null Kotlin property, as requiring a value, and
+  `objectNullProbability` then never leaves that member `null`. Object generation asks every adapter it discovers,
+  both for the constructor parameters that an adapter resolves through `ObjectConstructionContext.generate` and for
+  the fields and record components that it fills itself, also in a class that no adapter builds; strict
+  `ObjectFaker` rules follow such a member as generation fills it. Overrides, constraints and exclusions apply as
+  before, and an override that gives `null` still gives it. The default answers `false`. **Changes seeded output,
+  before 1.0.0, only for an adapter that overrides it:** the null probability is still drawn for such a member, and
+  the adapter is asked only when the draw comes up `null`, so a member that the draw gave a value keeps it. Only a
+  member that was left `null`, which the Kotlin and Scala adapters reject for a non-null parameter, now gets a
+  value. With a seed every other member keeps its value, since each member draws from a stream of its own; with a
+  caller's own `Random` and no seed, the members after it share its stream and take other values. With
+  `objectNullProbability` at zero, the default, nothing is drawn or asked, and seeded output is unchanged.
 
 ### Changed
 
