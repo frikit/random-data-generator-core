@@ -115,15 +115,15 @@ class ObjectGeneratorWorkflowTest {
     }
 
     @Test
-    @DisplayName("circular references are bounded by native pool and depth handling")
+    @DisplayName("circular references are bounded by the cycle guard and the depth limit")
     void circularReferencesAndDepthAreBoundedNatively() {
-        GeneratorConfig circularConfig =
-                GeneratorConfig.builder().objectPoolSize(0).build();
+        GeneratorConfig circularConfig = GeneratorConfig.builder().build();
 
         CircularNode node = assertDoesNotThrow(
                 () -> Generators.ofObject(CircularNode.class, circularConfig).generate());
         assertNotNull(node);
         assertNotNull(node.getName());
+        assertNull(node.getNext(), "a node is being built, so its next node is not");
 
         GeneratorConfig depthConfig =
                 GeneratorConfig.builder().objectMaxDepth(1).build();

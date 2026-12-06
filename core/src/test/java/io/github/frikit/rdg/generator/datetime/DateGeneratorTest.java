@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -80,16 +81,131 @@ class DateGeneratorTest {
     }
 
     @Test
-    void testGenerateWithDayHandlesFebruary() {
+    void testGenerateWithDayGivesTheLastDayOfAShorterMonth() {
         DateGenerator generator =
                 new DateGenerator(GeneratorConfig.builder().seed(42L).build());
-        // Test with day 30 - should be capped to February's max
-        for (int i = 0; i < 50; i++) {
+        Set<Integer> days = new HashSet<>();
+        for (int i = 0; i < 500; i++) {
             LocalDate date = generator.generateWithDay(30);
-            if (date.getMonthValue() == 2) {
-                assertTrue(date.getDayOfMonth() <= 29, "February day should be <= 29: " + date);
-            }
+            assertEquals(Math.min(30, date.lengthOfMonth()), date.getDayOfMonth(), date.toString());
+            days.add(date.getDayOfMonth());
         }
+        // The thirtieth, and the last day of a February in a common and in a leap year.
+        assertEquals(Set.of(28, 29, 30), days);
+    }
+
+    @Test
+    void testSeededGenerateWithDayOfTheThirtyFirst() {
+        DateGenerator generator =
+                new DateGenerator(GeneratorConfig.builder().seed(42L).build());
+        assertEquals(LocalDate.of(1995, 4, 30), generator.generateWithDay(31));
+        assertEquals(LocalDate.of(2083, 9, 30), generator.generateWithDay(31));
+        assertEquals(LocalDate.of(2031, 2, 28), generator.generateWithDay(31));
+        assertEquals(LocalDate.of(2087, 3, 31), generator.generateWithDay(31));
+        assertEquals(LocalDate.of(2032, 6, 30), generator.generateWithDay(31));
+        assertEquals(LocalDate.of(1986, 3, 31), generator.generateWithDay(31));
+    }
+
+    @Test
+    void testGenerateWithDayAcceptsTheFirstAndTheThirtyFirst() {
+        DateGenerator generator =
+                new DateGenerator(GeneratorConfig.builder().seed(7L).build());
+        for (int i = 0; i < 100; i++) {
+            assertEquals(1, generator.generateWithDay(1).getDayOfMonth());
+            LocalDate last = generator.generateWithDay(31);
+            assertEquals(last.lengthOfMonth(), last.getDayOfMonth(), last.toString());
+        }
+    }
+
+    @Test
+    void testGenerateWithDayRejectsADayNoMonthHas() {
+        DateGenerator generator =
+                new DateGenerator(GeneratorConfig.builder().seed(42L).build());
+        for (int day : new int[] {Integer.MIN_VALUE, -1, 0, 32, 99, Integer.MAX_VALUE}) {
+            IllegalArgumentException failure =
+                    assertThrows(IllegalArgumentException.class, () -> generator.generateWithDay(day));
+            assertEquals("day must be between 1 and 31, got: " + day, failure.getMessage());
+        }
+        // A rejected day draws nothing: the next date is the first of the seed.
+        assertEquals(LocalDate.of(1995, 4, 30), generator.generateWithDay(31));
+    }
+
+    @Test
+    void testRangeConstructorRejectsMissingBounds() {
+        LocalDate day = LocalDate.of(2023, 2, 1);
+        assertEquals(
+                "min must not be null",
+                assertThrows(NullPointerException.class, () -> new DateGenerator(null, day))
+                        .getMessage());
+        assertEquals(
+                "max must not be null",
+                assertThrows(NullPointerException.class, () -> new DateGenerator(day, null))
+                        .getMessage());
+        assertThrows(NullPointerException.class, () -> new DateGenerator((LocalDate) null, (LocalDate) null));
+    }
+
+    @Test
+    void testRangeConstructorRejectsAnEmptyRange() {
+        LocalDate day = LocalDate.of(2023, 2, 1);
+        IllegalArgumentException failure =
+                assertThrows(IllegalArgumentException.class, () -> new DateGenerator(day, day.minusDays(1)));
+        assertEquals("min must be <= max, got: 2023-02-01 > 2023-01-31", failure.getMessage());
+    }
+
+    @Test
+    void testRangeConstructorAcceptsASingleDay() {
+        LocalDate day = LocalDate.of(2023, 2, 1);
+        DateGenerator generator = new DateGenerator(day, day);
+        for (int i = 0; i < 20; i++) {
+            assertEquals(day, generator.generate());
+        }
+    }
+
+    @Test
+    void testRangeAppliesToTheGeneratedDateAndItsOtherForms() {
+        LocalDate min = LocalDate.of(2023, 2, 1);
+        LocalDate max = LocalDate.of(2023, 2, 3);
+        DateGenerator generator = new DateGenerator(min, max);
+        generator.reseed(42L);
+        Set<LocalDate> dates = new HashSet<>();
+        for (int i = 0; i < 200; i++) {
+            dates.add(generator.generate());
+            assertTrue(generator.generateString().matches("2023-02-0[123]"));
+            assertTrue(generator.generateAmerican().matches("02/0[123]/2023"));
+            assertTrue(generator.generateEuropean().matches("0[123]/02/2023"));
+            assertTrue(generator.generateDateTimeString().matches("2023-02-0[123]T00:00"));
+            assertEquals(
+                    LocalDate.of(2023, 2, 1),
+                    generator.generateDateTime().toLocalDate().withDayOfMonth(1));
+            long timestamp = generator.generateTimestamp();
+            assertTrue(timestamp >= 1_675_209_600L && timestamp <= 1_675_382_400L, "timestamp " + timestamp);
+            long unixTime = generator.generateUnixTime();
+            assertTrue(unixTime >= 1_675_209_600L && unixTime <= 1_675_382_400L, "unix time " + unixTime);
+        }
+        assertEquals(Set.of(min, min.plusDays(1), max), dates);
+    }
+
+    @Test
+    void testRangeDoesNotApplyToTheMethodsThatTakeOrGiveAComponent() {
+        LocalDate min = LocalDate.of(2023, 2, 1);
+        LocalDate max = LocalDate.of(2023, 2, 28);
+        DateGenerator ranged = new DateGenerator(min, max);
+        ranged.reseed(42L);
+        DateGenerator unranged = new DateGenerator(GeneratorConfig.defaults());
+        unranged.reseed(42L);
+
+        // The same draws as a generator without a range, and so dates and years outside it.
+        assertEquals(unranged.generateWithYear(2020), ranged.generateWithYear(2020));
+        assertEquals(unranged.generateWithMonth(3), ranged.generateWithMonth(3));
+        assertEquals(unranged.generateWithDay(15), ranged.generateWithDay(15));
+        assertEquals(unranged.generateYear(), ranged.generateYear());
+        assertEquals(unranged.generateMonth(), ranged.generateMonth());
+        assertEquals(unranged.generateMonthName(Locale.US), ranged.generateMonthName(Locale.US));
+        assertEquals(
+                unranged.between(LocalDate.of(2000, 1, 1), LocalDate.of(2000, 12, 31)),
+                ranged.between(LocalDate.of(2000, 1, 1), LocalDate.of(2000, 12, 31)));
+        assertEquals(2020, ranged.generateWithYear(2020).getYear());
+        assertEquals(3, ranged.generateWithMonth(3).getMonthValue());
     }
 
     @Test
@@ -188,14 +304,15 @@ class DateGeneratorTest {
 
     @Test
     void testGenerateTimestamp() {
-        DateGenerator generator = new DateGenerator();
-        long timestamp = generator.generateTimestamp();
-        assertTrue(timestamp > 0, "Timestamp should be positive");
-        long minTimestamp =
-                LocalDate.of(1970, 1, 1).atStartOfDay(ZoneId.systemDefault()).toEpochSecond();
-        long maxTimestamp =
-                LocalDate.of(2100, 12, 31).atStartOfDay(ZoneId.systemDefault()).toEpochSecond();
-        assertTrue(timestamp >= minTimestamp && timestamp <= maxTimestamp, "Timestamp out of range: " + timestamp);
+        DateGenerator generator =
+                new DateGenerator(GeneratorConfig.builder().seed(42L).build());
+        long lastDay = LocalDate.of(2100, 12, 31).atStartOfDay(ZoneOffset.UTC).toEpochSecond();
+        assertEquals(4_133_894_400L, lastDay);
+        for (int i = 0; i < 1_000; i++) {
+            long timestamp = generator.generateTimestamp();
+            assertTrue(timestamp >= 0 && timestamp <= lastDay, "Timestamp out of range: " + timestamp);
+            assertEquals(0, timestamp % 86_400, "Timestamp should be a midnight in UTC: " + timestamp);
+        }
     }
 
     @Test
@@ -343,14 +460,30 @@ class DateGeneratorTest {
     }
 
     @Test
-    void testTimestampUsesConfiguredClockZone() {
-        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("America/Los_Angeles"));
-        GeneratorConfig config =
-                GeneratorConfig.builder().seed(556L).clock(clock).build();
-        LocalDate generatedDate = new DateGenerator(config).generate();
+    void testTimestampIsMidnightUtcOfTheDateInEveryClockZone() {
+        for (String zone : new String[] {"UTC", "Pacific/Kiritimati", "America/Los_Angeles", "Asia/Kathmandu"}) {
+            Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of(zone));
+            GeneratorConfig config =
+                    GeneratorConfig.builder().seed(42L).clock(clock).build();
+            LocalDate generatedDate = new DateGenerator(config).generate();
 
-        long expected = generatedDate.atStartOfDay(clock.getZone()).toEpochSecond();
-        assertEquals(expected, new DateGenerator(config).generateTimestamp());
+            assertEquals(LocalDate.of(1995, 4, 19), generatedDate, zone);
+            assertEquals(798_249_600L, new DateGenerator(config).generateTimestamp(), zone);
+            assertEquals(798_249_600L, new DateGenerator(config).generateUnixTime(), zone);
+            assertEquals(
+                    generatedDate.atStartOfDay(ZoneOffset.UTC).toEpochSecond(),
+                    new DateGenerator(config).generateTimestamp(),
+                    zone);
+        }
+    }
+
+    @Test
+    void testTimestampOfARangeBeforeTheEpochIsNegative() {
+        LocalDate lastDayOf1969 = LocalDate.of(1969, 12, 31);
+        DateGenerator generator = new DateGenerator(lastDayOf1969, lastDayOf1969);
+
+        assertEquals(-86_400L, generator.generateTimestamp());
+        assertEquals(-86_400L, generator.generateUnixTime());
     }
 
     @Test
@@ -410,12 +543,42 @@ class DateGeneratorTest {
         Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
         DateGenerator generator = new DateGenerator(
                 GeneratorConfig.builder().seed(202L).clock(clock).build());
-        LocalDate start = LocalDate.now(clock).plusDays(1);
-        LocalDate end = start.plusDays(30);
-        for (int i = 0; i < 50; i++) {
-            LocalDate date = generator.future(30);
-            assertFalse(date.isBefore(start));
-            assertFalse(date.isAfter(end));
+        Set<LocalDate> dates = new HashSet<>();
+        for (int i = 0; i < 2_000; i++) {
+            dates.add(generator.future(30));
+        }
+        // Tomorrow to the thirtieth day after the clock's day: thirty dates, both ends drawn.
+        assertEquals(30, dates.size());
+        assertEquals(
+                LocalDate.of(2026, 6, 5),
+                dates.stream().min(LocalDate::compareTo).orElseThrow());
+        assertEquals(
+                LocalDate.of(2026, 7, 4),
+                dates.stream().max(LocalDate::compareTo).orElseThrow());
+    }
+
+    @Test
+    void testFutureOfOneDayIsTomorrow() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
+        DateGenerator generator = new DateGenerator(
+                GeneratorConfig.builder().seed(202L).clock(clock).build());
+        for (int i = 0; i < 200; i++) {
+            assertEquals(LocalDate.of(2026, 6, 5), generator.future(1));
+        }
+    }
+
+    @Test
+    void testFutureWithoutLimitReachesTenYearsOfDays() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
+        DateGenerator generator = new DateGenerator(
+                GeneratorConfig.builder().seed(101L).clock(clock).build());
+        DateGenerator limited = new DateGenerator(
+                GeneratorConfig.builder().seed(101L).clock(clock).build());
+        LocalDate today = LocalDate.now(clock);
+        for (int i = 0; i < 500; i++) {
+            LocalDate date = generator.future();
+            assertEquals(limited.future(3650), date);
+            assertTrue(date.isAfter(today) && !date.isAfter(today.plusDays(3650)), date.toString());
         }
     }
 
@@ -435,13 +598,77 @@ class DateGeneratorTest {
         Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
         DateGenerator generator = new DateGenerator(
                 GeneratorConfig.builder().seed(404L).clock(clock).build());
-        LocalDate end = LocalDate.now(clock).minusDays(1);
-        LocalDate start = end.minusDays(30);
-        for (int i = 0; i < 50; i++) {
-            LocalDate date = generator.past(30);
-            assertFalse(date.isBefore(start));
-            assertFalse(date.isAfter(end));
+        Set<LocalDate> dates = new HashSet<>();
+        for (int i = 0; i < 2_000; i++) {
+            dates.add(generator.past(30));
         }
+        // The thirtieth day before the clock's day to yesterday: thirty dates, both ends drawn.
+        assertEquals(30, dates.size());
+        assertEquals(
+                LocalDate.of(2026, 5, 5),
+                dates.stream().min(LocalDate::compareTo).orElseThrow());
+        assertEquals(
+                LocalDate.of(2026, 6, 3),
+                dates.stream().max(LocalDate::compareTo).orElseThrow());
+    }
+
+    @Test
+    void testPastOfOneDayIsYesterday() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
+        DateGenerator generator = new DateGenerator(
+                GeneratorConfig.builder().seed(404L).clock(clock).build());
+        for (int i = 0; i < 200; i++) {
+            assertEquals(LocalDate.of(2026, 6, 3), generator.past(1));
+        }
+    }
+
+    @Test
+    void testPastWithoutLimitReachesTenYearsOfDays() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
+        DateGenerator generator = new DateGenerator(
+                GeneratorConfig.builder().seed(303L).clock(clock).build());
+        DateGenerator limited = new DateGenerator(
+                GeneratorConfig.builder().seed(303L).clock(clock).build());
+        LocalDate today = LocalDate.now(clock);
+        for (int i = 0; i < 500; i++) {
+            LocalDate date = generator.past();
+            assertEquals(limited.past(3650), date);
+            assertTrue(date.isBefore(today) && !date.isBefore(today.minusDays(3650)), date.toString());
+        }
+    }
+
+    @Test
+    void testSeededPastAndFutureDates() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T12:00:00Z"), ZoneId.of("UTC"));
+        GeneratorConfig config =
+                GeneratorConfig.builder().seed(42L).clock(clock).build();
+
+        DateGenerator future = new DateGenerator(config);
+        assertEquals(LocalDate.of(2026, 6, 9), future.future(7));
+        assertEquals(LocalDate.of(2026, 6, 6), future.future(7));
+        assertEquals(LocalDate.of(2026, 6, 6), future.future(7));
+        assertEquals(LocalDate.of(2026, 6, 5), future.future(7));
+        assertEquals(LocalDate.of(2026, 6, 11), future.future(7));
+
+        DateGenerator past = new DateGenerator(config);
+        assertEquals(LocalDate.of(2026, 6, 1), past.past(7));
+        assertEquals(LocalDate.of(2026, 5, 29), past.past(7));
+        assertEquals(LocalDate.of(2026, 5, 29), past.past(7));
+        assertEquals(LocalDate.of(2026, 5, 28), past.past(7));
+        assertEquals(LocalDate.of(2026, 6, 3), past.past(7));
+
+        assertEquals(LocalDate.of(2028, 9, 23), new DateGenerator(config).future());
+        assertEquals(LocalDate.of(2018, 9, 25), new DateGenerator(config).past());
+    }
+
+    @Test
+    void testPastAndFutureFollowTheClockZone() {
+        // 23:30 UTC on June 4 is already June 5 in Auckland.
+        Clock clock = Clock.fixed(Instant.parse("2026-06-04T23:30:00Z"), ZoneId.of("Pacific/Auckland"));
+        DateGenerator generator = new DateGenerator(
+                GeneratorConfig.builder().seed(505L).clock(clock).build());
+        assertEquals(LocalDate.of(2026, 6, 4), generator.past(1));
+        assertEquals(LocalDate.of(2026, 6, 6), generator.future(1));
     }
 
     @Test

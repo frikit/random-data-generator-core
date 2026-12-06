@@ -53,6 +53,30 @@ class UsernamePasswordGeneratorTest {
     }
 
     @Test
+    @DisplayName("a username keeps the combining marks of Hindi and Thai names")
+    void usernameKeepsCombiningMarks() {
+        for (Locale locale : new Locale[] {new Locale("hi", "IN"), new Locale("th", "TH")}) {
+            GeneratorConfig config =
+                    GeneratorConfig.builder().locale(locale).seed(42L).build();
+            UsernameGenerator usernames = new UsernameGenerator(config);
+            // The generator draws its surnames from this child stream, so these are the names it used.
+            LastNameGenerator lastNames = new LastNameGenerator(config.forChildStream("lastName"));
+
+            int marked = 0;
+            for (int i = 0; i < 200; i++) {
+                String username = usernames.generate();
+                String lastName = lastNames.generate();
+                assertTrue(lastName.matches("[\\p{L}\\p{M}]+"), lastName);
+                assertTrue(username.contains(lastName), username + " does not hold " + lastName);
+                if (lastName.matches(".*\\p{M}.*")) {
+                    marked++;
+                }
+            }
+            assertTrue(marked > 100, locale + " surnames with a combining mark: " + marked);
+        }
+    }
+
+    @Test
     @DisplayName("Password generator supports default, fixed and ranged lengths")
     void passwordGenerator() {
         PasswordGenerator gen = new PasswordGenerator();

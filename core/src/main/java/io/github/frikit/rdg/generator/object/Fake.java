@@ -59,7 +59,13 @@ import java.lang.annotation.Target;
  *
  * <p>This annotation takes precedence over the automatic semantic field-name resolution
  * but is overridden by programmatic overrides registered via
- * {@link io.github.frikit.rdg.generator.GeneratorConfig.Builder}.
+ * {@link io.github.frikit.rdg.generator.GeneratorConfig.Builder}. It applies under
+ * {@link ObjectGenerationSemanticMode#STRUCTURAL_ONLY} too, which disables field-name semantics only.
+ *
+ * <p>A key that names no semantic generator, or whose generator gives no value of the field's type, such
+ * as {@code @Fake("email")} on an {@code int} or an {@code Optional<String>}, fails generation with an
+ * {@link io.github.frikit.rdg.generator.object.exception.ObjectGenerationException} that names the member,
+ * or leaves the member at its default under {@code objectIgnoreErrors(true)}.
  *
  * @see Randomizer
  * @see FakeRange

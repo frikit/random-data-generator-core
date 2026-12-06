@@ -71,8 +71,11 @@ given `Rdg`, each call uses a new unseeded session. A session is not thread-safe
 
 A case class is built through its constructor, with core's name semantics, constraints, overrides and annotations;
 a case object is its one instance. `Option`, `List`, `Vector`, `Seq`, `Set`, `Map`, `BigDecimal` and `BigInt` are
-generated through their Java counterparts. A default parameter value is kept unless an override names the parameter
-or its type. Core's generators take the session's configuration: `Generators.ofEmail(session.config)`.
+generated through their Java counterparts. A generated `Set` or `Map` iterates in the order the seed gave its
+entries, in every JVM run, and is serializable when its entries are. A default parameter value is kept unless an
+override names the parameter or its type. A type override for a Scala type, such as
+`objectOverride(classOf[BigDecimal], generator)`, gives every value of that type, also inside an `Option` or a
+collection. Core's generators take the session's configuration: `Generators.ofEmail(session.config)`.
 
 ## ScalaTest and MUnit
 
@@ -93,6 +96,25 @@ Each test gets its own session, seeded with the replay setting when one is set, 
 commands that replay it. The replay setting is `rdg.scalatest.seed` (ScalaTest's config map, then the system
 property, then `RDG_SCALATEST_SEED`) or `rdg.munit.seed` (the system property, then `RDG_MUNIT_SEED`).
 
+```text
+random-data-generator: test 'rejects a duplicate customer' of demo.CheckoutSpec failed with seed 8504434773308442864. Override rdgSeed with Some(8504434773308442864L) in the suite to pin it in source.
+Replay with sbt: sbt 'testOnly demo.CheckoutSpec -- -t "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864'
+Replay with Mill: mill app.test.testOnly 'demo.CheckoutSpec' -- -t "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864
+```
+
+The first line always starts with `random-data-generator: test '<test>' of <suite> failed with seed <seed>`; for
+the suite's pin it goes on with `, pinned by rdgSeed.`, and for a replay setting with `, set by <where>.`. The
+commands select the failing test alone: ScalaTest by its exact name (`-t`), MUnit by `"<suite>.<test>"`. They
+run the whole suite instead where the test's name holds a quote, a backslash, a `$` or a backtick, and MUnit's
+also where the name holds a character that MUnit's runner writes as an escape, such as a tab, or where its
+selector could run another test of the suite, as for one of two tests of one name.
+
+A test that did not fail is not reported: not a cancelled or a pending ScalaTest test, nor an MUnit test that an
+assumption skips, also when a teardown after it fails. A test that passed is reported when a teardown after it
+fails, since the teardown may have failed on the test's data: MUnit's `afterEach`, of the suite or of a fixture,
+and in ScalaTest the `afterEach` of a `BeforeAndAfterEach` that comes before `RdgSuite`
+(`with BeforeAndAfterEach with RdgSuite`).
+
 A helper outside the suite sees the test's session only if it takes one:
 `def customer()(using Rdg): Customer = rdg[Customer]`. The session exists on the test's thread only, so in an
 `IO`, a `Future` or another thread `rdgSession` fails rather than give another test's seed: read it on the test's
@@ -104,7 +126,12 @@ thread and pass it in, as in `val session = rdgSession` and then `IO(rdg[Custome
 such as `Option[Int]` are erased to `Object` in the class file and fail; declare `Option[java.lang.Integer]` or give
 the field an override. Recursive case classes, generic case classes, tuples and `Either` as parameters, and Scala 3
 enums other than those that extend `java.lang.Enum` are not supported, and fail with a message that names the limit
-and the way out. The [README](https://github.com/frikit/random-data-generator-scala#limits-of-this-version) lists
+and the way out. A sealed trait or an abstract class is not generated on its own, because nothing says which
+subclass to build: name it with `objectSubtype(classOf[Payment], classOf[Card])`, or register a type override,
+for the root and for a parameter alike. A `private var` of a case class, and a private field of a superclass that
+no setter writes, keep what the class gave them, so a value that the class memoizes stays right; two fields of
+one name in a case class and its superclass that need different treatment fail with a message that names both
+classes. The [README](https://github.com/frikit/random-data-generator-scala#limits-of-this-version) lists
 every limit, including those that do not fail, such as an `Option`'s content, which is generated without name
 semantics.
 
@@ -113,3 +140,7 @@ semantics.
 [`examples/`](https://github.com/frikit/random-data-generator-scala/tree/main/examples) of
 random-data-generator-scala: an sbt build with ScalaTest and a Mill build with MUnit, which also show the replay
 command that a failing test prints.
+
+Showcases: [random-data-generator-scala-examples](https://github.com/frikit/random-data-generator-scala-examples),
+small projects that use the Scala modules the way a team would: an HTTP service on http4s tested with ScalaTest
+(sbt), and a bank ledger tested with MUnit (Mill).

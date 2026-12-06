@@ -26,7 +26,8 @@ public enum ObjectGenerationSemanticMode {
     STRICT,
 
     /**
-     * Disable field-name semantics and fall back to structural type-based generation only.
+     * Disable field-name semantics and fall back to structural type-based generation only. An explicit
+     * {@link Fake} on a field still gives the semantic value it names.
      */
     STRUCTURAL_ONLY
 }

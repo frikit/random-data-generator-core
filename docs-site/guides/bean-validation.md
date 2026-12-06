@@ -14,6 +14,18 @@ reaches the value that fills it: see the
 Supported constraints form one contract: compatible annotations are intersected, and an impossible
 contract fails before a fixture is returned.
 
+A field, its getters and, in a record, the canonical constructor parameter of its component are one
+member, as they are one property to a validator, so the constraints declared on each of them apply
+together: `@Size(min = 2)` on a field and `@Size(max = 3)` on its getter give two or three characters,
+and a constraint that is repeated on one declaration counts each time. A getter that a subclass declares
+for a field it inherits constrains that field in objects of the subclass. A record's explicit canonical
+constructor declares its parameters' constraints apart from the components', and they apply as well.
+A constraint on a type argument is read from the field's type or, where that declares none, from a
+getter's return type or the canonical constructor parameter's type, when it is the same type:
+`List<@Email String> getContacts()` constrains the elements of `List<String> contacts`. The constructor
+parameter of a class is the exception: where it declares a constraint of one type, that constraint
+applies in place of the field's of that type.
+
 ## Dependency
 
 The Jakarta Validation API is a compile-only dependency of `random-data-generator-core`, so it is not pulled in
@@ -70,6 +82,13 @@ places: `@DecimalMin("0.01") @DecimalMax("99999.99")` gives values such as `4189
 round onto an exclusive bound, as between `0` and `0.01`, it keeps a third. A numeric `String` drops trailing
 zeros, so a `@Size` on it must fit its bounds written to their scale. `@Digits` is not read.
 
+A `float` or `double` meets `@DecimalMin` and `@DecimalMax` as Hibernate Validator compares them, as the `double`
+that the number is: `0.1f` is `0.10000000149011612`, so under `@DecimalMax("0.1")` the largest `float` is the one
+below it. Bounds that hold no value of the type, such as `@DecimalMin("0.1") @DecimalMax("0.1")` on a `float`,
+fail as a constraint conflict. A `long` that is bounded only from below can be `Long.MAX_VALUE`. A member
+declared as `Number` is a `Long` where its bounds hold a whole number in the `long` range, and otherwise a
+`BigDecimal` within them: `@DecimalMin("0.1") @DecimalMax("0.2") Number` gives values such as `0.14`.
+
 ## Arrays and collection sizes
 
 `@Size` and `@NotEmpty` bound the size of a collection, array, or map, and `collectionSize` chooses
@@ -111,6 +130,8 @@ lets a pattern's `*`, `+`, and `{n,}` reach that length, so `[0-9]+` with `@Size
 - Explicit custom generator and override outputs are not silently changed or post-validated.
 - `@NotNull` does not stop a member being left `null` when a cycle is cut, or an element of
   `List<@NotNull Leaf>` at the [depth limit]({{ '/guides/object-generation/' | relative_url }}#depth-limit).
+  `@Size` and `@NotEmpty` do not stop a collection of a type that is already being generated being left
+  empty there.
 - Strict `LocalTime` and `MonthDay` constraints can have no representable value at a configured clock
   boundary; those cases fail rather than wrapping into the wrong temporal direction. An inclusive one
   takes the present there, so `@FutureOrPresent MonthDay` gives `--12-31` on 31 December.

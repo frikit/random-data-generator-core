@@ -112,6 +112,14 @@ public final class CreditCardGenerator implements Generator<String> {
             CardType.JCB, "3566002020360505",
             CardType.DINERS_CLUB, "3056930009020004");
 
+    /**
+     * The fewest and the most digits of a payment card number: ISO/IEC 7812-1 allows a number up to 19
+     * digits, and the shortest that card schemes issue have 12.
+     */
+    private static final int MIN_CARD_DIGITS = 12;
+
+    private static final int MAX_CARD_DIGITS = 19;
+
     private final GeneratorConfig config;
     private final Random random;
     private final CardType cardType;
@@ -161,10 +169,11 @@ public final class CreditCardGenerator implements Generator<String> {
     /**
      * Validates a card number using the Luhn algorithm.
      *
-     * <p>The input must consist of ASCII digits {@code 0}-{@code 9}, optionally grouped with space
-     * characters as in the formatted output of {@link #generate()}; spaces are ignored. Any other
-     * character, such as a letter, a dash, a tab, or a non-ASCII digit, makes the input invalid, and
-     * so does an input without any digit.
+     * <p>The input must consist of 12 to 19 ASCII digits {@code 0}-{@code 9}, the lengths a payment card
+     * number has, optionally grouped with space characters as in the formatted output of
+     * {@link #generate()}; spaces are ignored. Any other character, such as a letter, a dash, a tab, or a
+     * non-ASCII digit, makes the input invalid, and so does an input with fewer or more digits, such as
+     * {@code "0"}, whose digit sum alone would pass.
      *
      * @param cardNumber the card number to validate; may be {@code null}
      * @return {@code true} if the input is well-formed and its digits pass the Luhn checksum;
@@ -200,7 +209,7 @@ public final class CreditCardGenerator implements Generator<String> {
             digits++;
         }
 
-        return digits > 0 && sum % 10 == 0;
+        return digits >= MIN_CARD_DIGITS && digits <= MAX_CARD_DIGITS && sum % 10 == 0;
     }
 
     /**

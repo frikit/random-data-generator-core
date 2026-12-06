@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.frikit.rdg.generator.DataRegistryContext;
+import io.github.frikit.rdg.generator.GenerationRecipe;
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.Generators;
 import io.github.frikit.rdg.generator.Vocabulary;
@@ -34,6 +35,15 @@ class JavaGradleUsageTest {
         assertNotNull(fixture.name());
         assertTrue(fixture.email().contains("@"));
         assertFalse(fixture.country().isBlank());
+    }
+
+    @Test
+    void libraryReportsTheResolvedVersionOnTheClassPath() {
+        String resolved = System.getProperty("rdg.example.resolvedVersion");
+        GeneratorConfig seeded = GeneratorConfig.builder().seed(42L).build();
+
+        assertEquals(resolved, GenerationRecipe.currentLibraryVersion());
+        assertEquals(resolved, seeded.getGenerationRecipe().orElseThrow().getLibraryVersion());
     }
 
     @Test

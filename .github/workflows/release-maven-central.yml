@@ -41,12 +41,19 @@ jobs:
   release:
     name: Publish to Maven Central
     runs-on: ubuntu-latest
+    # Stops a hung run. It leaves room for a cold build without a Gradle cache, the upload, which waits up to
+    # 10 minutes for validation, and the up to 45 minutes that an AUTOMATIC release then waits for Maven Central
+    # (Await automatic Central publication).
+    timeout-minutes: 120
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # The build, its plugins and the tests run after this step: keep the write token out of .git/config.
+          # The repository is public, so the tag lookup below needs no credentials.
+          persist-credentials: false
 
       - name: Require the main branch
         shell: bash
@@ -108,27 +115,43 @@ jobs:
         shell: bash
         env:
           RESUME_GITHUB_RELEASE: ${{ github.event.inputs.resumeGithubRelease }}
+        # git ls-remote --exit-code exits 0 when the tag exists and 2 when the remote answers without it.
+        # Any other status means the remote did not answer, so whether the tag exists is unknown: stop
+        # before anything is signed or uploaded, and keep git's message.
         run: |
-          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
-            if [[ "${RESUME_GITHUB_RELEASE}" != "true" ]]; then
-              echo "Tag already exists: ${TAG}"
+          status=0
+          git ls-remote --exit-code --tags origin "refs/tags/${TAG}" > /dev/null || status=$?
+          case "${status}" in
+            0)
+              if [[ "${RESUME_GITHUB_RELEASE}" != "true" ]]; then
+                echo "Tag already exists: ${TAG}"
+                exit 1
+              fi
+              git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+              TAG_COMMIT="$(git rev-list -n 1 "${TAG}")"
+              if [[ "${TAG_COMMIT}" != "${RELEASE_COMMIT}" ]]; then
+                echo "Existing ${TAG} points to ${TAG_COMMIT}, expected ${RELEASE_COMMIT}"
+                exit 1
+              fi
+              echo "Existing ${TAG} already points to the release commit; recovery may continue."
+              ;;
+            2)
+              echo "origin has no ${TAG} tag."
+              ;;
+            *)
+              echo "git ls-remote failed with exit ${status}, so whether ${TAG} exists is unknown."
+              echo "Nothing was signed or uploaded. Run the workflow again once the remote answers."
               exit 1
-            fi
-            git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
-            TAG_COMMIT="$(git rev-list -n 1 "${TAG}")"
-            if [[ "${TAG_COMMIT}" != "${RELEASE_COMMIT}" ]]; then
-              echo "Existing ${TAG} points to ${TAG_COMMIT}, expected ${RELEASE_COMMIT}"
-              exit 1
-            fi
-            echo "Existing ${TAG} already points to the release commit; recovery may continue."
-          fi
+              ;;
+          esac
 
       - name: Set up Java 21 (Temurin)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: "21"
           distribution: "temurin"
-          cache: "gradle"
+          # No Gradle cache: dependency verification checks resolved artifacts, but not the wrapper
+          # distribution or the compiled build scripts that a restored Gradle user home brings.
 
       - name: Make gradlew executable
         run: chmod +x gradlew
@@ -202,6 +225,45 @@ jobs:
           GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
           GPG_SIGNING_PASSWORD: ${{ secrets.GPG_SIGNING_PASSWORD }}
         run: ./gradlew publishAggregationToCentralPortal -PreleaseVersion="${VERSION}" --stacktrace --console=plain --no-daemon
+
+      # The upload task waits until Central Portal has validated the deployment, and fails if validation fails;
+      # with AUTOMATIC it then returns while the deployment can still be publishing. Create the tag and the GitHub release only when Maven Central serves every file of the
+      # bundle, the core and BOM POMs among them. Checksum files are left out: Maven Central computes its own.
+      - name: Await automatic Central publication
+        if: github.event.inputs.resumeGithubRelease != 'true' && github.event.inputs.publishingType == 'AUTOMATIC'
+        shell: bash
+        run: |
+          CENTRAL="https://repo1.maven.org/maven2"
+          BUNDLE="build/nmcp/zip/aggregation.zip"
+          WAIT_MINUTES=45
+          POLL_SECONDS=60
+          deadline=$(( SECONDS + WAIT_MINUTES * 60 ))
+          while true; do
+            missing=""
+            while IFS= read -r entry; do
+              case "${entry}" in
+                */ | *.md5 | *.sha1 | *.sha256 | *.sha512) ;;
+                *)
+                  if ! curl --fail --silent --location --head --output /dev/null "${CENTRAL}/${entry}"; then
+                    missing="${entry}"
+                    break
+                  fi
+                  ;;
+              esac
+            done < <(unzip -Z1 "${BUNDLE}")
+            if [[ -z "${missing}" ]]; then
+              break
+            fi
+            if (( SECONDS >= deadline )); then
+              echo "Maven Central does not serve ${missing} ${WAIT_MINUTES} minutes after the upload."
+              echo "No tag and no GitHub release were created. Release commit: ${RELEASE_COMMIT}"
+              echo "Check the deployment in Central Portal. Once it is published, rerun with resumeGithubRelease=true and releaseCommit=${RELEASE_COMMIT}."
+              exit 1
+            fi
+            echo "Maven Central does not serve ${missing} yet; checking again in ${POLL_SECONDS} seconds."
+            sleep "${POLL_SECONDS}"
+          done
+          echo "Maven Central serves every file of ${BUNDLE} other than checksums."
 
       - name: Await manual Central publication
         if: github.event.inputs.resumeGithubRelease != 'true' && github.event.inputs.publishingType == 'USER_MANAGED'
@@ -336,7 +398,7 @@ jobs:
           fi
 
           for jar in "${JARS[@]}"; do
-            remote="io/github/frikit/random-data-generator-${jar%%/*}/${VERSION}/random-data-generator-${jar##*/}"
+            remote="io/github/frikit/random-data-generator-${jar%%/*}/${VERSION}/${jar##*/}"
             [[ "$(central "${remote}.sha512" | cut -c1-128)" == "$(sha512sum "${jar}" | cut -c1-128)" ]] \
               || repair "${jar} is not the file that Maven Central serves as ${remote}."
           done

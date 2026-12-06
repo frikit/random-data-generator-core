@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.Generators;
+import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -224,6 +226,25 @@ class IsbnGeneratorTest {
                 assertEquals(a.generate(), b.generate());
             }
         }
+    }
+
+    @Test
+    @DisplayName("an ISBN-13 never begins 979-0, which is the prefix of music numbers")
+    void isbn13LeavesTheMusicPrefixAlone() {
+        IsbnGenerator generator =
+                new IsbnGenerator(GeneratorConfig.builder().seed(42L).build());
+        Set<String> firstFour = new TreeSet<>();
+        for (int i = 0; i < 5000; i++) {
+            String isbn = generator.generate();
+            assertTrue(isValidIsbn13(isbn), isbn);
+            firstFour.add(isbn.substring(0, 4));
+        }
+        // Every registration group digit after 978, and every one but 0 after 979.
+        assertEquals(
+                Set.of(
+                        "9780", "9781", "9782", "9783", "9784", "9785", "9786", "9787", "9788", "9789", "9791", "9792",
+                        "9793", "9794", "9795", "9796", "9797", "9798", "9799"),
+                firstFour);
     }
 
     @Nested

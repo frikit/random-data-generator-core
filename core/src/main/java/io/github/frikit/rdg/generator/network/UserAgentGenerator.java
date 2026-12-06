@@ -23,9 +23,23 @@ public final class UserAgentGenerator implements Generator<String> {
         "iPhone; CPU iPhone OS 17_2 like Mac OS X"
     };
 
-    private static final String[] ENGINES = {"AppleWebKit/537.36", "Gecko/20100101"};
-    private static final String[] BROWSERS = {
-        "Chrome/123.0.0.0 Safari/537.36", "Firefox/123.0", "Version/17.2 Mobile/15E148 Safari/604.1", "Edg/122.0.0.0"
+    /**
+     * Complete browser user agents. In each, the operating system, the engine and the browser are ones that
+     * ship together, with the tokens that browser sends on that system: Chrome and Edge on Windows, macOS
+     * and Linux, Firefox on Windows and Linux, Chrome on Android, and Safari on macOS and iOS.
+     */
+    private static final String[] BROWSER_USER_AGENTS = {
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 13_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 Edg/122.0.0.0",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 13_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 Edg/122.0.0.0",
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 Edg/122.0.0.0",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:123.0) Gecko/20100101 Firefox/123.0",
+        "Mozilla/5.0 (X11; Linux x86_64; rv:123.0) Gecko/20100101 Firefox/123.0",
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Mobile Safari/537.36",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 13_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15",
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1"
     };
 
     private static final String[] BOTS = {
@@ -53,14 +67,12 @@ public final class UserAgentGenerator implements Generator<String> {
     }
 
     /**
-     * Generates a browser user-agent string.
+     * Generates a browser user-agent string: one of a list of complete user agents, in each of which the
+     * operating system, the engine and the browser go together.
      */
     @Override
     public String generate() {
-        String os = OS[random.nextInt(OS.length)];
-        String engine = ENGINES[random.nextInt(ENGINES.length)];
-        String browser = BROWSERS[random.nextInt(BROWSERS.length)];
-        return "Mozilla/5.0 (" + os + ") " + engine + " (KHTML, like Gecko) " + browser;
+        return BROWSER_USER_AGENTS[random.nextInt(BROWSER_USER_AGENTS.length)];
     }
 
     /**

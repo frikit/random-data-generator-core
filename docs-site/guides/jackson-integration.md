@@ -103,6 +103,28 @@ String type = jsonSchema.path("properties").path("order").path("type").asString(
 Serializing a `Schema` is side-effect free: it reads provider JSON Schema metadata and does not
 advance seeded row generation.
 
+### The document is written whole
+
+The module writes the document of `schema.toJsonSchema()` whole, whatever the mapper is configured with. An
+inclusion rule such as `JsonInclude.Include.NON_EMPTY` or `NON_NULL`, set as the mapper's default or for a type,
+and the tree settings `SerializationFeature.WRITE_EMPTY_JSON_ARRAYS` and `JsonNodeFeature.WRITE_NULL_PROPERTIES`
+apply to the mapper's other values and drop no member of the document, so a property that its `required` list
+names is always in its `properties`. To do this, the module writes the document with a mapper of its own that
+has Jackson's defaults. The serializers, modules and other settings of your mapper therefore do not apply
+inside the document either: a value in a provider's metadata, such as a `LocalDate` in its `examples`, is
+written as a mapper with Jackson's defaults writes it, even when your mapper has a serializer of its own for
+that type. Only `SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS` is followed, which writes the members of each
+object of the document in key order. The document goes to your mapper's generator, so the output format and
+the generator's settings, such as indentation, stay yours.
+
+### Written, not read
+
+The module writes a `Schema` and does not read one: it has no deserializer, and
+`mapper.readValue(json, Schema.class)` fails. The JSON Schema describes the shape of a row, the names and JSON
+types of its fields, and carries neither the providers nor the configuration of the `Schema`. It is therefore
+no way to save a `Schema` and load it again: a schema built from the written document generates other values
+for the same seed. To repeat the data, keep the code that builds the `Schema`, and its seed.
+
 ## Serialize Generated Rows
 
 Generated rows are ordinary maps, `Map<String, @Nullable Object>`, whose value is `null` where its

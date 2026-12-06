@@ -42,7 +42,7 @@ factory needs its namespace method added by hand.
 takes in its constructor. Build it with `GeneratorConfig.builder()` or `toBuilder()`. It holds:
 
 - the random source: a numeric or string seed, a caller's `Random` or factory, or `secureRandom()` (one
-  only);
+  only: the one set last on the builder replaces the others);
 - locale, clock, charset, string and collection bounds;
 - the `DataRegistryContext` that resolves locale data;
 - safety policies, one per sensitive domain (network, payment cards, banking, national IDs and
@@ -57,6 +57,8 @@ configuration as a replayable recipe, or returns empty when the configuration ca
 example with a custom registry or modules).
 
 `GeneratorProfile` offers ready-made builder templates; note that some of them set a fixed seed.
+`applyTo(config)` keeps the random source of the configuration it is given and sets that seed only where
+the configuration has none.
 
 ## Seeding
 

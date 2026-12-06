@@ -200,6 +200,39 @@ class FibonacciGeneratorTest {
     }
 
     @Test
+    @DisplayName("generateSequence(from, till) gives every Fibonacci number of a range that starts above one")
+    void generateSequenceFromAboveOne() {
+        FibonacciGenerator generator = new FibonacciGenerator();
+        assertEquals(List.of(5L, 8L, 13L, 21L, 34L, 55L, 89L), generator.generateSequence(5L, 100L));
+        assertEquals(List.of(2L, 3L, 5L, 8L), generator.generateSequence(2L, 8L));
+        assertEquals(List.of(3L, 5L, 8L, 13L), generator.generateSequence(3L, 13L));
+    }
+
+    @Test
+    @DisplayName("generateSequence(from, till) leaves out a bound that is no Fibonacci number")
+    void generateSequenceBetweenFibonacciNumbers() {
+        FibonacciGenerator generator = new FibonacciGenerator();
+        assertEquals(List.of(5L, 8L, 13L), generator.generateSequence(4L, 14L));
+        assertEquals(List.of(), generator.generateSequence(9L, 12L));
+        assertEquals(List.of(1L, 1L), generator.generateSequence(1L, 1L));
+    }
+
+    @Test
+    @DisplayName("generateSequence(from, till) starts at zero for a negative lower bound")
+    void generateSequenceFromNegative() {
+        FibonacciGenerator generator = new FibonacciGenerator();
+        assertEquals(List.of(0L, 1L, 1L, 2L, 3L, 5L), generator.generateSequence(-5L, 5L));
+        assertEquals(List.of(), generator.generateSequence(-5L, -1L));
+    }
+
+    @Test
+    @DisplayName("generateSequence(from, till) returns a list that cannot be changed")
+    void generateSequenceIsUnmodifiable() {
+        List<Long> seq = new FibonacciGenerator().generateSequence(5L, 100L);
+        assertThrows(UnsupportedOperationException.class, () -> seq.add(144L));
+    }
+
+    @Test
     @DisplayName("generateList returns correct count of random Fibonacci numbers")
     void generateList() {
         List<Long> list = new FibonacciGenerator().generateList(15);

@@ -11,6 +11,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * The country an address names: the configured locale's country; for a locale without one, the
  * country of the postal places it resolved; and otherwise a random country.
+ *
+ * <p>The name and the code of one address belong to one country: the name is always the display name of
+ * the code in the locale's language.
  */
 final class AddressCountry {
 
@@ -31,21 +34,23 @@ final class AddressCountry {
         countryGenerator.reseedTo(seed);
     }
 
-    /** The country's name in the locale's language. */
-    String name() {
+    /**
+     * The country of the next address. Only a locale without a country and without postal places draws:
+     * one ISO 3166-1 country, whose code names it.
+     */
+    Named next() {
         if (localeHasCountry) {
-            return countryGenerator.currentCountry();
+            return new Named(countryGenerator.currentCountry(), countryGenerator.currentCountryCode());
         }
-        return placeCountryCode != null
-                ? new Locale("", placeCountryCode).getDisplayCountry(locale)
-                : countryGenerator.generate();
+        String code = placeCountryCode != null ? placeCountryCode : countryGenerator.generateCode();
+        return new Named(new Locale("", code).getDisplayCountry(locale), code);
     }
 
-    /** The country's ISO 3166-1 alpha-2 code. */
-    String code() {
-        if (localeHasCountry) {
-            return countryGenerator.currentCountryCode();
-        }
-        return placeCountryCode != null ? placeCountryCode : countryGenerator.generateCode();
-    }
+    /**
+     * A country as an address carries it.
+     *
+     * @param name the country's name in the locale's language
+     * @param code the country's ISO 3166-1 alpha-2 code
+     */
+    record Named(String name, String code) {}
 }

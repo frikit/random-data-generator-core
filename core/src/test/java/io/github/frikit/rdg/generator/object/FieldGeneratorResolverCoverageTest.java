@@ -62,8 +62,7 @@ class FieldGeneratorResolverCoverageTest {
     }
 
     private static FieldGeneratorResolver resolver(ObjectGeneratorConfig config) {
-        return new FieldGeneratorResolver(
-                config, new ObjectPool(config.getObjectPoolSize()), new UniqueFieldTracker(), 0L, Map.of(), "Fixture");
+        return new FieldGeneratorResolver(config, new ObjectPool(), new UniqueFieldTracker(), 0L, Map.of(), "Fixture");
     }
 
     @Test

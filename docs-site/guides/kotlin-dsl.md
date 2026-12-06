@@ -42,9 +42,16 @@ val user = rdg<UserDto> {
 
 ## Typed Rules and Validation
 
-Prefer property references over string names: they survive renames, and the compiler checks that
-the rule value matches the property type. Use the string form only for fields that cannot be
-referenced as Kotlin properties.
+Prefer property references over string names: they survive renames, and a rule for a property
+reference is typed by the property, so the compiler checks its value: `rule(Account::balance) { "text" }`
+does not compile, nor does `rule(Account::owner) { null }` for a property that is not nullable, nor a list of
+another element type. Use the string form only for fields that cannot be referenced as Kotlin properties.
+The compiler cannot check a rule by name, so its value is checked when an object is generated: a value of
+another type fails with the field's name, as in "The rule for 'owner' of … gave a java.lang.Integer, but the
+property holds a java.lang.String", and so does `null` for a Kotlin property that is not nullable, including
+a property of a type parameter with a bound that is not nullable, such as `T : Any`, or one declared `T & Any`.
+A nullable property, a Java field, and a property whose type comes from Java or is a type parameter without
+such a bound take `null`.
 
 Rules are validated before generation:
 
@@ -53,7 +60,9 @@ Rules are validated before generation:
   generator is built, listing the known field names;
 - a rule or exclusion on a computed (`val x get() = ...`) or delegated (`by lazy`) property fails
   when the generator is built: such properties have no backing field and are not primary-constructor
-  parameters, so nothing could apply to them.
+  parameters, so nothing could apply to them;
+- a rule for a `val` that a Kotlin class initializes in its body, such as `val total = qty * price`, fails
+  when the generator is built too: the class sets it, and it is not a primary-constructor parameter.
 
 ```kotlin
 val account = rdg<Account> {
@@ -68,7 +77,34 @@ inherited from a superclass is matched through that superclass field, so it also
 subclasses of it in the same object graph. Use `ruleForType` for type-wide rules, which reach nested
 objects too; for one field of a nested object, see [beyond the DSL](#beyond-the-dsl). An exclusion also applies to a primary-constructor parameter of
 an immutable class: an optional parameter keeps its default, a nullable one is `null`, and a required
-non-null one fails generation.
+non-null one fails generation, with "Excluded Kotlin constructor parameter '…' of … is required and not
+nullable". That is decided when the constructor is called, not when the generator is built, so an exclusion
+that never reaches the constructor does not fail: an `object` of a sealed class, a type that a rule gives,
+and a `@JvmRecord` class, whose excluded component is left to object generation.
+
+`ruleForType` matches a type by its class, without its type arguments, so `ruleForType<List<String>>` gives
+the value of every `List` of the object, whatever its elements; give such a property a `rule` of its own
+instead. `ruleForType<Int>` covers both `int` and `Integer`, so a second rule for the other form is a
+duplicate.
+
+### The rule's random source
+
+A rule's lambda runs with a `RuleScope` as its receiver. Its `random` is the rule's own `java.util.Random`,
+which follows the configuration's seed: the same seed gives a rule the same sequence of values, and a rule's
+draws leave every other value as it is.
+
+```kotlin
+val people = rdgList<Person>(3) {
+    config { seed(42L) }
+    rule(Person::age) { random.nextInt(18, 65) }
+}
+```
+
+Each rule draws from a child stream of the configuration of its own, `kotlin-dsl.rule.field.<field name>` or
+`kotlin-dsl.rule.type.<class name>`, so two rules do not share one. Without a seed the source is unseeded, and
+with a caller-owned `Random` in the configuration that `Random` is the source. Because the lambda's receiver
+belongs to the DSL, it cannot call a function of the enclosing builder, such as `exclude`, without naming the
+builder.
 
 ## Generate Lists
 
@@ -96,6 +132,13 @@ val many = users.generateList(5)
 Rules are backed by `GeneratorConfig` object overrides, so the DSL shares the same defaults, seeding, locale, and object-generation behavior as the Java API.
 
 That includes [unique fields]({{ '/guides/object-generation/' | relative_url }}#unique-fields). A rule or `ruleForType` may repeat a constant on every object, as above. To request a field whose values must not repeat, use `config { objectUniqueFields(...) }`, which replaces the names that are unique by default. A constant on a requested field fails on a second object from the same generator.
+
+`T` is a class with properties to fill. The type arguments of a generic `T` do not reach object generation:
+`rdg<Box<String>>()` reads the class `Box`, so a member whose type is a type parameter fails with a message
+that says so, unless it has a rule (`rule(Box<String>::value) { "x" }`), or `Box<String>` is generated as the
+property of another class. A `T` that is not such a class, such as a `String`, a number, a collection, an
+array or an enum, fails with the reason too, and is generated only from a `ruleForType` for it, as in
+`rdg<String> { ruleForType<String> { "x" } }`.
 
 ## Java fixture API and Kotlin DSL scope
 
@@ -184,6 +227,20 @@ explicit field or type rule wins over an optional parameter default, and so does
 field predicate override, `objectOverride(Predicate<Field>, ...)`, that matches the property's field
 of the parameter's type, which also fills a required parameter.
 
+A constructor parameter declared `MutableList`, `MutableSet` or `MutableMap`, also inside another
+collection or an array, behind a type alias, or as the property of a value class, receives a collection that
+can change: an `ArrayList`, a `LinkedHashSet` or a `LinkedHashMap` with the elements that the seed gave, in
+their order, and a sorted map keeps its comparator. A collection that a rule gives, for the parameter or as an
+element, is passed as the rule gave it, and so is what the generator of a `@Randomizer` gives. A parameter
+declared as a collection class that such a copy is not, such as `LinkedList<MutableList<String>>`, keeps what
+object generation gave.
+
+A `null` that object generation gives inside a collection, an array or a map whose Kotlin element type is not
+nullable does not reach the constructor: generation fails with the member path, as in "Kotlin non-null element
+'ElementHolder.items[0]' of … resolved to null", as it does for a non-null parameter ("Kotlin non-null
+constructor parameter '…' of … resolved to null"). An element whose type is nullable, is a type parameter or
+is projected `in` is not checked, nor is what a rule or a `@Randomizer` gives.
+
 The constructor fills its own parameters. A mutable property that it does not take, declared in the
 class body or inherited, is then filled through its field, as a Java class's fields are after its
 constructor runs: a rule replaces its initializer, and in the DSL so does a generated value. With
@@ -200,7 +257,11 @@ an invalid instance.
 The adapter always invokes the primary constructor, whatever its visibility, as the object engine
 invokes a Java constructor; secondary constructors are never selected. A factory function that
 validates outside the constructor's `init` block is therefore not called, so register a rule for such
-a type. Delegated properties initialize normally as part of that construction. A required recursive
+a type. Delegated properties initialize normally as part of that construction. A class with a `val` and only
+secondary constructors fails with "has a val and no primary constructor to build it through; register a type
+rule for it". A class with only `var` properties and a default on some constructor parameters is built
+through its primary constructor too, under every construction policy, so the parameters with a default keep
+it unless a rule names them. An `object` or a companion object of a private class gives its instance. A required recursive
 immutable graph fails contextually rather than returning a value with a runtime null.
 
 ## Sealed types and value classes
@@ -238,7 +299,11 @@ constructor, so its `init` block runs. For a constructor parameter, the wrapped 
 under the parameter's name, and with the parameter's constraints, or else those declared inside the
 value class, outermost first. A parameter of a nullable value class is itself `null` where its null
 policy, such as `@Null` or `objectNullProbability`, says so, whatever the value class wraps, while a
-value class that is not nullable over a nullable value holds that `null` instead:
+value class that is not nullable over a nullable value holds that `null` instead. Object generation does not
+know which Kotlin types are nullable, so a null policy such as `objectNullProbability` above zero can also
+choose `null` for a parameter that is not nullable, and generation then fails with "Kotlin non-null
+constructor parameter '…' of … resolved to null"; give such a parameter a rule, or keep the probability at
+zero for such classes:
 
 ```kotlin
 @JvmInline value class EmailAddress(val value: String)
@@ -268,7 +333,9 @@ value class too. A value that the `init` block rejects fails generation, naming 
 parameter: constrain the wrapped value with Bean Validation, as `Pin` does, or register a rule.
 
 A value class as the generated type or as a collection element is generated with the name and the
-constraints declared inside it. As the generated type, a generic value class has no type argument, so
+constraints declared inside it, and a default of its parameter is kept there, with its `init` block run, also
+for a private value class. The constraints declared inside a value class are those of the property it wraps,
+on its constructor parameter, its field and its getter together. As the generated type, a generic value class has no type argument, so
 one that wraps its type parameter needs a rule. A class whose properties are set after construction,
 such as one with a no-argument constructor and `var` properties, is filled through its fields. Kotlin
 stores a property of a value class type there as the value it wraps, which then gets a value under the
@@ -311,6 +378,34 @@ The DSL matches the Java builder defaults with one intentional, documented diffe
 `objectOverrideDefaultInitialization` is enabled, so `ruleForType` values and generated values also
 replace property initializers. A `rule(...)` replaces its property's initializer, as field rules do in
 the Java API.
+
+To start from a configuration built elsewhere, by `rdgConfig`, by the Spring Boot starter or by `rdgArb` for a
+sample, pass it to `config`. Every setting of it is kept, also one that the DSL has no function for, such as a
+null probability, subtype mappings or safety policies, and the block can change them; the DSL still turns
+`objectOverrideDefaultInitialization` on. Call it first: it replaces what `config { }` and `maxDepth` set
+before it, and keeps rules and exclusions. `rdgConfig(base) { … }` builds a configuration that starts from
+`base` and leaves `base` as it was:
+
+```kotlin
+val shared = rdgConfig { seed(42L) }
+val person = rdg<Person> { config(shared) { locale(Locale.GERMANY) } }
+```
+
+## Clock-relative values
+
+A value that is relative to the present, such as a property named `birthDate`, `createdAt` or `updatedAt`, or
+one under `@Past` or `@Future`, follows the configuration's clock as well as its seed. The default clock is the
+system clock in the default time zone, so a seed alone gives other values on another day or in another zone.
+Fix the clock to get the same values on any day and in any zone:
+
+```kotlin
+val user = rdg<User> {
+    config {
+        seed(42L)
+        clock(Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC))
+    }
+}
+```
 
 ## Member streams
 

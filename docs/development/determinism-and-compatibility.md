@@ -133,10 +133,15 @@ Run it on the build's default JDK 21 toolchain, then review the diff of the file
 `./gradlew checkApiCompatibility` (part of `check` and of the gate) compares the current build with the
 release named by `apiBaselineVersion` in `gradle.properties`:
 
-- the core jar, with japicmp, against the baseline jar from Maven Central.
+- the core jar, with japicmp, against the baseline jar from Maven Central;
+- the module descriptor against the baseline's: the module name, every exported package and every
+  `requires transitive` stay.
 
 Additions pass; a removed or incompatibly changed declaration fails, one line per declaration. The
-report is under `build/reports/api-compatibility/<module>/`. The check does not see everything:
+report is under `build/reports/api-compatibility/<module>/`. Before the first release there is no baseline
+and the check compares nothing; `scripts/verify_api_compatibility_check.sh`, which the full gate runs, then
+shows that it works, against a baseline it publishes to a temporary repository. The check does not see
+everything:
 
 - **Nullness and type arguments** are invisible to it. Removing `@Nullable` from a parameter, or
   narrowing a generic bound, can break callers without failing the check. Read the report's list of

@@ -8,8 +8,9 @@ counts before its commit, and checks:
 1. Links: every relative Markdown link in the checked files leads to a tracked file or directory, and every
    #anchor to a heading of the Markdown file it names.
 2. Names in backticks: a name that looks like a path inside the repository is a tracked file or directory, or the
-   end of one (a source file's extension may be left out); a class-like name (CamelCase) appears in a tracked file
-   that is not Markdown. A path outside the repository, such as a sibling checkout, is not checked.
+   end of one (a source file's extension may be left out); a name that starts with a dot is a tracked file or
+   directory of the root or the end of a tracked file's name (a dotfile, a dot-directory or an extension); a
+   class-like name (CamelCase) appears in a tracked file that is not Markdown. A path outside the repository, such as a sibling checkout, is not checked.
 3. Commands: in the fenced bash blocks of every checked file and in inline code that holds a command, every
    scripts/... path exists and every --flag after it is read by that script (more under "Commands" below).
 4. llms.txt: it is a plain index (a "# " title, a "> " summary, "## " sections of "- [title](link): text"
@@ -232,6 +233,13 @@ def check_names(repository, document, prose, allowed):
                 continue
             if re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}", name):
                 continue  # a package name, such as io.github.frikit.rdg.scala
+            if re.fullmatch(r"\.[A-Za-z][\w.-]*", name) and not is_directory:
+                # A dotfile or dot-directory of the root, such as .editorconfig or .github, or a file extension, such
+                # as .kts. With a slash at its end it is a directory, which the path check below handles.
+                if not repository.exists(name) and not any(file.endswith(name) for file in repository.files):
+                    fail(f"{document}:{number}: `{token}` is no tracked file or directory and ends the name of no "
+                         f"file (or list it as a name in {ALLOWLIST.relative_to(ROOT)})")
+                continue
             if "/" in name or is_directory or name.endswith(PATH_EXTENSIONS):
                 if not re.fullmatch(r"[\w.@+-]+(/[\w.@+-]+)*", name) or not pathlib.PurePosixPath(name).stem.strip("."):
                     continue

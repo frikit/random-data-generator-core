@@ -7,6 +7,7 @@ package io.github.frikit.rdg.generator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -438,7 +439,7 @@ class LocalizedVocabularyTest {
             for (int i = 0; i < 10; i++) {
                 expected.add(COMMERCE_ADJECTIVES.get(random.nextInt(6)) + " "
                         + COMMERCE_MATERIALS.get(random.nextInt(6)) + " " + COMMERCE_PRODUCTS.get(random.nextInt(6)));
-                expected.add("A " + COMMERCE_ADJECTIVES.get(random.nextInt(6)) + " "
+                expected.add(COMMERCE_ADJECTIVES.get(random.nextInt(6)) + " "
                         + COMMERCE_PRODUCTS.get(random.nextInt(6)) + " in " + COMMERCE_COLORS.get(random.nextInt(6))
                         + ".");
                 expected.add(COMMERCE_DEPARTMENTS.get(random.nextInt(6)));
@@ -748,8 +749,9 @@ class LocalizedVocabularyTest {
         CommerceDataProvider commerce = CommerceDataRegistry.forLocale(locale);
         assertTranslated(locale, "commerceProducts", commerce.getProducts(), COMMERCE_PRODUCTS, true);
         assertTranslated(locale, "commerceDepartments", commerce.getDepartments(), COMMERCE_DEPARTMENTS, true);
-        assertFalse(
-                commerce.getProductDescriptionFormat().startsWith("A {adjective}"),
+        assertNotEquals(
+                "{adjective} {product} in {color}.",
+                commerce.getProductDescriptionFormat(),
                 locale + " product descriptions must not use the English sentence template");
     }
 

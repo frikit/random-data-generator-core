@@ -69,22 +69,14 @@ public final class CommerceGenerator implements Generator<String> {
         String adjective = generateAdjective();
         String material = generateMaterial();
         String product = generateProduct();
-        return vocabulary
-                .getProductNameFormat()
-                .replace("{adjective}", adjective)
-                .replace("{material}", material)
-                .replace("{product}", product);
+        return productName(adjective, material, product);
     }
 
     public String generateProductDescription() {
         String adjective = generateAdjective();
         String product = generateProduct();
         String color = generateColor();
-        return vocabulary
-                .getProductDescriptionFormat()
-                .replace("{adjective}", adjective)
-                .replace("{product}", product)
-                .replace("{color}", color);
+        return productDescription(adjective, product, color);
     }
 
     public String generateDepartment() {
@@ -175,24 +167,50 @@ public final class CommerceGenerator implements Generator<String> {
     }
 
     /**
-     * Generates a structured product payload.
+     * Generates a structured product payload that names and describes one product.
+     *
+     * <p>One adjective, one material and one product are drawn. The name and the description are both
+     * written from them, with a colour for the description, and the material is the one in the name.
      *
      * @return product payload
      */
     public ProductInfo generateProductInfo() {
+        String adjective = generateAdjective();
+        String material = generateMaterial();
+        String product = generateProduct();
+        String color = generateColor();
         return new ProductInfo(
-                generateProductName(),
-                generateProductDescription(),
+                productName(adjective, material, product),
+                productDescription(adjective, product, color),
                 generateCategory(),
-                generateMaterial(),
+                material,
                 generateUpc(),
                 generateIsbn13());
     }
 
+    /**
+     * Generates a price from 1.00 to 999.00 with two decimal places.
+     *
+     * @return a price; never {@code null}
+     */
     public BigDecimal generatePrice() {
         return generatePrice(BigDecimal.valueOf(1), BigDecimal.valueOf(999));
     }
 
+    /**
+     * Generates a price between two inclusive bounds, with two decimal places.
+     *
+     * <p>A bound with more than two decimal places is first rounded inward, the lower bound up and the
+     * upper bound down to whole cents, so the price never leaves {@code [min, max]}:
+     * {@code generatePrice(1.005, 1.014)} always gives {@code 1.01}.
+     *
+     * @param min the lowest price; must not be {@code null} or negative
+     * @param max the highest price; must not be {@code null} or below {@code min}
+     * @return a price with two decimal places; never {@code null}
+     * @throws NullPointerException     if {@code min} or {@code max} is {@code null}
+     * @throws IllegalArgumentException if {@code min} is negative, {@code max} is below {@code min}, or no
+     *                                  price with two decimal places lies between them, as in {@code [1.234, 1.236]}
+     */
     public BigDecimal generatePrice(BigDecimal min, BigDecimal max) {
         Objects.requireNonNull(min, "min must not be null");
         Objects.requireNonNull(max, "max must not be null");
@@ -202,13 +220,35 @@ public final class CommerceGenerator implements Generator<String> {
         if (max.compareTo(min) < 0) {
             throw new IllegalArgumentException("max must be >= min");
         }
-        BigDecimal span = max.subtract(min);
+        BigDecimal lowest = min.setScale(2, RoundingMode.CEILING);
+        BigDecimal highest = max.setScale(2, RoundingMode.FLOOR);
+        if (highest.compareTo(lowest) < 0) {
+            throw new IllegalArgumentException("[" + min + ", " + max + "] holds no price with two decimal places");
+        }
+        BigDecimal span = highest.subtract(lowest);
         BigDecimal ratio = BigDecimal.valueOf(random.nextDouble());
-        return min.add(span.multiply(ratio)).setScale(2, RoundingMode.HALF_UP);
+        // Both bounds are whole cents, so rounding a value between them to a cent keeps it between them.
+        return lowest.add(span.multiply(ratio)).setScale(2, RoundingMode.HALF_UP);
     }
 
     public Locale getLocale() {
         return locale;
+    }
+
+    private String productName(String adjective, String material, String product) {
+        return vocabulary
+                .getProductNameFormat()
+                .replace("{adjective}", adjective)
+                .replace("{material}", material)
+                .replace("{product}", product);
+    }
+
+    private String productDescription(String adjective, String product, String color) {
+        return vocabulary
+                .getProductDescriptionFormat()
+                .replace("{adjective}", adjective)
+                .replace("{product}", product)
+                .replace("{color}", color);
     }
 
     private List<String> adjectives() {

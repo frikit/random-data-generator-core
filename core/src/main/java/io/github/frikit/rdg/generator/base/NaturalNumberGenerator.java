@@ -8,6 +8,7 @@ package io.github.frikit.rdg.generator.base;
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import java.util.HashSet;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Generates random natural numbers (non-negative integers).
@@ -37,15 +38,23 @@ public final class NaturalNumberGenerator extends AbstractBoundedGenerator<Integ
     private static final int MAX_RETRY_ATTEMPTS = 10000;
 
     private final Set<Integer> excludedValues;
+    /**
+     * Most recent seed from the configuration or {@link #reseed(long)}; {@code null} when unseeded.
+     */
+    private @Nullable Long seed;
+    /** Configuration whose random source an unseeded generator with exclusions keeps; may be {@code null}. */
+    private final @Nullable GeneratorConfig config;
 
     public NaturalNumberGenerator() {
         super(0, Integer.MAX_VALUE);
         this.excludedValues = new HashSet<>();
+        this.config = null;
     }
 
     public NaturalNumberGenerator(int min, int max) {
         super(min, max);
         this.excludedValues = new HashSet<>();
+        this.config = null;
     }
 
     /**
@@ -54,25 +63,35 @@ public final class NaturalNumberGenerator extends AbstractBoundedGenerator<Integ
      * @param config generator configuration; must not be {@code null}
      */
     public NaturalNumberGenerator(GeneratorConfig config) {
-        super(0, Integer.MAX_VALUE, config);
-        this.excludedValues = new HashSet<>();
+        this(0, Integer.MAX_VALUE, config);
     }
 
     /**
-     * Creates a generator over {@code [min, max)} using the configuration's random source.
+     * Creates a generator over {@code [min, max)} using the configuration's random source, which
+     * {@link #excluding(int...)} keeps.
      *
      * @param min    lower bound (inclusive)
      * @param max    upper bound (exclusive)
      * @param config generator configuration; must not be {@code null}
      */
     public NaturalNumberGenerator(int min, int max, GeneratorConfig config) {
-        super(min, max, config);
-        this.excludedValues = new HashSet<>();
+        this(min, max, config, new HashSet<>());
     }
 
-    private NaturalNumberGenerator(int min, int max, Set<Integer> excludedValues) {
+    private NaturalNumberGenerator(int min, int max, @Nullable Long seed, Set<Integer> excludedValues) {
         super(min, max);
-        this.excludedValues = new HashSet<>(excludedValues);
+        this.excludedValues = excludedValues;
+        this.config = null;
+        if (seed != null) {
+            reseed(seed);
+        }
+    }
+
+    private NaturalNumberGenerator(int min, int max, GeneratorConfig config, Set<Integer> excludedValues) {
+        super(min, max, config);
+        this.excludedValues = excludedValues;
+        this.seed = config.getSeed().isPresent() ? config.getSeed().getAsLong() : null;
+        this.config = config;
     }
 
     /**
@@ -80,6 +99,13 @@ public final class NaturalNumberGenerator extends AbstractBoundedGenerator<Integ
      *
      * <p>Returns a new generator with the exclusion list applied. The original generator
      * is not modified.
+     *
+     * <p>The new generator keeps this generator's seed: it is seeded with the configuration seed or,
+     * after {@link #reseed(long)}, with the most recent reseed value, and starts from that seed's
+     * initial state, whatever this generator has drawn. A generator created from an unseeded
+     * configuration keeps that configuration's random source, so a caller-owned
+     * {@link java.util.Random} is shared with this generator; any other unseeded generator produces
+     * an unseeded generator with exclusions.
      *
      * @param values values to exclude (can be outside range, will be ignored)
      * @return new generator with exclusions
@@ -89,9 +115,21 @@ public final class NaturalNumberGenerator extends AbstractBoundedGenerator<Integ
         for (int value : values) {
             newExclusions.add(value);
         }
+        if (seed == null && config != null) {
+            return new NaturalNumberGenerator(getMin(), getMax(), config, newExclusions);
+        }
+        return new NaturalNumberGenerator(getMin(), getMax(), seed, newExclusions);
+    }
 
-        // The copy starts from a fresh unseeded random source; the original's seed is not recorded.
-        return new NaturalNumberGenerator(getMin(), getMax(), newExclusions);
+    /**
+     * Reseeds this generator and records the seed for {@link #excluding(int...)}.
+     *
+     * @param seed new seed
+     */
+    @Override
+    public void reseed(long seed) {
+        super.reseed(seed);
+        this.seed = seed;
     }
 
     /**

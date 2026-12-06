@@ -6,6 +6,7 @@
 package io.github.frikit.rdg.generator.base;
 
 import io.github.frikit.rdg.generator.Generator;
+import io.github.frikit.rdg.generator.GeneratorConfig;
 import java.util.Objects;
 import java.util.Random;
 import java.util.random.RandomGenerator;
@@ -17,7 +18,8 @@ import java.util.random.RandomGenerator;
  *   EnumGenerator<Status> gen = new EnumGenerator<>(Status.class);
  *   Status s = gen.generate();
  *
- *   // Or via the generic Generators factory after registration
+ *   // Or through the facade, following a configuration's random source
+ *   Status replayed = Generators.ofEnum(Status.class, config).generate();
  * }</pre>
  *
  * @param <E> the enum type
@@ -29,21 +31,45 @@ public final class EnumGenerator<E extends Enum<E>> implements Generator<E> {
 
     /**
      * Uses the default fast PRNG.
+     *
+     * @param enumClass the enum type; must not be {@code null} and must have a constant
      */
     public EnumGenerator(Class<E> enumClass) {
-        this(enumClass, null);
+        this(enumClass, (Long) null);
     }
 
     /**
      * Uses a seeded {@link Random} for reproducible output.
+     *
+     * @param enumClass the enum type; must not be {@code null} and must have a constant
+     * @param seed      the seed, or {@code null} for an unseeded generator; a literal {@code null}
+     *                  argument needs a {@code (Long)} cast to choose this constructor
      */
     public EnumGenerator(Class<E> enumClass, @org.jspecify.annotations.Nullable Long seed) {
+        this.constants = constantsOf(enumClass);
+        this.random = seed != null ? new Random(seed) : new Random();
+    }
+
+    /**
+     * Uses the configuration's random source, as the other base generators do: a seeded
+     * configuration gives the values of a {@link Random} with that seed, and a configuration with
+     * a caller-owned {@link Random} draws from it.
+     *
+     * @param enumClass the enum type; must not be {@code null} and must have a constant
+     * @param config    generator configuration; must not be {@code null}
+     */
+    public EnumGenerator(Class<E> enumClass, GeneratorConfig config) {
+        this.constants = constantsOf(enumClass);
+        this.random = Objects.requireNonNull(config, "config must not be null").createRandom();
+    }
+
+    private static <E extends Enum<E>> E[] constantsOf(Class<E> enumClass) {
         Objects.requireNonNull(enumClass, "enumClass must not be null");
-        this.constants = enumClass.getEnumConstants();
+        E[] constants = enumClass.getEnumConstants();
         if (constants == null || constants.length == 0) {
             throw new IllegalArgumentException("Enum " + enumClass.getName() + " has no constants");
         }
-        this.random = seed != null ? new Random(seed) : new Random();
+        return constants;
     }
 
     @Override

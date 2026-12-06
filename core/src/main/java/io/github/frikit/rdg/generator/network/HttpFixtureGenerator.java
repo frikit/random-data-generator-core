@@ -17,6 +17,11 @@ import java.util.Random;
  *
  * <p>This generator emits static, syntactically shaped response bodies. It does not make
  * network calls or attempt to model an HTTP server.
+ *
+ * <p>A response that HTTP sends without content has an empty {@link HttpFixture#responseBody()}: the
+ * response to a {@code HEAD} request, and an informational (1xx), {@code 204 No Content} or
+ * {@code 304 Not Modified} response. Every other fixture has a body shaped for its content type, which
+ * {@link #isBodyCompatible(String, String)} accepts.
  */
 public final class HttpFixtureGenerator implements Generator<HttpFixture> {
 
@@ -90,16 +95,32 @@ public final class HttpFixtureGenerator implements Generator<HttpFixture> {
     public HttpFixture generate() {
         String contentType = next(CONTENT_TYPES);
         String version = next(VERSIONS);
+        String method = next(METHODS);
+        HttpStatus status = status();
+        String requestHeaderName = next(REQUEST_HEADERS);
+        String responseHeaderName = next(RESPONSE_HEADERS);
+        String contentEncoding = next(CONTENT_ENCODINGS);
+        String userAgent = next(USER_AGENTS);
+        // The body is drawn for every fixture, so a bodyless one leaves the draws of the next fixtures alone.
+        String body = responseBody(contentType);
         return new HttpFixture(
-                next(METHODS),
+                method,
                 version,
-                status(),
-                next(REQUEST_HEADERS),
-                next(RESPONSE_HEADERS),
+                status,
+                requestHeaderName,
+                responseHeaderName,
                 contentType,
-                next(CONTENT_ENCODINGS),
-                next(USER_AGENTS),
-                responseBody(contentType));
+                contentEncoding,
+                userAgent,
+                hasContent(method, status.code()) ? body : "");
+    }
+
+    /**
+     * Whether HTTP sends content with this response: never for a {@code HEAD} request, nor for a 1xx, 204 or
+     * 304 response (RFC 9110, section 6.4.1).
+     */
+    private static boolean hasContent(String method, int code) {
+        return !method.equals("HEAD") && code >= 200 && code != 204 && code != 304;
     }
 
     /**

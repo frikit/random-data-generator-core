@@ -13,6 +13,10 @@ import java.util.Random;
 
 /**
  * Generates username strings using locale-aware first/last names plus numeric suffixes.
+ *
+ * <p>A username keeps the letters, digits and combining marks of the names, in lower case, and drops spaces
+ * and punctuation. The marks belong to the spelling: the vowel signs of Devanagari and the vowels and tone
+ * marks of Thai are combining marks.
  */
 public final class UsernameGenerator implements Generator<String> {
 
@@ -53,7 +57,7 @@ public final class UsernameGenerator implements Generator<String> {
     }
 
     private static String normalize(String value) {
-        return value.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
+        return value.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{M}\\p{N}]", "");
     }
 
     private static String fallback(String value, String defaultValue) {

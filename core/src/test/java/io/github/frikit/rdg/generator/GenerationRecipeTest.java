@@ -21,11 +21,14 @@ import io.github.frikit.rdg.generator.network.NetworkSafetyPolicy;
 import io.github.frikit.rdg.generator.object.ObjectConstructionPolicy;
 import io.github.frikit.rdg.generator.user.IdentityDocumentSafetyPolicy;
 import io.github.frikit.rdg.generator.user.nationalid.NationalIdSafetyPolicy;
+import java.lang.module.ModuleDescriptor;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.IllformedLocaleException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -503,14 +506,29 @@ class GenerationRecipeTest {
     }
 
     @Test
-    @DisplayName("uses manifest metadata when available and a property fallback otherwise")
+    @DisplayName("uses the module version, then manifest metadata, and a property fallback otherwise")
     void resolvesRuntimeLibraryVersion() {
+        ModuleDescriptor versioned = ModuleDescriptor.newModule("io.github.frikit.rdg")
+                .version("3.1.4")
+                .build();
+        ModuleDescriptor unversioned =
+                ModuleDescriptor.newModule("io.github.frikit.rdg").build();
         String original = System.getProperty("rdg.version");
         try {
             System.setProperty("rdg.version", "test-runtime");
-            assertEquals("test-runtime", GenerationRecipe.currentLibraryVersion(null));
-            assertEquals("2.0.0", GenerationRecipe.currentLibraryVersion("2.0.0"));
-            assertFalse(GenerationRecipe.currentLibraryVersion().isBlank());
+            // On the module path: the descriptor names the version and there is no manifest version.
+            assertEquals("3.1.4", GenerationRecipe.currentLibraryVersion(versioned, null));
+            assertEquals("3.1.4", GenerationRecipe.currentLibraryVersion(versioned, "2.0.0"));
+            // A module compiled without a version falls back like a class on the class path.
+            assertEquals("2.0.0", GenerationRecipe.currentLibraryVersion(unversioned, "2.0.0"));
+            assertEquals("test-runtime", GenerationRecipe.currentLibraryVersion(unversioned, null));
+            // On the class path: no module descriptor.
+            assertEquals("2.0.0", GenerationRecipe.currentLibraryVersion(null, "2.0.0"));
+            assertEquals("test-runtime", GenerationRecipe.currentLibraryVersion(null, null));
+            assertEquals("test-runtime", GenerationRecipe.currentLibraryVersion());
+            System.clearProperty("rdg.version");
+            assertEquals("development", GenerationRecipe.currentLibraryVersion(null, null));
+            assertEquals("development", GenerationRecipe.currentLibraryVersion());
         } finally {
             if (original == null) {
                 System.clearProperty("rdg.version");
@@ -586,6 +604,153 @@ class GenerationRecipeTest {
     }
 
     @Test
+    @DisplayName("parses a recipe whose lines end with a carriage return and a line feed")
+    void parsesWindowsLineEndings() {
+        GenerationRecipe recipe = GeneratorConfig.builder()
+                .seed("first line\r\nsecond line\rthird")
+                .clock(Clock.fixed(CLOCK_INSTANT, CLOCK_ZONE))
+                .objectDateRange(LocalDate.of(2020, 1, 1), LocalDate.of(2020, 12, 31))
+                .build()
+                .getGenerationRecipe()
+                .orElseThrow();
+        String unix = recipe.serialize();
+        String windows = unix.replace("\n", "\r\n");
+
+        assertEquals(recipe, GenerationRecipe.parse(windows));
+        assertEquals(unix, GenerationRecipe.parse(windows).serialize());
+        // Without the last line break, and with only some lines ended the Windows way.
+        assertEquals(recipe, GenerationRecipe.parse(windows.stripTrailing()));
+        assertEquals(recipe, GenerationRecipe.parse(unix.replaceFirst("\n", "\r\n")));
+        // The seed text keeps its own line breaks, which are written encoded.
+        assertEquals(
+                "first line\r\nsecond line\rthird",
+                GenerationRecipe.parse(windows).getSeedText());
+        // A blank line is still no line of a recipe, and a carriage return alone ends no line.
+        assertEquals(
+                "Invalid recipe line 3",
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> GenerationRecipe.parse(
+                                        windows.replace("recipe-version=v3\r\n", "recipe-version=v3\r\n\r\n")))
+                        .getMessage());
+        assertThrows(IllegalArgumentException.class, () -> GenerationRecipe.parse(unix.replace("\n", "\r")));
+        assertEquals(
+                "Unsupported format: rdg-recipe\r",
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> GenerationRecipe.parse(unix.replaceFirst("\n", "\r\r\n")))
+                        .getMessage());
+    }
+
+    @Test
+    @DisplayName("a value that cannot be read fails with an IllegalArgumentException that names its key")
+    void unreadableValuesNameTheirKey() {
+        String serialized = GeneratorConfig.builder()
+                .seed(7L)
+                .clock(Clock.fixed(CLOCK_INSTANT, CLOCK_ZONE))
+                .objectDateRange(LocalDate.of(2020, 1, 1), LocalDate.of(2020, 12, 31))
+                .build()
+                .getGenerationRecipe()
+                .orElseThrow()
+                .serialize();
+
+        // An underscore makes no language tag: it was read as the root locale, without an error.
+        assertUnreadable(
+                "Recipe key 'locale' holds a value that cannot be read: en_US",
+                IllformedLocaleException.class,
+                serialized.replace("locale=en-US\n", "locale=en_US\n"));
+        assertUnreadable(
+                "Recipe key 'locale' holds a value that cannot be read: en-US-",
+                IllformedLocaleException.class,
+                serialized.replace("locale=en-US\n", "locale=en-US-\n"));
+        assertUnreadable(
+                "Recipe key 'clock-instant' holds a value that cannot be read: yesterday",
+                DateTimeException.class,
+                serialized.replace("clock-instant=2026-07-10T12%3A34%3A56Z\n", "clock-instant=yesterday\n"));
+        assertUnreadable(
+                "Recipe key 'clock-zone' holds a value that cannot be read: Mars/Olympus",
+                DateTimeException.class,
+                serialized.replace("clock-zone=Europe%2FLondon\n", "clock-zone=Mars%2FOlympus\n"));
+        assertUnreadable(
+                "Recipe key 'clock-zone' holds a value that cannot be read: no zone",
+                DateTimeException.class,
+                serialized.replace("clock-zone=Europe%2FLondon\n", "clock-zone=no+zone\n"));
+        assertUnreadable(
+                "Recipe setting 'object.date-min' holds a value that cannot be read: x",
+                DateTimeException.class,
+                serialized.replace("setting.object.date-min=2020-01-01\n", "setting.object.date-min=x\n"));
+        assertUnreadable(
+                "Recipe setting 'object.date-max' holds a value that cannot be read: 2020-13-01",
+                DateTimeException.class,
+                serialized.replace("setting.object.date-max=2020-12-31\n", "setting.object.date-max=2020-13-01\n"));
+
+        // A tag in another case, the undetermined language and a legacy language code are read as before.
+        assertEquals(
+                Locale.US,
+                GenerationRecipe.parse(serialized.replace("locale=en-US\n", "locale=EN-us\n"))
+                        .getLocale());
+        assertEquals(
+                Locale.ROOT,
+                GenerationRecipe.parse(serialized.replace("locale=en-US\n", "locale=und\n"))
+                        .getLocale());
+        assertEquals(
+                Locale.forLanguageTag("he-IL"),
+                GenerationRecipe.parse(serialized.replace("locale=en-US\n", "locale=iw-IL\n"))
+                        .getLocale());
+    }
+
+    private static void assertUnreadable(String message, Class<? extends Exception> cause, String serialized) {
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> GenerationRecipe.parse(serialized).toGeneratorConfig());
+        assertEquals(message, error.getMessage());
+        assertTrue(cause.isInstance(error.getCause()), String.valueOf(error.getCause()));
+    }
+
+    @Test
+    @DisplayName("a locale that its language tag does not read back has no recipe")
+    void localeThatItsTagDoesNotReadBackHasNoRecipe() {
+        // Their tags are nn-NO, und and en, which read back as other locales.
+        for (Locale locale :
+                List.of(new Locale("no", "NO", "NY"), new Locale("en_US"), new Locale("en", "USA"), new Locale("e1"))) {
+            GeneratorConfig config =
+                    GeneratorConfig.builder().seed(7L).locale(locale).build();
+
+            assertEquals(Optional.empty(), config.getGenerationRecipe(), locale.toString());
+            assertEquals(locale, config.getLocale());
+            IllegalArgumentException error = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> GenerationRecipe.builder().seed(7L).locale(locale).build());
+            assertEquals(
+                    "locale " + locale + " does not read back from its language tag, " + locale.toLanguageTag()
+                            + ", so a recipe cannot record it",
+                    error.getMessage());
+        }
+        // Scripts, variants, extensions and the root locale read back, and replay as they were.
+        for (Locale locale : List.of(
+                Locale.ROOT,
+                Locale.CANADA_FRENCH,
+                new Locale("ja", "JP", "JP"),
+                new Locale("en", "US", "POSIX"),
+                new Locale("iw", "IL"),
+                Locale.forLanguageTag("zh-Hant-TW"),
+                Locale.forLanguageTag("de-DE-u-co-phonebk"))) {
+            GenerationRecipe recipe = GeneratorConfig.builder()
+                    .seed(7L)
+                    .locale(locale)
+                    .build()
+                    .getGenerationRecipe()
+                    .orElseThrow();
+
+            assertEquals(
+                    locale,
+                    GenerationRecipe.parse(recipe.serialize())
+                            .toGeneratorConfig()
+                            .getLocale());
+        }
+    }
+
+    @Test
     @DisplayName("named child streams are stable and independent")
     void namedChildStreamsAreStableAndIndependent() {
         GenerationRecipe recipe = GenerationRecipe.builder().seed(99L).build();
@@ -611,7 +776,6 @@ class GenerationRecipeTest {
                 .stringLength(4, 16)
                 .collectionSize(2, 6)
                 .objectMaxDepth(3)
-                .objectPoolSize(2)
                 .objectOverrideDefaultInitialization(true)
                 .objectConstructionPolicy(ObjectConstructionPolicy.SAFE_CONSTRUCTORS)
                 .objectIgnoreErrors(true)
@@ -636,7 +800,6 @@ class GenerationRecipeTest {
         assertEquals(original.getMinCollectionSize(), replay.getMinCollectionSize());
         assertEquals(original.getMaxCollectionSize(), replay.getMaxCollectionSize());
         assertEquals(original.getObjectMaxDepth(), replay.getObjectMaxDepth());
-        assertEquals(original.getObjectPoolSize(), replay.getObjectPoolSize());
         assertEquals(original.isObjectOverrideDefaultInitialization(), replay.isObjectOverrideDefaultInitialization());
         assertEquals(original.getObjectConstructionPolicy(), replay.getObjectConstructionPolicy());
         assertEquals(original.isObjectIgnoreErrors(), replay.isObjectIgnoreErrors());
@@ -699,6 +862,9 @@ class GenerationRecipeTest {
         assertEquals(LocalDate.of(2020, 1, 1), dated.toGeneratorConfig().getObjectDateMin());
         assertEquals(LocalDate.of(2020, 12, 31), dated.toGeneratorConfig().getObjectDateMax());
         assertRejected("Unsupported recipe setting: unknown", policyComplete(7L).setting("unknown", "value"));
+        assertRejected(
+                "Unsupported recipe setting: object.pool-size",
+                policyComplete(7L).setting("object.pool-size", "10"));
         assertRejected("Recipe requires setting: string.max", policyComplete(7L).setting("string.min", "4"));
         assertRejected("Recipe requires setting: string.min", policyComplete(7L).setting("string.max", "4"));
         assertRejected(

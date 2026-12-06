@@ -101,7 +101,7 @@ public abstract class AbstractBoundedGenerator<T extends Number & Comparable<T>>
      * Assert that {@code min} is strictly less than {@code max}.
      * Called inside each {@code generate(min, max)} implementation.
      *
-     * <p>v2 never swaps reversed bounds: a caller mistake fails immediately instead of silently
+     * <p>Reversed bounds are never swapped: a caller mistake fails immediately instead of silently
      * producing values from a range the caller did not write.
      *
      * @throws IllegalArgumentException if {@code min >= max}

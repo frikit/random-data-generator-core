@@ -61,6 +61,11 @@ class ConfigAccessTest {
             }
 
             @Override
+            public java.util.Set<String> getObjectByNameOverrideNames(GeneratorConfig parent, Class<?> ownerType) {
+                return java.util.Set.of();
+            }
+
+            @Override
             public Optional<Generator<?>> getObjectFieldPredicateOverride(GeneratorConfig parent, Field field) {
                 return Optional.empty();
             }

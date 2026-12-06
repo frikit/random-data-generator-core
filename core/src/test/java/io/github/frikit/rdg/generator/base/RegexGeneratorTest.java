@@ -123,6 +123,50 @@ class RegexGeneratorTest {
         assertEquals(0, RegexGenerator.parsedPatternCacheSize());
     }
 
+    @Test
+    @DisplayName("the parsed pattern cache stops growing at its limit")
+    void parsedPatternCacheIsBounded() {
+        RegexGenerator.clearParsedPatternCacheForTests();
+        for (int i = 0; i < RegexGenerator.MAX_PARSED_PATTERNS; i++) {
+            new RegexGenerator(numbered(i));
+        }
+        assertEquals(1_024, RegexGenerator.parsedPatternCacheSize());
+        assertTrue(RegexGenerator.isParsedPatternCached(numbered(0)));
+
+        for (int i = 0; i < 100; i++) {
+            new RegexGenerator(numbered(RegexGenerator.MAX_PARSED_PATTERNS + i));
+        }
+        assertEquals(RegexGenerator.MAX_PARSED_PATTERNS, RegexGenerator.parsedPatternCacheSize());
+        assertFalse(RegexGenerator.isParsedPatternCached(numbered(0)));
+        assertFalse(RegexGenerator.isParsedPatternCached(numbered(99)));
+        assertTrue(RegexGenerator.isParsedPatternCached(numbered(100)));
+    }
+
+    @Test
+    @DisplayName("a full parsed pattern cache drops the pattern used longest ago, and parses it again when asked")
+    void parsedPatternCacheDropsTheLeastRecentlyUsed() {
+        RegexGenerator.clearParsedPatternCacheForTests();
+        for (int i = 0; i < RegexGenerator.MAX_PARSED_PATTERNS; i++) {
+            new RegexGenerator(numbered(i));
+        }
+        new RegexGenerator(numbered(0));
+
+        new RegexGenerator("one-more");
+
+        assertTrue(RegexGenerator.isParsedPatternCached(numbered(0)));
+        assertFalse(RegexGenerator.isParsedPatternCached(numbered(1)));
+        assertTrue(RegexGenerator.isParsedPatternCached(numbered(2)));
+        assertEquals(RegexGenerator.MAX_PARSED_PATTERNS, RegexGenerator.parsedPatternCacheSize());
+
+        assertTrue(new RegexGenerator(numbered(1)).generate().matches(numbered(1)));
+        assertTrue(RegexGenerator.isParsedPatternCached(numbered(1)));
+        assertFalse(RegexGenerator.isParsedPatternCached(numbered(2)));
+    }
+
+    private static String numbered(int index) {
+        return "id" + index + "-\\d{2}";
+    }
+
     // ── Literal concatenation ─────────────────────────────────────────────────
 
     @Test

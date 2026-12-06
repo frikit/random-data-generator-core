@@ -31,6 +31,9 @@ public final class WordGenerator implements Generator<String> {
         syllableGenerator.reseedTo(io.github.frikit.rdg.generator.GenerationRecipe.deriveChildSeed(seed, "syllable"));
     }
 
+    /** The most syllables, words or characters one call gives. */
+    private static final int MAX_SIZE = 1_000_000;
+
     private final Random random;
     private final Locale locale;
     private final SyllableGenerator syllableGenerator;
@@ -55,6 +58,19 @@ public final class WordGenerator implements Generator<String> {
     }
 
     /**
+     * Checks a number of syllables, words or characters: positive, and no more than the stated maximum, past
+     * which a request is a mistake that would otherwise end in an overflowing size or an exhausted heap.
+     */
+    private static void requireSize(int size, String name) {
+        if (size <= 0) {
+            throw new IllegalArgumentException(name + " must be positive, got: " + size);
+        }
+        if (size > MAX_SIZE) {
+            throw new IllegalArgumentException(name + " must be at most " + MAX_SIZE + ", got: " + size);
+        }
+    }
+
+    /**
      * Generates a random pseudo-word using 2-4 syllables.
      */
     @Override
@@ -65,13 +81,12 @@ public final class WordGenerator implements Generator<String> {
     /**
      * Generates a pseudo-word using exactly {@code syllables} generated syllables.
      *
-     * @param syllables number of syllables; must be positive
+     * @param syllables number of syllables; from 1 to 1,000,000
      * @return generated lowercase word
+     * @throws IllegalArgumentException if {@code syllables} is outside that range
      */
     public String generate(int syllables) {
-        if (syllables <= 0) {
-            throw new IllegalArgumentException("syllables must be positive, got: " + syllables);
-        }
+        requireSize(syllables, "syllables");
         StringBuilder sb = new StringBuilder(syllables * 4);
         for (int i = 0; i < syllables; i++) {
             sb.append(syllableGenerator.generate());
@@ -82,13 +97,12 @@ public final class WordGenerator implements Generator<String> {
     /**
      * Generates a space-separated sequence of pseudo-words with fixed count.
      *
-     * @param count number of words; must be positive
+     * @param count number of words; from 1 to 1,000,000
      * @return words separated by single spaces
+     * @throws IllegalArgumentException if {@code count} is outside that range
      */
     public String generateWords(int count) {
-        if (count <= 0) {
-            throw new IllegalArgumentException("count must be positive, got: " + count);
-        }
+        requireSize(count, "count");
         List<String> words = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             words.add(generate());
@@ -101,8 +115,9 @@ public final class WordGenerator implements Generator<String> {
      * from the inclusive range [{@code minWords}, {@code maxWords}].
      *
      * @param minWords minimum number of words (inclusive), must be positive
-     * @param maxWords maximum number of words (inclusive), must be >= minWords
+     * @param maxWords maximum number of words (inclusive), must be >= minWords and at most 1,000,000
      * @return words separated by single spaces
+     * @throws IllegalArgumentException if the bounds are outside those ranges
      */
     public String generateWords(int minWords, int maxWords) {
         if (minWords <= 0) {
@@ -111,6 +126,7 @@ public final class WordGenerator implements Generator<String> {
         if (maxWords < minWords) {
             throw new IllegalArgumentException("maxWords must be >= minWords, got: " + maxWords + " < " + minWords);
         }
+        requireSize(maxWords, "maxWords");
         int count = minWords + random.nextInt(maxWords - minWords + 1);
         return generateWords(count);
     }
@@ -118,13 +134,12 @@ public final class WordGenerator implements Generator<String> {
     /**
      * Generates a pseudo-word with exact character {@code length}.
      *
-     * @param length desired word length; must be positive
+     * @param length desired word length; from 1 to 1,000,000
      * @return generated lowercase word with exact length
+     * @throws IllegalArgumentException if {@code length} is outside that range
      */
     public String generateByLength(int length) {
-        if (length <= 0) {
-            throw new IllegalArgumentException("length must be positive, got: " + length);
-        }
+        requireSize(length, "length");
         StringBuilder sb = new StringBuilder(length + 4);
         while (sb.length() < length) {
             sb.append(syllableGenerator.generate());
@@ -174,19 +189,19 @@ public final class WordGenerator implements Generator<String> {
     /**
      * Option bag for {@link #generate(WordOptions)}.
      *
-     * @param syllables optional syllable count (positive)
-     * @param length    optional exact character length (positive)
+     * @param syllables optional syllable count (from 1 to 1,000,000)
+     * @param length    optional exact character length (from 1 to 1,000,000)
      */
     public record WordOptions(
             @org.jspecify.annotations.Nullable Integer syllables,
             @org.jspecify.annotations.Nullable Integer length) {
 
         public WordOptions {
-            if (syllables != null && syllables <= 0) {
-                throw new IllegalArgumentException("syllables must be positive, got: " + syllables);
+            if (syllables != null) {
+                requireSize(syllables, "syllables");
             }
-            if (length != null && length <= 0) {
-                throw new IllegalArgumentException("length must be positive, got: " + length);
+            if (length != null) {
+                requireSize(length, "length");
             }
         }
 

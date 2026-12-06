@@ -42,6 +42,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -50,9 +51,13 @@ import org.jspecify.annotations.Nullable;
  * <p>A caller-owned {@link Random} and a caller-supplied random factory are retained by
  * reference. Their state, lifecycle, and thread-safety remain the caller's responsibility.
  * Object generators, contextual generators, predicates, listeners, and other callbacks are also
- * retained by reference and are never invoked while configuration is copied or built. Arrays and
- * collections supplied to builder methods are normalized and copied before they become part of a
- * built configuration.
+ * retained by reference and are never invoked while configuration is copied or built. An installed
+ * {@link ExtensionModule} is the exception: its {@code configure} method runs when the configuration
+ * that installs it is built. A copy with the same modules, which is what {@link #toBuilder()} builds
+ * unless another module is installed on it, and what {@link #forChildStream(String)} and
+ * {@link #snapshotClock()} return, keeps what the modules contributed and does not run them again.
+ * Arrays and collections supplied to builder methods are normalized and copied before they become part
+ * of a built configuration.
  *
  * <p>Obtain an instance via the fluent {@link Builder}:
  * <pre>{@code
@@ -74,7 +79,6 @@ public final class GeneratorConfig {
     public static final String STRING_SEED_DERIVATION = "fnv1a64-v1";
 
     public static final int DEFAULT_OBJECT_MAX_DEPTH = 5;
-    public static final int DEFAULT_OBJECT_POOL_SIZE = 10;
     private static final int DEFAULT_OBJECT_UNIQUENESS_ATTEMPTS = 256;
 
     private static final long FNV1A_64_OFFSET_BASIS = 0xcbf29ce484222325L;
@@ -117,6 +121,11 @@ public final class GeneratorConfig {
             }
 
             @Override
+            public Set<String> getObjectByNameOverrideNames(GeneratorConfig config, Class<?> ownerType) {
+                return config.getObjectByNameOverrideNames(ownerType);
+            }
+
+            @Override
             public Optional<Generator<?>> getObjectFieldPredicateOverride(GeneratorConfig config, Field field) {
                 return config.getObjectFieldPredicateOverride(field);
             }
@@ -152,7 +161,6 @@ public final class GeneratorConfig {
     private final int minCollectionSize;
     private final int maxCollectionSize;
     private final int objectMaxDepth;
-    private final int objectPoolSize;
     private final boolean objectOverrideDefaultInitialization;
     private final ObjectConstructionPolicy objectConstructionPolicy;
     private final boolean objectIgnoreErrors;
@@ -170,9 +178,9 @@ public final class GeneratorConfig {
     private final Set<String> objectRequestedUniqueFieldNames;
     private final int objectUniquenessMaxAttempts;
     private final Map<Class<?>, Generator<?>> objectTypeOverrides;
-    private final Map<String, Generator<?>> objectFieldOverrides;
+    private final Map<ObjectFieldKey, Generator<?>> objectFieldOverrides;
     private final Map<Class<?>, ContextualGenerator<?>> objectContextualTypeOverrides;
-    private final Map<String, ContextualGenerator<?>> objectContextualFieldOverrides;
+    private final Map<ObjectFieldKey, ContextualGenerator<?>> objectContextualFieldOverrides;
     private final List<FieldGeneratorOverride> objectPredicateFieldOverrides;
     private final List<ContextualFieldGeneratorOverride> objectContextualPredicateFieldOverrides;
     private final List<Predicate<Field>> objectExclusionPredicates;
@@ -209,7 +217,6 @@ public final class GeneratorConfig {
         this.minCollectionSize = b.minCollectionSize;
         this.maxCollectionSize = b.maxCollectionSize;
         this.objectMaxDepth = b.objectMaxDepth;
-        this.objectPoolSize = b.objectPoolSize;
         this.objectOverrideDefaultInitialization = b.objectOverrideDefaultInitialization;
         this.objectConstructionPolicy = b.objectConstructionPolicy;
         this.objectIgnoreErrors = b.objectIgnoreErrors;
@@ -221,7 +228,7 @@ public final class GeneratorConfig {
         this.objectDateMax = b.objectDateMax;
         this.objectSemanticMode = b.objectSemanticMode;
         this.modules = List.copyOf(b.modules);
-        this.extensionRegistry = ExtensionRegistry.resolve(modules);
+        this.extensionRegistry = b.resolvedModules != null ? b.resolvedModules : ExtensionRegistry.resolve(modules);
         this.objectSemanticRegistry = extensionRegistry.applyTo(b.objectSemanticRegistry);
         this.objectNullProbability = b.objectNullProbability;
         this.objectOptionalEmptyProbability = b.objectOptionalEmptyProbability;
@@ -268,11 +275,13 @@ public final class GeneratorConfig {
     /**
      * The child stream of a seeded parent without modules, equal field by field to what
      * {@code parent.toBuilder().seed(childSeed).build()} makes, without its two copies. That build changes
-     * only the seed, which becomes numeric, and the recipe restoration, which it clears. Without modules
-     * it resolves the empty extension registry and leaves the semantic registry as it is, and it cannot
-     * fail for a parent that was built. The parent's collections are unmodifiable copies that nothing else
-     * holds, and its other fields hold values or references that the rebuild shares too, so the child
-     * shares them all.
+     * only the random source, which becomes the numeric seed alone, and the recipe restoration, which it
+     * clears. A parent that hands out child streams has a seed and so no other source; the library's own
+     * reseeding also copies a parent with a caller-owned or secure source, which the seed replaces.
+     * Without modules it resolves the empty extension registry and leaves the semantic registry as it is,
+     * and it cannot fail for a parent that was built. The parent's collections are unmodifiable copies that
+     * nothing else holds, and its other fields hold values or references that the rebuild shares too, so
+     * the child shares them all.
      */
     private GeneratorConfig(GeneratorConfig parent, long childSeed) {
         this.seed = OptionalLong.of(childSeed);
@@ -283,7 +292,6 @@ public final class GeneratorConfig {
         this.minCollectionSize = parent.minCollectionSize;
         this.maxCollectionSize = parent.maxCollectionSize;
         this.objectMaxDepth = parent.objectMaxDepth;
-        this.objectPoolSize = parent.objectPoolSize;
         this.objectOverrideDefaultInitialization = parent.objectOverrideDefaultInitialization;
         this.objectConstructionPolicy = parent.objectConstructionPolicy;
         this.objectIgnoreErrors = parent.objectIgnoreErrors;
@@ -313,11 +321,11 @@ public final class GeneratorConfig {
         this.objectTypeExclusionPredicates = parent.objectTypeExclusionPredicates;
         this.objectSubtypes = parent.objectSubtypes;
         this.locale = parent.locale;
-        this.random = parent.random;
-        this.randomFactory = parent.randomFactory;
+        this.random = null;
+        this.randomFactory = null;
         this.registryContext = parent.registryContext;
         this.clock = parent.clock;
-        this.secureRandom = parent.secureRandom;
+        this.secureRandom = false;
         this.generationProfile = parent.generationProfile;
         this.paymentCardSafetyPolicy = parent.paymentCardSafetyPolicy;
         this.bankingSafetyPolicy = parent.bankingSafetyPolicy;
@@ -395,8 +403,8 @@ public final class GeneratorConfig {
 
     /**
      * What {@code config.toBuilder().seed(seed).build()} makes: without modules, the field-by-field copy, and
-     * with them, that build, which resolves the modules again and so runs their configure methods, as it
-     * always has. {@link ConfigAccess} gives the library's other packages this copy.
+     * with them, that build, which keeps the modules as the configuration resolved them and applies them to
+     * the semantic registry again. {@link ConfigAccess} gives the library's other packages this copy.
      */
     private static GeneratorConfig withSeedCopy(GeneratorConfig config, long seed) {
         if (config.modules.isEmpty()) {
@@ -596,13 +604,6 @@ public final class GeneratorConfig {
     }
 
     /**
-     * Maximum number of completed instances retained per type during object generation.
-     */
-    public int getObjectPoolSize() {
-        return objectPoolSize;
-    }
-
-    /**
      * Controls whether generated values and type-level overrides overwrite non-default initialized
      * fields during object generation. A field-level override (by owner type and field name or by
      * field predicate, which includes {@code ObjectFaker} rules) replaces the initializer either way.
@@ -786,6 +787,18 @@ public final class GeneratorConfig {
     }
 
     /**
+     * The member names that plain and contextual by-name overrides name for exactly {@code ownerType}, in
+     * alphabetical order, so that object generation can check them against the type's members.
+     */
+    Set<String> getObjectByNameOverrideNames(Class<?> ownerType) {
+        Set<String> names = new java.util.TreeSet<>();
+        Stream.concat(objectFieldOverrides.keySet().stream(), objectContextualFieldOverrides.keySet().stream())
+                .filter(key -> key.ownerType() == ownerType)
+                .forEach(key -> names.add(key.fieldName()));
+        return names;
+    }
+
+    /**
      * Return the first root-configured predicate field override matching {@code field}, if any.
      */
     Optional<Generator<?>> getObjectFieldPredicateOverride(Field field) {
@@ -883,7 +896,7 @@ public final class GeneratorConfig {
     /**
      * Obtains the configured random source.
      *
-     * <p>The builder permits exactly one explicit source specification:
+     * <p>A configuration has at most one explicit source, the one its builder was given last:
      * <ol>
      *   <li>A caller-owned instance is returned unchanged on every call.</li>
      *   <li>A configured factory is invoked on every call.</li>
@@ -906,6 +919,81 @@ public final class GeneratorConfig {
     }
 
     /**
+     * Describes this configuration for a log line: its settings as values, and its callbacks,
+     * overrides, exclusions and subtypes as counts.
+     *
+     * <p>Unique fields are the ones requested on the builder, without the semantic names that
+     * {@link #getObjectUniqueFieldNames()} adds. The random source is named by its kind, with a numeric seed printed as it is; a seed set as
+     * text prints as {@code seed text}, without the text or the number derived from it. Nothing is
+     * called on a caller's {@link Random}, random factory, clock, listener, module or generator, apart
+     * from the clock's zone and the modules' identifiers, so the result does not depend on when it
+     * is made. The format is for people and may change in any release; do not parse it.
+     *
+     * @return a one-line description of this configuration
+     */
+    @Override
+    public String toString() {
+        int overrides = objectTypeOverrides.size()
+                + objectFieldOverrides.size()
+                + objectContextualTypeOverrides.size()
+                + objectContextualFieldOverrides.size()
+                + objectPredicateFieldOverrides.size()
+                + objectContextualPredicateFieldOverrides.size();
+        // An excluded field name is also one of the field predicates.
+        int exclusions = objectExclusionPredicates.size() + objectTypeExclusionPredicates.size();
+        return "GeneratorConfig[randomSource=" + randomSourceDescription()
+                + ", locale=" + locale.toLanguageTag()
+                + ", charset=" + charset.name()
+                + ", stringLength=" + minStringLength + ".." + maxStringLength
+                + ", collectionSize=" + minCollectionSize + ".." + maxCollectionSize
+                + ", clockZone=" + clock.getZone()
+                + ", generationProfile=" + generationProfile
+                + ", providerDatasetVersion=" + providerDatasetVersion
+                + ", modules=" + extensionRegistry.getModuleIds()
+                + ", restoredFromRecipe=" + restoredFromRecipe
+                + ", objectMaxDepth=" + objectMaxDepth
+                + ", objectConstructionPolicy=" + objectConstructionPolicy
+                + ", objectSemanticMode=" + objectSemanticMode
+                + ", objectNullProbability=" + objectNullProbability
+                + ", objectOptionalEmptyProbability=" + objectOptionalEmptyProbability
+                + ", objectIgnoreErrors=" + objectIgnoreErrors
+                + ", objectOverrideDefaultInitialization=" + objectOverrideDefaultInitialization
+                + ", objectDateRange=" + (objectDateMin == null ? "default" : objectDateMin + ".." + objectDateMax)
+                + ", objectUniqueFields=" + objectRequestedUniqueFieldNames
+                + ", objectUniquenessMaxAttempts=" + objectUniquenessMaxAttempts
+                + ", objectOverrides=" + overrides
+                + ", objectExclusions=" + exclusions
+                + ", objectSubtypes=" + objectSubtypes.size()
+                + ", paymentCardSafetyPolicy=" + paymentCardSafetyPolicy
+                + ", bankingSafetyPolicy=" + bankingSafetyPolicy
+                + ", businessTaxIdentifierSafetyPolicy=" + businessTaxIdentifierSafetyPolicy
+                + ", cryptoAddressSafetyPolicy=" + cryptoAddressSafetyPolicy
+                + ", securitiesIdentifierSafetyPolicy=" + securitiesIdentifierSafetyPolicy
+                + ", phoneNumberSafetyPolicy=" + phoneNumberSafetyPolicy
+                + ", nationalIdSafetyPolicy=" + nationalIdSafetyPolicy
+                + ", identityDocumentSafetyPolicy=" + identityDocumentSafetyPolicy
+                + ", emailDomainPolicy=" + emailDomainPolicy
+                + ", networkSafetyPolicy=" + networkSafetyPolicy
+                + "]";
+    }
+
+    private String randomSourceDescription() {
+        if (random != null) {
+            return "caller-owned Random";
+        }
+        if (randomFactory != null) {
+            return "random factory";
+        }
+        if (stringSeed.isPresent()) {
+            return "seed text";
+        }
+        if (seed.isPresent()) {
+            return "seed " + seed.getAsLong();
+        }
+        return secureRandom ? "SecureRandom" : "unseeded Random";
+    }
+
+    /**
      * Returns a portable replay recipe when every output-affecting input is serializable.
      *
      * <p>The clock is captured when this method is called. For temporal replay, call
@@ -914,7 +1002,10 @@ public final class GeneratorConfig {
      *
      * <p>Unseeded, secure, caller-owned, callback-backed, or custom-registry configurations have
      * state that cannot be replayed safely, so they return an empty result rather than a partial
-     * recipe that would misrepresent the generated fixture.
+     * recipe that would misrepresent the generated fixture. So does a configuration whose locale its
+     * language tag, which a recipe records, does not read back as an equal {@link Locale}, such as
+     * {@code new Locale("no", "NO", "NY")}, whose tag is {@code nn-NO}: its recipe would replay in another
+     * locale.
      */
     public Optional<GenerationRecipe> getGenerationRecipe() {
         if (!isPortableRecipeConfiguration()) {
@@ -944,7 +1035,6 @@ public final class GeneratorConfig {
                 .setting("collection.min", Integer.toString(minCollectionSize))
                 .setting("collection.max", Integer.toString(maxCollectionSize))
                 .setting("object.max-depth", Integer.toString(objectMaxDepth))
-                .setting("object.pool-size", Integer.toString(objectPoolSize))
                 .setting(
                         "object.override-default-initialization", Boolean.toString(objectOverrideDefaultInitialization))
                 .setting("object.ignore-errors", Boolean.toString(objectIgnoreErrors))
@@ -976,9 +1066,10 @@ public final class GeneratorConfig {
     }
 
     private boolean isPortableRecipeConfiguration() {
-        // Builder validation makes a present seed mutually exclusive with caller-owned and secure
-        // sources, so seed ownership is the only random-source condition required here.
+        // Each random-source setter of the builder clears the others, so a present seed excludes a
+        // caller-owned or secure source, and seed ownership is the only random-source condition here.
         return seed.isPresent()
+                && GenerationRecipe.isPortableLocale(locale)
                 && registryContext == DataRegistryContext.globalDefault()
                 && extensionRegistry.getModuleIds().isEmpty()
                 && objectSemanticRegistry == SemanticFieldRegistry.defaults()
@@ -1038,9 +1129,12 @@ public final class GeneratorConfig {
         return OptionalLong.empty();
     }
 
-    private static String objectFieldKey(Class<?> ownerType, String fieldName) {
-        return ownerType.getName() + "." + fieldName;
+    private static ObjectFieldKey objectFieldKey(Class<?> ownerType, String fieldName) {
+        return new ObjectFieldKey(ownerType, fieldName);
     }
+
+    /** The owner type and member name of a by-name object override. */
+    private record ObjectFieldKey(Class<?> ownerType, String fieldName) {}
 
     private record FieldGeneratorOverride(Predicate<Field> predicate, Generator<?> generator) {}
 
@@ -1058,7 +1152,6 @@ public final class GeneratorConfig {
         private int minCollectionSize = 1;
         private int maxCollectionSize = 10;
         private int objectMaxDepth = DEFAULT_OBJECT_MAX_DEPTH;
-        private int objectPoolSize = DEFAULT_OBJECT_POOL_SIZE;
         private boolean objectOverrideDefaultInitialization;
         private ObjectConstructionPolicy objectConstructionPolicy = ObjectConstructionPolicy.SAFE_CONSTRUCTORS;
         private boolean objectIgnoreErrors;
@@ -1079,9 +1172,9 @@ public final class GeneratorConfig {
         private Set<String> objectRequestedUniqueFieldNames = new LinkedHashSet<>();
         private int objectUniquenessMaxAttempts = DEFAULT_OBJECT_UNIQUENESS_ATTEMPTS;
         private final Map<Class<?>, Generator<?>> objectTypeOverrides = new HashMap<>();
-        private final Map<String, Generator<?>> objectFieldOverrides = new HashMap<>();
+        private final Map<ObjectFieldKey, Generator<?>> objectFieldOverrides = new HashMap<>();
         private final Map<Class<?>, ContextualGenerator<?>> objectContextualTypeOverrides = new HashMap<>();
-        private final Map<String, ContextualGenerator<?>> objectContextualFieldOverrides = new HashMap<>();
+        private final Map<ObjectFieldKey, ContextualGenerator<?>> objectContextualFieldOverrides = new HashMap<>();
         private final List<FieldGeneratorOverride> objectPredicateFieldOverrides = new ArrayList<>();
         private final List<ContextualFieldGeneratorOverride> objectContextualPredicateFieldOverrides =
                 new ArrayList<>();
@@ -1110,6 +1203,11 @@ public final class GeneratorConfig {
         private NetworkSafetyPolicy networkSafetyPolicy = NetworkSafetyPolicy.TEST_SAFE_RESERVED;
         private String providerDatasetVersion = GenerationRecipe.BUILTIN_PROVIDER_DATASET_VERSION;
         private final List<ExtensionModule> modules = new ArrayList<>();
+        /**
+         * What the modules of the copied configuration resolved to, while this builder has the same modules;
+         * {@code null} in a new builder and once a module is installed, so that the build resolves them.
+         */
+        private @Nullable ExtensionRegistry resolvedModules;
 
         private Builder() {}
 
@@ -1122,7 +1220,6 @@ public final class GeneratorConfig {
             this.minCollectionSize = source.minCollectionSize;
             this.maxCollectionSize = source.maxCollectionSize;
             this.objectMaxDepth = source.objectMaxDepth;
-            this.objectPoolSize = source.objectPoolSize;
             this.objectOverrideDefaultInitialization = source.objectOverrideDefaultInitialization;
             this.objectConstructionPolicy = source.objectConstructionPolicy;
             this.objectIgnoreErrors = source.objectIgnoreErrors;
@@ -1168,13 +1265,17 @@ public final class GeneratorConfig {
             this.networkSafetyPolicy = source.networkSafetyPolicy;
             this.providerDatasetVersion = source.providerDatasetVersion;
             this.modules.addAll(source.modules);
+            this.resolvedModules = source.extensionRegistry;
         }
 
         /**
          * Installs one explicit, configuration-scoped extension module.
          *
          * <p>Module identifiers must be unique. Contributions are resolved at build time and
-         * conflicts with built-in or previously installed names fail closed.
+         * conflicts with built-in or previously installed names fail closed. The build runs
+         * {@link ExtensionModule#configure} of every module of this builder, those copied from another
+         * configuration included; a copy on which no module is installed keeps the resolved contributions
+         * and runs none.
          *
          * @param module module to install
          * @return this builder
@@ -1192,18 +1293,20 @@ public final class GeneratorConfig {
                 throw new IllegalArgumentException("Module already installed: " + id);
             }
             modules.add(contribution);
+            resolvedModules = null;
             return this;
         }
 
         /**
          * Fix the PRNG seed for reproducible output.
          *
-         * <p>A seed cannot be combined with {@link #random(Random)},
-         * {@link #randomFactory(Supplier)}, or {@link #secureRandom()}.
+         * <p>A configuration has one random source, the one its builder was given last: a seed replaces a
+         * {@link #random(Random)}, {@link #randomFactory(Supplier)} or {@link #secureRandom()} set earlier
+         * on this builder, or copied into it by {@link GeneratorConfig#toBuilder()}.
          */
         public Builder seed(long seed) {
+            clearRandomSource();
             this.numericSeed = OptionalLong.of(seed);
-            this.stringSeed = Optional.empty();
             this.restoredFromRecipe = false;
             return this;
         }
@@ -1211,15 +1314,15 @@ public final class GeneratorConfig {
         /**
          * Derive a deterministic numeric seed from a non-blank string.
          *
-         * <p>A seed cannot be combined with another random-source specification.
+         * <p>The seed replaces a random source set earlier, as {@link #seed(long)} does.
          */
         public Builder seed(String seedText) {
             Objects.requireNonNull(seedText, "seedText");
             if (seedText.isBlank()) {
                 throw new IllegalArgumentException("seedText must not be blank");
             }
+            clearRandomSource();
             this.stringSeed = Optional.of(seedText);
-            this.numericSeed = OptionalLong.empty();
             this.restoredFromRecipe = false;
             return this;
         }
@@ -1228,12 +1331,15 @@ public final class GeneratorConfig {
          * Use a caller-owned random instance for generated values.
          *
          * <p>The instance is retained by reference, returned unchanged, and never reseeded.
-         * It cannot be combined with a seed, random factory, or secure mode. Object generation draws the
+         * It replaces a seed, random factory or secure mode set earlier, as the source set last wins.
+         * Object generation draws the
          * seed of each reseedable {@code @Randomizer} generator from it, so the same sequence repeats those
          * members too; a randomizer that controls its own randomness does not repeat.
          */
         public Builder random(Random random) {
-            this.random = Objects.requireNonNull(random, "random");
+            Objects.requireNonNull(random, "random");
+            clearRandomSource();
+            this.random = random;
             return this;
         }
 
@@ -1241,12 +1347,14 @@ public final class GeneratorConfig {
          * Inject a caller-owned random factory for advanced use cases and tests.
          *
          * <p>The factory is invoked once per {@link GeneratorConfig#createRandom()} call.
-         * Its result is not reseeded. It cannot be combined with another source specification. Object
+         * Its result is not reseeded. It replaces a seed, caller-owned instance or secure mode set
+         * earlier, as the source set last wins. Object
          * generation draws the seed of each reseedable {@code @Randomizer} generator from the source the
          * object's other members draw from, so a factory whose sources repeat repeats those members too.
          */
         public Builder randomFactory(Supplier<? extends Random> randomFactory) {
             Objects.requireNonNull(randomFactory, "randomFactory");
+            clearRandomSource();
             this.randomFactory = () -> randomFactory.get();
             return this;
         }
@@ -1254,7 +1362,8 @@ public final class GeneratorConfig {
         /**
          * Use fresh {@link SecureRandom} instances for generation.
          *
-         * <p>Secure mode cannot be combined with another random-source specification.
+         * <p>Secure mode replaces a seed, caller-owned instance or random factory set earlier, as the
+         * source set last wins.
          */
         public Builder secureRandom() {
             return secureRandom(true);
@@ -1262,10 +1371,25 @@ public final class GeneratorConfig {
 
         /**
          * Controls whether generation uses fresh {@link SecureRandom} instances.
+         *
+         * <p>{@code true} replaces a random source set earlier, as {@link #secureRandom()} does;
+         * {@code false} turns secure mode off and leaves any other source as it is.
          */
         public Builder secureRandom(boolean secureRandom) {
+            if (secureRandom) {
+                clearRandomSource();
+            }
             this.secureRandom = secureRandom;
             return this;
+        }
+
+        /** Forgets the random source set so far, so that the setter that calls this sets the only one. */
+        private void clearRandomSource() {
+            this.numericSeed = OptionalLong.empty();
+            this.stringSeed = Optional.empty();
+            this.random = null;
+            this.randomFactory = null;
+            this.secureRandom = false;
         }
 
         /**
@@ -1318,17 +1442,6 @@ public final class GeneratorConfig {
         }
 
         /**
-         * Maximum number of completed instances retained per type for cycle handling.
-         */
-        public Builder objectPoolSize(int objectPoolSize) {
-            if (objectPoolSize < 0) {
-                throw new IllegalArgumentException("objectPoolSize must be >= 0");
-            }
-            this.objectPoolSize = objectPoolSize;
-            return this;
-        }
-
-        /**
          * Controls whether generated values and type-level overrides overwrite non-default initialized
          * fields during object generation. A field-level override (by owner type and field name or by
          * field predicate, which includes {@code ObjectFaker} rules) replaces the initializer either way.
@@ -1353,7 +1466,13 @@ public final class GeneratorConfig {
          * <p>When {@code true}, affected fields are left at {@code null} / their primitive
          * default and each ignored failure is logged at SLF4J {@code DEBUG} level
          * so it remains diagnosable. Default: {@code false} (errors propagate as
-         * {@code ObjectGenerationException}).
+         * {@code ObjectGenerationException}). An override that throws is such an error: its exception is
+         * the cause of an {@code ObjectGenerationException} that names the member.
+         *
+         * <p>Only a member can be passed over. A failure of the root object itself still
+         * propagates, after the failure listener has been told, since generation never returns
+         * {@code null}: a root type override that throws, returns {@code null} or returns a
+         * value of another type, and a root that cannot be constructed.
          */
         public Builder objectIgnoreErrors(boolean objectIgnoreErrors) {
             this.objectIgnoreErrors = objectIgnoreErrors;
@@ -1470,7 +1589,11 @@ public final class GeneratorConfig {
         }
 
         /**
-         * Sets the probability that nullable reference fields are generated as {@code null}.
+         * Sets the probability that nullable reference fields are generated as {@code null}, whatever would
+         * give their value: a field with a semantic name, such as {@code email}, takes it too. A primitive,
+         * a required field, a field with a {@code @Randomizer} or a constraint that gives its value, and
+         * the elements of a collection are never {@code null} this way, and a field with an override keeps
+         * the override's value.
          */
         public Builder objectNullProbability(double objectNullProbability) {
             this.objectNullProbability = requireProbability("objectNullProbability", objectNullProbability);
@@ -1478,7 +1601,10 @@ public final class GeneratorConfig {
         }
 
         /**
-         * Sets the probability that {@code Optional<T>} fields are generated as {@code Optional.empty()}.
+         * Sets the probability that {@code Optional<T>} fields are generated as {@code Optional.empty()}. An
+         * optional whose content is required, such as {@code Optional<@NotNull String>}, is never empty, as
+         * Bean Validation reads empty content as {@code null}; a constraint on the optional itself, such as
+         * {@code @NotNull Optional<String>}, leaves the probability as it is.
          */
         public Builder objectOptionalEmptyProbability(double objectOptionalEmptyProbability) {
             this.objectOptionalEmptyProbability =
@@ -1529,8 +1655,10 @@ public final class GeneratorConfig {
 
         /**
          * Maximum attempts used when generating a unique object field value. When every attempt repeats
-         * a value, generation fails, or with {@link #objectIgnoreErrors(boolean)} the field gets its
-         * default.
+         * a value, a name requested with {@link #objectUniqueField(String)} or
+         * {@link #objectUniqueFields(String...)} fails generation, or with
+         * {@link #objectIgnoreErrors(boolean)} the field gets its default. A name that is unique only by
+         * default takes the last value drawn instead, and repeats from then on.
          */
         public Builder objectUniquenessMaxAttempts(int objectUniquenessMaxAttempts) {
             if (objectUniquenessMaxAttempts < 1) {
@@ -1546,6 +1674,10 @@ public final class GeneratorConfig {
          * <p>The override is also the factory for a root object of {@code type}, so it can safely
          * construct interfaces, abstract types, or immutable values without reflective access.
          * Root factory results must be non-null and assignable to {@code type}.
+         *
+         * <p>An override that throws, of this or any other kind, fails generation with an
+         * {@code ObjectGenerationException} that names the member and has the override's exception as its
+         * cause, unless {@link #objectIgnoreErrors(boolean)} passes over it.
          */
         public <T> Builder objectOverride(Class<T> type, Generator<? extends T> generator) {
             Objects.requireNonNull(type, "type must not be null");
@@ -1561,6 +1693,14 @@ public final class GeneratorConfig {
          * {@code ownerType}. Constructor parameters match by name only when the owner was compiled
          * with {@code -parameters}; otherwise they are addressed by position as
          * {@code constructorArg0}, {@code constructorArg1}, and so on.
+         *
+         * <p>A field that a superclass of {@code ownerType} declares is reached too, on objects of
+         * {@code ownerType} and of its subclasses, unless the name is also a parameter of
+         * {@code ownerType}'s own constructor. An override registered for the declaring class, and then a
+         * predicate override that matches the field, come before it; of the overrides of several subclasses,
+         * the one nearest the generated class applies. A name that matches no member of {@code ownerType}
+         * makes generation fail with an {@link IllegalArgumentException} when it first builds an object of
+         * {@code ownerType} or of a subclass, whatever {@link #objectIgnoreErrors(boolean)} says.
          */
         public <T extends @Nullable Object> Builder objectOverride(
                 Class<?> ownerType, String fieldName, Generator<T> generator) {
@@ -1588,7 +1728,9 @@ public final class GeneratorConfig {
         /**
          * Register a contextual field-level override for object generation. As with a plain field
          * override, the generator may return {@code null} for a reference field, so {@code T} may be
-         * nullable.
+         * nullable. It names its member, reaches an inherited field and is checked as
+         * {@link #objectOverride(Class, String, Generator)} describes; at the same owner it comes before a
+         * plain field override.
          */
         public <T extends @Nullable Object> Builder objectOverride(
                 Class<?> ownerType, String fieldName, ContextualGenerator<T> generator) {
@@ -1902,15 +2044,11 @@ public final class GeneratorConfig {
             return value;
         }
 
+        /**
+         * Builds the configuration. Its random source is the one this builder was given last, or a fresh
+         * unseeded {@link Random} for each generator when it was given none.
+         */
         public GeneratorConfig build() {
-            int configuredSources = (numericSeed.isPresent() || stringSeed.isPresent()) ? 1 : 0;
-            configuredSources += random == null ? 0 : 1;
-            configuredSources += randomFactory == null ? 0 : 1;
-            configuredSources += secureRandom ? 1 : 0;
-            if (configuredSources > 1) {
-                throw new IllegalStateException(
-                        "Configure only one random source: seed, random, randomFactory, or secureRandom");
-            }
             return new GeneratorConfig(this);
         }
     }

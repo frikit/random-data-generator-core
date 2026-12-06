@@ -13,7 +13,7 @@ cleanup() {
 trap cleanup EXIT
 
 if [[ -z "${VERSION}" ]]; then
-    echo "RDG_VERSION must name the published version to verify (for example 2.3.0)." >&2
+    echo "RDG_VERSION must name the published version to verify (for example 1.0.0)." >&2
     exit 1
 fi
 if [[ "${VERSION}" == *SNAPSHOT* ]]; then
@@ -36,5 +36,9 @@ step "Verify plain Java Gradle consumer from Maven Central"
     cd "${REPO_ROOT}/examples/java-gradle"
     ./gradlew -PrdgVersion="${VERSION}" -PrdgRepository=central test --no-daemon --console=plain
 )
+
+step "Verify Java 21 named-module consumers from Maven Central"
+"${REPO_ROOT}/gradlew" -p "${REPO_ROOT}/examples/java-jpms" -PrdgVersion="${VERSION}" -PrdgRepository=central \
+    verifyJpms --no-daemon --console=plain
 
 echo "Maven Central consumer verification passed for random-data-generator ${VERSION}."

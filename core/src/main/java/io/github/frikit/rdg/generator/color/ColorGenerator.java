@@ -132,6 +132,11 @@ public final class ColorGenerator implements Generator<String> {
     /**
      * Generates a random grayscale color in the specified format.
      *
+     * <p>One gray level from 0 to 255 is drawn and written in the format: as three equal components in
+     * the hex and {@code rgb} formats, and as {@code hsl(0,0%,L%)} in {@link ColorFormat#HSL} and
+     * {@link ColorFormat#HSLA}, where the lightness {@code L} is the gray level as a share of 255, rounded
+     * to a whole percent. {@link ColorFormat#RGBA} and {@link ColorFormat#HSLA} also draw an alpha.
+     *
      * @param format the color format; must not be {@code null}
      * @return a grayscale color string in the specified format; never {@code null}
      * @throws NullPointerException if {@code format} is {@code null}
@@ -140,7 +145,18 @@ public final class ColorGenerator implements Generator<String> {
         Objects.requireNonNull(format, "format must not be null");
 
         int gray = random.nextInt(256);
-        return formatColor(gray, gray, gray, format, false);
+        return switch (format) {
+            case HSL -> String.format(Locale.ROOT, "hsl(0,0%%,%d%%)", grayLightness(gray));
+            case HSLA -> String.format(Locale.ROOT, "hsla(0,0%%,%d%%,%.3f)", grayLightness(gray), random.nextDouble());
+            default -> formatColor(gray, gray, gray, format, false);
+        };
+    }
+
+    /**
+     * The HSL lightness of a gray level, in whole percent.
+     */
+    private static int grayLightness(int gray) {
+        return Math.round(gray * 100 / 255.0f);
     }
 
     /**

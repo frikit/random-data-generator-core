@@ -259,6 +259,27 @@ class NetworkExtensionsTest {
     }
 
     @Test
+    @DisplayName("slugify writes Latin letters in ASCII and separates words at everything else")
+    void slugifyWritesLatinLettersInAscii() {
+        SlugGenerator gen = new SlugGenerator();
+
+        assertEquals("hello-world-uni", gen.slugify("  Héllo Wörld!! --Ünï  "));
+        assertEquals("istanbul-isparta-ss", gen.slugify("İstanbul ISPARTA ß"));
+        assertEquals("lodz-strasse-aero-oeuvre", gen.slugify("Łódź Straße Ærø Œuvre"));
+        assertEquals("dong-thorn-eda-isik", gen.slugify("Đồng Þorn Eða Işık"));
+        // A decomposed spelling gives what the composed one gives.
+        assertEquals("cafe", gen.slugify("cafe\u0301"));
+        // What an ASCII text gave before stays.
+        assertEquals("a-b", gen.slugify("a_b"));
+        assertEquals("x-y-2", gen.slugify("x--y  2"));
+        // Letters of a script that is not transliterated separate words, as punctuation does.
+        assertEquals("tokyo", gen.slugify("Tokyo東京"));
+        assertEquals("world", gen.slugify("Привет world"));
+        assertEquals("a-b", gen.slugify("a Ωμέγα b"));
+        assertEquals("n-a", gen.slugify("日本語 テスト"));
+    }
+
+    @Test
     @DisplayName("User agent generator supports browser and bot modes")
     void userAgentGenerator() {
         assertNotNull(new UserAgentGenerator().generate());

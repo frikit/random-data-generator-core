@@ -43,6 +43,47 @@ class WordGeneratorTest {
     }
 
     @Test
+    @DisplayName("a size above 1,000,000 is rejected by name; 1,000,000 is the largest accepted")
+    void sizesAboveTheMaximumAreRejected() {
+        WordGenerator gen =
+                new WordGenerator(GeneratorConfig.builder().seed(42L).build());
+
+        assertEquals(
+                "syllables must be at most 1000000, got: 1000001",
+                assertThrows(IllegalArgumentException.class, () -> gen.generate(1_000_001))
+                        .getMessage());
+        assertEquals(
+                "syllables must be at most 1000000, got: 2147483647",
+                assertThrows(IllegalArgumentException.class, () -> gen.generate(Integer.MAX_VALUE))
+                        .getMessage());
+        assertEquals(
+                "length must be at most 1000000, got: 1000001",
+                assertThrows(IllegalArgumentException.class, () -> gen.generateByLength(1_000_001))
+                        .getMessage());
+        assertEquals(
+                "count must be at most 1000000, got: 1000001",
+                assertThrows(IllegalArgumentException.class, () -> gen.generateWords(1_000_001))
+                        .getMessage());
+        assertEquals(
+                "maxWords must be at most 1000000, got: 2147483647",
+                assertThrows(IllegalArgumentException.class, () -> gen.generateWords(1, Integer.MAX_VALUE))
+                        .getMessage());
+        assertEquals(
+                "syllables must be at most 1000000, got: 1000001",
+                assertThrows(IllegalArgumentException.class, () -> new WordGenerator.WordOptions(1_000_001, null))
+                        .getMessage());
+        assertEquals(
+                "length must be at most 1000000, got: 1000001",
+                assertThrows(IllegalArgumentException.class, () -> new WordGenerator.WordOptions(null, 1_000_001))
+                        .getMessage());
+
+        assertEquals(1_000_000, gen.generateByLength(1_000_000).length());
+        assertTrue(gen.generate(1_000_000).length() >= 1_000_000);
+        assertEquals(1_000_000, gen.generateWords(1_000_000).split(" ").length);
+        assertEquals(1_000_000, new WordGenerator.WordOptions(1_000_000, 1_000_000).length());
+    }
+
+    @Test
     @DisplayName("generate(syllables) tends to produce longer words for more syllables")
     void generateSyllables() {
         WordGenerator gen =

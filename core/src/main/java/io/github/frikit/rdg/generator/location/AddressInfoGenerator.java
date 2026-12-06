@@ -24,7 +24,8 @@ import org.jspecify.annotations.Nullable;
  * the locale's city and state data and its postal-code format.
  *
  * <p>The country is the locale's country. A locale without one takes the country of its postal
- * places, and without those a random country.
+ * places, and without those one random ISO 3166-1 country for each address. {@link AddressInfo#country()}
+ * is always the name of the country of {@link AddressInfo#countryAbbr()} in the locale's language.
  *
  * <p>A German locale's {@link AddressInfo#street()}, and so its address, puts the street before the house
  * number, such as {@code "Hauptstr. 12"}, as {@link StreetAddressGenerator} does; the street's parts stay as
@@ -143,8 +144,9 @@ public final class AddressInfoGenerator implements Generator<AddressInfo> {
             zip = postalCodeGenerator.generate();
         }
 
-        String countryName = country.name();
-        String countryAbbr = country.code();
+        AddressCountry.Named named = country.next();
+        String countryName = named.name();
+        String countryAbbr = named.code();
         String address =
                 formatAddress(street, streetUnit, city, stateAbbr.isBlank() ? state : stateAbbr, zip, countryName);
 

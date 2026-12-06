@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -39,6 +41,19 @@ class ProfileGeneratorsTest {
         assertFalse(profile.company().isBlank());
         assertFalse(profile.job().isBlank());
         assertTrue(profile.website().contains("://"));
+    }
+
+    @Test
+    @DisplayName("a profile's website is an http or https URL")
+    void profileWebsiteScheme() {
+        ProfileGenerator generator = new ProfileGenerator(
+                GeneratorConfig.builder().locale(Locale.US).seed(42L).build());
+        Set<String> schemes = new TreeSet<>();
+        for (int i = 0; i < 300; i++) {
+            String website = generator.generate().website();
+            schemes.add(website.substring(0, website.indexOf("://")));
+        }
+        assertEquals(Set.of("http", "https"), schemes);
     }
 
     @Test

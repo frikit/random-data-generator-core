@@ -14,7 +14,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
 import java.util.Set;
+import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 
 class ColorGeneratorTest {
@@ -139,6 +143,109 @@ class ColorGeneratorTest {
 
         assertEquals(r, g, "Grayscale R and G should be equal");
         assertEquals(g, b, "Grayscale G and B should be equal");
+    }
+
+    @Test
+    void testGenerateGrayscaleAsHslHasNoSaturationAndTheLightnessOfTheGray() {
+        // Both generators draw one gray level per call, so the same seed keeps them on the same gray.
+        ColorGenerator asRgb = seeded(42L);
+        ColorGenerator asHsl = seeded(42L);
+        Map<Integer, String> hslByGray = new TreeMap<>();
+        for (int i = 0; i < 4_000; i++) {
+            int gray = grayOf(asRgb.generateGrayscale(ColorFormat.RGB));
+            String hsl = asHsl.generateGrayscale(ColorFormat.HSL);
+            // The lightness of a gray is its level as a share of 255, here rounded to a whole percent.
+            assertEquals("hsl(0,0%," + (gray * 200 + 255) / 510 + "%)", hsl, "draw " + i + ", gray " + gray);
+            hslByGray.put(gray, hsl);
+        }
+
+        assertEquals(256, hslByGray.size(), "the draws should cover every gray level");
+        assertEquals("hsl(0,0%,0%)", hslByGray.get(0));
+        assertEquals("hsl(0,0%,0%)", hslByGray.get(1));
+        assertEquals("hsl(0,0%,1%)", hslByGray.get(2));
+        assertEquals("hsl(0,0%,50%)", hslByGray.get(127));
+        assertEquals("hsl(0,0%,50%)", hslByGray.get(128));
+        assertEquals("hsl(0,0%,51%)", hslByGray.get(129));
+        assertEquals("hsl(0,0%,100%)", hslByGray.get(254));
+        assertEquals("hsl(0,0%,100%)", hslByGray.get(255));
+    }
+
+    @Test
+    void testGenerateGrayscaleAsHslaKeepsTheGrayAndDrawsAnAlpha() {
+        // Both generators draw one gray level and one alpha per call, so the same seed keeps them in step.
+        ColorGenerator asRgba = seeded(42L);
+        ColorGenerator asHsla = seeded(42L);
+        Set<String> alphas = new HashSet<>();
+        for (int i = 0; i < 200; i++) {
+            String rgba = asRgba.generateGrayscale(ColorFormat.RGBA);
+            int gray = grayOf(rgba);
+            String alpha = rgba.substring(rgba.lastIndexOf(',') + 1, rgba.length() - 1);
+            assertTrue(alpha.matches("\\d\\.\\d{3}"), rgba);
+            alphas.add(alpha);
+
+            assertEquals(
+                    "hsla(0,0%," + (gray * 200 + 255) / 510 + "%," + alpha + ")",
+                    asHsla.generateGrayscale(ColorFormat.HSLA),
+                    "draw " + i);
+        }
+        assertTrue(alphas.size() > 100, "the alpha should vary: " + alphas);
+    }
+
+    @Test
+    void testSeededGrayscaleValuesInEveryFormat() {
+        assertEquals("#bababa", seeded(42L).generateGrayscale(ColorFormat.HEX));
+        assertEquals("#bbb", seeded(42L).generateGrayscale(ColorFormat.SHORT_HEX));
+        assertEquals("0xbababa", seeded(42L).generateGrayscale(ColorFormat.HEX_0X));
+        assertEquals("rgb(186,186,186)", seeded(42L).generateGrayscale(ColorFormat.RGB));
+        assertEquals("rgba(186,186,186,0.055)", seeded(42L).generateGrayscale(ColorFormat.RGBA));
+        assertEquals("hsl(0,0%,73%)", seeded(42L).generateGrayscale(ColorFormat.HSL));
+        assertEquals("hsla(0,0%,73%,0.055)", seeded(42L).generateGrayscale(ColorFormat.HSLA));
+    }
+
+    @Test
+    void testGenerateGrayscaleIsAGrayInEveryFormat() {
+        for (ColorFormat format : ColorFormat.values()) {
+            for (long seed = 0; seed < 50; seed++) {
+                String color = seeded(seed).generateGrayscale(format);
+                switch (format) {
+                    case HEX -> assertTrue(color.matches("#([0-9a-f]{2})\\1\\1"), color);
+                    case SHORT_HEX -> assertTrue(color.matches("#([0-9a-f])\\1\\1"), color);
+                    case HEX_0X -> assertTrue(color.matches("0x([0-9a-f]{2})\\1\\1"), color);
+                    case RGB -> assertTrue(color.matches("rgb\\((\\d{1,3}),\\1,\\1\\)"), color);
+                    case RGBA -> assertTrue(color.matches("rgba\\((\\d{1,3}),\\1,\\1,\\d\\.\\d{3}\\)"), color);
+                    case HSL -> assertTrue(color.matches("hsl\\(0,0%,\\d{1,3}%\\)"), color);
+                    case HSLA -> assertTrue(color.matches("hsla\\(0,0%,\\d{1,3}%,\\d\\.\\d{3}\\)"), color);
+                }
+            }
+        }
+    }
+
+    @Test
+    void testGrayscaleLeavesTheSeededValuesOfTheOtherMethods() {
+        // One gray level and, for HSLA, one alpha are drawn: the next value follows them directly.
+        Random twin = new Random(77L);
+        twin.nextInt(256);
+        ColorGenerator afterHsl = seeded(77L);
+        afterHsl.generateGrayscale(ColorFormat.HSL);
+        assertEquals(
+                String.format(Locale.ROOT, "#%1$02x%1$02x%1$02x", twin.nextInt(256)), afterHsl.generateGrayscale());
+
+        twin = new Random(77L);
+        twin.nextInt(256);
+        twin.nextDouble();
+        ColorGenerator afterHsla = seeded(77L);
+        afterHsla.generateGrayscale(ColorFormat.HSLA);
+        assertEquals(
+                String.format(Locale.ROOT, "#%1$02x%1$02x%1$02x", twin.nextInt(256)), afterHsla.generateGrayscale());
+    }
+
+    private static ColorGenerator seeded(long seed) {
+        return new ColorGenerator(GeneratorConfig.builder().seed(seed).build());
+    }
+
+    /** The red component of an {@code rgb(...)} or {@code rgba(...)} colour. */
+    private static int grayOf(String rgb) {
+        return Integer.parseInt(rgb.substring(rgb.indexOf('(') + 1, rgb.indexOf(',')));
     }
 
     @Test

@@ -360,8 +360,9 @@ public final class FullNameGenerator implements Generator<String> {
      * @param prefix        include title/prefix
      * @param suffix        include suffix
      * @param reverse       whether to reverse core name order (last name first)
-     * @param gender        optional gender selector
-     * @param nationality   optional nationality/locale token (for example {@code "en"}, {@code "it"})
+     * @param gender        gender of the first and middle names, or {@code null} to draw one
+     * @param nationality   nationality/locale token (for example {@code "en"}, {@code "it"}), or {@code null}
+     *                      for the configured locale
      */
     public record NameOptions(
             boolean middle,
@@ -369,8 +370,8 @@ public final class FullNameGenerator implements Generator<String> {
             boolean prefix,
             boolean suffix,
             boolean reverse,
-            Gender gender,
-            String nationality) {}
+            @org.jspecify.annotations.Nullable Gender gender,
+            @org.jspecify.annotations.Nullable String nationality) {}
 
     private static final class NameGenerators {
 

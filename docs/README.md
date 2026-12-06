@@ -9,8 +9,8 @@ in Git and release tags instead of duplicated as completed plans and dated revie
 - [Release runbook](release-runbook.md)
 - [Locale contribution guide](locale-contribution-guide.md)
 - [Generated provider catalog](reference/provider-catalog.md)
-- [Benchmark methodology](benchmarks/METHODOLOGY.md) and
-  [current dashboard](benchmarks/DASHBOARD.md)
+- [Benchmark methodology](benchmarks/METHODOLOGY.md) and the
+  [dashboard](benchmarks/DASHBOARD.md), whose numbers were measured on kRandom
 
 ## Migrate
 

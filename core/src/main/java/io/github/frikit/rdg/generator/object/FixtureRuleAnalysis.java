@@ -619,9 +619,9 @@ final class FixtureRuleAnalysis {
          */
         private void visitRoot() {
             if (populating) {
-                visit(rootType, ResolvedType.bindingsFor(rootType), "", 0, Set.of());
+                visitRootOf(rootType, ResolvedType.bindingsFor(rootType), "");
             } else {
-                visitBuilt(rootType, "");
+                visitBuilt(rootType, ResolvedType.bindingsFor(rootType), "");
             }
             visitBuiltParents();
         }
@@ -631,31 +631,33 @@ final class FixtureRuleAnalysis {
          * or a parent that a nested rule builds. A type override builds it and fills nothing, and an abstract
          * type is built as the subtype it maps to or as one class of its sealed hierarchy.
          */
-        private void visitBuilt(Class<?> type, String prefix) {
+        private void visitBuilt(Class<?> type, Map<TypeVariable<?>, Type> bindings, String prefix) {
             if (typeOverridden(type)) {
                 return;
             }
             if (!SealedTypes.isAbstract(type)) {
-                visit(type, ResolvedType.bindingsFor(type), prefix, 0, Set.of());
+                visitRootOf(type, bindings, prefix);
                 return;
             }
             Class<?> mapped = config.resolveSubtype(type);
             if (mapped != type) {
                 if (!typeOverridden(mapped)) {
-                    visit(mapped, ResolvedType.bindingsFor(mapped), prefix, 0, Set.of());
+                    visitRootOf(mapped, ResolvedType.bindingsFor(mapped), prefix);
                 }
                 return;
             }
             for (Class<?> chosen : sealedChoices(type, Map.of(), null, Set.of())) {
-                // A sealed root's choice counts as being generated, as a member's choice does.
-                Map<TypeVariable<?>, Type> bindings = ResolvedType.bindingsFor(chosen);
-                visit(
-                        chosen,
-                        bindings,
-                        prefix,
-                        0,
-                        Set.of(cycleKey(chosen, ResolvedType.resolvedSignature(chosen, bindings))));
+                visitRootOf(chosen, ResolvedType.bindingsFor(chosen), prefix);
             }
+        }
+
+        /**
+         * Visits the members of a root of {@code type} with the type arguments it is built with, which counts as
+         * being generated for as long as its members are, as a nested object does, so that a member of the root's
+         * type is cut as a cycle.
+         */
+        private void visitRootOf(Class<?> type, Map<TypeVariable<?>, Type> bindings, String prefix) {
+            visit(type, bindings, prefix, 0, Set.of(cycleKey(type, ResolvedType.resolvedSignature(type, bindings))));
         }
 
         /**
@@ -668,7 +670,8 @@ final class FixtureRuleAnalysis {
          */
         private void visitBuiltParents() {
             for (String rulePath : activeRules.keySet()) {
-                List<RuleTarget> segments = path(rulePath).segments();
+                RulePath path = path(rulePath);
+                List<RuleTarget> segments = path.segments();
                 for (int index = 0; index < segments.size() - 1; index++) {
                     String parent = prefix(segments, index);
                     String member = parent + ".";
@@ -678,7 +681,10 @@ final class FixtureRuleAnalysis {
                     // One class of a sealed hierarchy may leave a parent null where another builds it, so a parent
                     // that any class leaves null is built here, once, whatever the others do.
                     if (!(populating && index == 0) && leftNull.remove(member)) {
-                        visitBuilt(segments.get(index).valueType(), member);
+                        visitBuilt(
+                                segments.get(index).valueType(),
+                                path.valueBindings().get(index),
+                                member);
                     } else if (!built.contains(member)) {
                         break;
                     }
@@ -701,7 +707,8 @@ final class FixtureRuleAnalysis {
                 recordRoutes(type, prefix);
             }
             // With followConstructorArguments, what each constructor argument left null, by name: the constructor
-            // stores it in the field of that name, which generation may fill again afterwards.
+            // stores it in the field of that name, which generation fills again only where a setting or an
+            // override says so.
             Map<String, Set<String>> storedArguments = new HashMap<>();
             for (Member member : members(type, !(populating && prefix.isEmpty()))) {
                 // A constructor argument, a record component's too, may be replaced by the constructor, unless
@@ -711,14 +718,12 @@ final class FixtureRuleAnalysis {
                 String path = prefix + member.name() + ".";
                 Set<String> stored = argument ? null : storedArguments.get(member.name());
                 if (stored != null) {
-                    // Generation fills the field again where the constructor stored the default, as it fills a
-                    // field that holds its default, and where objectOverrideDefaultInitialization, a field or
+                    // Generation fills the field again where objectOverrideDefaultInitialization, a field or
                     // predicate override or a root rule says so; then what the argument left is gone. Otherwise,
-                    // with a @Randomizer too, the field keeps the argument.
+                    // with a @Randomizer too, the field keeps the argument, a null one as well.
                     Field field = Objects.requireNonNull(member.field(), "a field member");
                     if (!isGenerated(member)
-                            || !(stored.contains(path)
-                                    || config.isOverrideDefaultInitialization()
+                            || !(config.isOverrideDefaultInitialization()
                                     || overridesField(member.owner(), member.name(), field)
                                     || installedKeys.contains(key(member.owner(), member.name())))) {
                         continue;
@@ -856,6 +861,9 @@ final class FixtureRuleAnalysis {
                 elements(declaredType, rawType, element, bindings, Queue.class, path, depth, inProgress);
             } else if (Map.class.isAssignableFrom(rawType)) {
                 elements(declaredType, rawType, element, bindings, Map.class, path, depth, inProgress);
+            } else if (rawType == java.util.Collection.class || rawType == Iterable.class) {
+                // Generation makes such a member a list.
+                elements(declaredType, rawType, element, bindings, rawType, path, depth, inProgress);
             } else if (!rawType.isEnum()
                     && resolved.isResolved()
                     && !(resolved.kind() == ResolvedType.Kind.CLASS && rawType.getTypeParameters().length > 0)) {
@@ -895,11 +903,23 @@ final class FixtureRuleAnalysis {
                     && !FieldGeneratorResolver.hasDeterministicOrder(arguments.get(0))) {
                 return;
             }
+            Set<String> elementsInProgress = inProgress;
+            if (rawType.getClassLoader() != null) {
+                // A collection or map class that holds elements of its own type counts as being generated
+                // while its elements are, as in generation, which leaves such an element out.
+                String key = cycleKey(
+                        rawType, ResolvedType.resolve(containerType, bindings).resolvedSignature());
+                if (inProgress.contains(key)) {
+                    return;
+                }
+                elementsInProgress = new HashSet<>(inProgress);
+                elementsInProgress.add(key);
+            }
             if (count == 1) {
-                element(containerType, container, bindings, contract, 0, path + "[]", depth, inProgress);
+                element(containerType, container, bindings, contract, 0, path + "[]", depth, elementsInProgress);
             } else {
-                element(containerType, container, bindings, contract, 0, path + ".key", depth, inProgress);
-                element(containerType, container, bindings, contract, 1, path + ".value", depth, inProgress);
+                element(containerType, container, bindings, contract, 0, path + ".key", depth, elementsInProgress);
+                element(containerType, container, bindings, contract, 1, path + ".value", depth, elementsInProgress);
             }
         }
 
@@ -940,8 +960,9 @@ final class FixtureRuleAnalysis {
                 classes = sealedChoices(nestedType, bindings, resolved, inProgress);
             } else if (!FieldGeneratorResolver.isNestableType(nestedType)) {
                 classes = List.of();
-            } else if (inProgress.contains(cycleKey(nestedType, resolved.resolvedSignature()))) {
-                // Generation cuts the cycle there, with an object of the type that it built before, or null.
+            } else if (inProgress.contains(
+                    cycleKey(nestedType, signatureOf(resolved, rawType, nestedType, bindings)))) {
+                // Generation cuts the cycle there, and leaves the member null.
                 leftNull.add(path + ".");
                 classes = List.of();
             } else {
@@ -953,15 +974,23 @@ final class FixtureRuleAnalysis {
                 }
                 Map<TypeVariable<?>, Type> nestedBindings =
                         FieldGeneratorResolver.nestedTypeBindings(bindings, resolved, generated);
-                // As generation keys its cycle guard: a sealed type's choice by its own type, any other class
-                // by the member's resolved type, so that generic specializations of one class differ.
-                String signature = sealed
-                        ? ResolvedType.resolvedSignature(generated, nestedBindings)
-                        : resolved.resolvedSignature();
                 Set<String> nestedInProgress = new HashSet<>(inProgress);
-                nestedInProgress.add(cycleKey(generated, signature));
+                nestedInProgress.add(cycleKey(generated, signatureOf(resolved, rawType, generated, bindings)));
                 visit(generated, nestedBindings, path + ".", depth + 1, nestedInProgress);
             }
+        }
+
+        /**
+         * The signature of a member's class in the cycle guard, as generation keys it: a sealed type's choice
+         * and a mapped subtype by their own type, with the member's type arguments, and any other class by
+         * the member's resolved type, so that generic specializations of one class differ.
+         */
+        private String signatureOf(
+                ResolvedType resolved, Class<?> rawType, Class<?> generated, Map<TypeVariable<?>, Type> bindings) {
+            return generated == rawType
+                    ? resolved.resolvedSignature()
+                    : ResolvedType.resolvedSignature(
+                            generated, FieldGeneratorResolver.nestedTypeBindings(bindings, resolved, generated));
         }
 
         /**
@@ -1043,14 +1072,15 @@ final class FixtureRuleAnalysis {
                     }
                 }
             }
-            for (Class<?> current = type; current != Object.class; current = current.getSuperclass()) {
+            // Up to the first JDK class, whose fields generation leaves as the constructor set them.
+            for (Class<?> current = type; current.getClassLoader() != null; current = current.getSuperclass()) {
                 // In name order, as generation fills them, so that routes are listed the same on every JVM.
                 Field[] declared = current.getDeclaredFields();
                 Arrays.sort(declared, Comparator.comparing(Field::getName));
                 for (Field field : declared) {
                     int modifiers = field.getModifiers();
                     // With followConstructorArguments, a field holds what the constructor stored for the argument of
-                    // its name, which generation fills again if it is the default.
+                    // its name, which generation leaves there unless a setting or an override fills it again.
                     if (!Modifier.isStatic(modifiers)
                             && !Modifier.isFinal(modifiers)
                             && (generationFills(type, field)

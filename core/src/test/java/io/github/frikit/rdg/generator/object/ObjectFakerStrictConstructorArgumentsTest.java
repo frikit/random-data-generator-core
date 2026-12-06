@@ -6,6 +6,7 @@
 package io.github.frikit.rdg.generator.object;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -161,19 +162,22 @@ class ObjectFakerStrictConstructorArgumentsTest {
     }
 
     @Test
-    @DisplayName("an argument whose field generation fills afterwards is not a parent that a rule builds")
-    void argumentFilledAgainByItsFieldIsNotFollowed() {
+    @DisplayName("a null argument stays in its field, so the parent that a rule builds there is followed")
+    void nullArgumentStaysInItsFieldAndIsFollowed() {
         ObjectFaker<NullArgumentRoot> faker = new ObjectFaker<>(
                         NullArgumentRoot.class,
                         GeneratorConfig.builder().objectMaxDepth(1).build())
                 .ruleFor("id", () -> "x")
                 .ruleFor("purchase.note", () -> "n");
 
-        // The constructor stores the null that @Null asks for, and generation fills the field again, within
-        // objectMaxDepth: the root rule reaches purchase.id, and no rule builds purchase.child.
+        // The constructor stores the null that @Null asks for, and generation leaves it in the field: the nested
+        // rule builds the purchase as a root of its own, so the root rule reaches purchase.id. The purchase is
+        // being built while its members are, so its child of the same type is left null, as a cycle.
         NullArgumentRoot generated = faker.generate();
         assertEquals("x", generated.purchase.id);
-        assertEquals(null, generated.purchase.child);
+        assertEquals("n", generated.purchase.note);
+        assertNull(generated.purchase.child);
+        assertEquals(List.of(), problemsOf(faker));
         assertAmbiguousAt(faker.followConstructorArguments(), "id", "purchase.id");
     }
 

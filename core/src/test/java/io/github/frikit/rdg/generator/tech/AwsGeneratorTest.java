@@ -49,8 +49,30 @@ class AwsGeneratorTest {
     @DisplayName("s3Bucket matches the bucket-name format and length bounds")
     void s3BucketFormat() {
         String bucket = new AwsGenerator().s3Bucket();
-        assertTrue(bucket.matches("[a-z0-9-]{3,20}"), bucket);
+        assertTrue(bucket.matches("[a-z0-9]+(-[a-z0-9]+)*"), bucket);
         assertTrue(bucket.length() >= 3 && bucket.length() <= 20, bucket);
+    }
+
+    @Test
+    @DisplayName("s3Bucket begins and ends with a letter or digit and never has two hyphens together")
+    void s3BucketHyphens() {
+        AwsGenerator aws = new AwsGenerator(GeneratorConfig.builder().seed(42L).build());
+        int withHyphen = 0;
+        Set<Character> beforeLast = new HashSet<>();
+        Set<Character> second = new HashSet<>();
+        for (int i = 0; i < 20000; i++) {
+            String bucket = aws.s3Bucket();
+            assertTrue(bucket.matches("[a-z0-9]+(-[a-z0-9]+)*"), bucket);
+            if (bucket.contains("-")) {
+                withHyphen++;
+            }
+            second.add(bucket.charAt(1));
+            beforeLast.add(bucket.charAt(bucket.length() - 2));
+        }
+        // A hyphen stays possible everywhere inside the name, up to its second and its last-but-one character.
+        assertTrue(withHyphen > 1000, "names with a hyphen: " + withHyphen);
+        assertTrue(second.contains('-'));
+        assertTrue(beforeLast.contains('-'));
     }
 
     @Test

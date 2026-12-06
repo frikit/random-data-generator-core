@@ -7,8 +7,10 @@ package io.github.frikit.rdg.generator.object;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.failure.GenerationFailureCategory;
@@ -145,13 +147,11 @@ class ObjectGeneratorNullRejectingContainerTest {
     }
 
     @Test
-    @DisplayName("a queue cannot hold the null of a cut cycle either")
-    void queueCannotHoldACutCycle() {
-        ObjectGenerationException error = assertThrows(
-                ObjectGenerationException.class, () -> new ObjectGenerator<>(Node.class, limitedTo(5)).generate());
+    @DisplayName("a queue of a type that is being built holds no null: it is empty")
+    void queueOfATypeBeingBuiltIsEmpty() {
+        Node node = new ObjectGenerator<>(Node.class, limitedTo(5)).generate();
 
-        GenerationFailureContext context = error.getContext().orElseThrow();
-        assertEquals(GenerationFailureCategory.COLLECTION_INSERTION, context.category());
-        assertEquals("Node.children[].children", context.path());
+        assertNotNull(node.name());
+        assertTrue(node.children().isEmpty());
     }
 }

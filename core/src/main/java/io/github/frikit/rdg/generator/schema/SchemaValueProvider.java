@@ -69,10 +69,12 @@ public interface SchemaValueProvider {
      * wrapper is created.
      *
      * @param provider             value provider
-     * @param representativeSample sample value used for schema inference
+     * @param representativeSample sample value used for schema inference; {@code null} infers the type
+     *                             {@code null}
      * @return provider with inferred schema metadata
      */
-    static SchemaValueProvider withSample(SchemaValueProvider provider, Object representativeSample) {
+    static SchemaValueProvider withSample(
+            SchemaValueProvider provider, @org.jspecify.annotations.Nullable Object representativeSample) {
         return withJsonSchema(provider, JsonSchemaSupport.infer(representativeSample));
     }
 }

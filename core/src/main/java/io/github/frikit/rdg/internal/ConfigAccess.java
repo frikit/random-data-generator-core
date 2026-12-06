@@ -11,6 +11,7 @@ import io.github.frikit.rdg.generator.GeneratorConfig;
 import java.lang.reflect.Field;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * What one random-data-generator package may ask of {@link GeneratorConfig} that its public API does not offer.
@@ -82,6 +83,15 @@ public final class ConfigAccess {
          */
         Optional<ContextualGenerator<?>> getObjectContextualFieldOverride(
                 GeneratorConfig config, Class<?> ownerType, String fieldName);
+
+        /**
+         * The member names that plain and contextual by-name overrides name for exactly one owner type.
+         *
+         * @param config    configuration to read
+         * @param ownerType owner type the overrides were registered for
+         * @return the names, in alphabetical order
+         */
+        Set<String> getObjectByNameOverrideNames(GeneratorConfig config, Class<?> ownerType);
 
         /**
          * The first root predicate field override that matches the field.
@@ -220,6 +230,18 @@ public final class ConfigAccess {
     public static Optional<ContextualGenerator<?>> getObjectContextualFieldOverride(
             GeneratorConfig config, Class<?> ownerType, String fieldName) {
         return installed().getObjectContextualFieldOverride(config, ownerType, fieldName);
+    }
+
+    /**
+     * The member names that plain and contextual by-name overrides on the root configuration name for exactly
+     * one owner type.
+     *
+     * @param config    configuration to read
+     * @param ownerType owner type the overrides were registered for
+     * @return the names, in alphabetical order
+     */
+    public static Set<String> getObjectByNameOverrideNames(GeneratorConfig config, Class<?> ownerType) {
+        return installed().getObjectByNameOverrideNames(config, ownerType);
     }
 
     /**

@@ -75,7 +75,8 @@ String recipe = session.getGenerationRecipe().orElseThrow().serializeForDiagnost
 `snapshotClock()` captures the configured instant and zone. The original configuration keeps its
 live clock. Reuse the snapshot across the generation session; taking a new snapshot after failure
 cannot recover an earlier clock. Custom callbacks and registries still do not yield a portable
-recipe. Changes made to an injected builder must be included in the actual configuration you use
+recipe. Neither does a locale that its BCP 47 language tag, which the recipe records, does not read back
+as an equal `Locale`, such as `new Locale("no", "NO", "NY")`, whose tag is `nn-NO`. Changes made to an injected builder must be included in the actual configuration you use
 for generation and diagnostics.
 
 ## Object member streams
@@ -87,6 +88,11 @@ then leaves unrelated fields on their streams, and a module that registers a sem
 shift the members that do not use it. Dependent rules and semantic relationships may intentionally change
 related values, such as an email derived from a name; arbitrary callbacks remain responsible for their own
 state. A configuration with rules, exclusions or modules still returns no portable recipe.
+
+A member's stream name holds the binary name of the class that declares it, package included, and the
+member's own name. So renaming a class or a member, or moving a class to another package, gives its members
+other seeded values, with the same seed and the same library version. A test that pins generated values
+needs new values after such a refactoring.
 
 An unseeded configuration, or one with a caller-owned `Random`, has no seed to derive from, so its members
 draw from one shared sequence. With a caller-owned `Random` or a `randomFactory(...)`, a `@Randomizer` that a
@@ -113,6 +119,10 @@ from independent streams and the seed still reproduces them: the payment, invoic
 identifiers of one seeded `PaymentInfo` are unrelated, such as `PAY-7DC1F9C37F29`,
 `INV-F852387C7D39`, and `ORD-B9D4F25FCB19` for seed 42. Custom composites follow the same contract by
 passing `config.forChildStream("childName")` to each child they construct.
+
+An order is placed in the two years before the configured clock's day, and the shipment, invoice and payment
+dates count from the order date, so these records follow the clock as `past(n)` does: fix the clock when a seed
+must give the same dates on another day.
 
 Without a seed there is nothing to derive from, and `forChildStream` returns the configuration
 unchanged. Each child then takes its own source from `createRandom()`: a fresh unseeded `Random`, or a
@@ -164,4 +174,7 @@ method's name.
 A recipe is `rdg-recipe/v3`. It records none of these, because none of them can be turned off. A
 recipe that carries a setting this release does not read, such as `setting.child-stream-policy`, is
 rejected at replay with `Unsupported recipe setting: child-stream-policy`, rather than replayed with
-other values.
+other values. `GenerationRecipe.parse` reads lines that end with a line feed or with a carriage return and
+a line feed, so a recipe file that an editor or a checkout on Windows rewrote still replays. A value it
+cannot read, such as `locale=en_US` for `en-US`, or a `clock-zone` that is no zone ID, fails with an
+`IllegalArgumentException` that names its key.

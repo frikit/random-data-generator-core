@@ -11,7 +11,10 @@ package io.github.frikit.rdg.generator.extension;
  * <p>Modules are installed with {@code GeneratorConfig.builder().install(module)}. random-data-generator never
  * scans the classpath for modules, and contributions are visible only to APIs using the resulting
  * configuration. Implementations should be immutable and keep {@link #configure(ExtensionModuleContext)}
- * free of global side effects because it is evaluated whenever a derived configuration is built.
+ * deterministic and free of global side effects: it runs when a configuration that installs the module is
+ * built, and again when another module is installed on a copy of that configuration. Other copies, such
+ * as a child stream or a {@code toBuilder()} copy with the same modules, keep the contributions and do
+ * not run it.
  */
 public interface ExtensionModule {
 
@@ -23,7 +26,8 @@ public interface ExtensionModule {
     String id();
 
     /**
-     * Contributes providers and semantic aliases to one configuration.
+     * Contributes providers and semantic aliases to one configuration. Called once for each build of a
+     * builder on which a module was installed, never for a copy with the same modules.
      *
      * @param context scoped contribution context
      */

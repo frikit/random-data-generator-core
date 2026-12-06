@@ -15,8 +15,11 @@ import io.github.frikit.rdg.generator.DataRegistryContext;
 import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.Generators;
 import io.github.frikit.rdg.generator.Vocabulary;
+import io.github.frikit.rdg.generator.locale.LocaleDataBundle;
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -197,6 +200,34 @@ class ContactInfoGeneratorTest {
         }
 
         assertTrue(sawDotted);
+    }
+
+    @Test
+    @DisplayName("registered names longer than a local part give an email local part of at most 64 characters")
+    void longRegisteredNamesKeepTheLocalPartLimit() {
+        String first = "a".repeat(63);
+        String last = "b".repeat(70);
+        DataRegistryContext context = DataRegistryContext.builder()
+                .registerLocaleData(LocaleDataBundle.builder(Locale.US)
+                        .firstNames(new String[] {first}, new String[] {first})
+                        .lastNames(last)
+                        .build())
+                .build();
+        ContactInfoGenerator gen = new ContactInfoGenerator(GeneratorConfig.builder()
+                .seed(42L)
+                .locale(Locale.US)
+                .registryContext(context)
+                .build());
+
+        Set<String> localParts = new TreeSet<>();
+        for (int i = 0; i < 80; i++) {
+            ContactInfo info = gen.generate();
+            assertEquals(first, info.firstName());
+            assertEquals(last, info.lastName());
+            localParts.add(info.email().substring(0, info.email().indexOf('@')));
+        }
+        // first.last and first_last lose the separator the cut would leave at their end.
+        assertEquals(Set.of(first, first + "b", "a" + "b".repeat(63)), localParts);
     }
 
     @Test

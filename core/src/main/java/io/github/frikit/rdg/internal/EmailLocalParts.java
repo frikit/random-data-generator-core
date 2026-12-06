@@ -30,6 +30,9 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class EmailLocalParts {
 
+    /** The most octets a local part may hold (RFC 5321, section 4.5.3.1.1). */
+    private static final int MAX_LENGTH = 64;
+
     private static final String ROMANIZED_NAMES = "rdg/names/romanized/";
     private static final String DEFAULT_ROMANIZED_PREFIX = "en_US";
     private static final Map<String, String> ROMANIZED_PREFIX_BY_LANGUAGE = Map.of(
@@ -88,6 +91,45 @@ public final class EmailLocalParts {
         String unmarked =
                 Normalizer.normalize(cyrillicFree, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
         return transliterateRemaining(unmarked);
+    }
+
+    /**
+     * Writes the Latin letters of a lowercase text in ASCII where they have a usual ASCII spelling: a letter
+     * loses its diacritics, and {@code ß}, {@code æ}, {@code œ}, {@code ø}, {@code ł}, {@code đ}, {@code ð},
+     * {@code þ} and {@code ı} become {@code ss}, {@code ae}, {@code oe}, {@code o}, {@code l}, {@code d},
+     * {@code d}, {@code th} and {@code i}. Every other character stays as it is, without its combining marks.
+     *
+     * @param lowercase the text, in lower case
+     * @return the text with its Latin letters in ASCII
+     */
+    public static String foldLatin(String lowercase) {
+        String unmarked = Normalizer.normalize(lowercase, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        StringBuilder out = new StringBuilder(unmarked.length());
+        unmarked.codePoints().forEach(codePoint -> {
+            String mapped = LATIN.get(codePoint);
+            if (mapped != null) {
+                out.append(mapped);
+            } else {
+                out.appendCodePoint(codePoint);
+            }
+        });
+        return out.toString();
+    }
+
+    /**
+     * Cuts a local part of ASCII tokens to the 64 octets that RFC 5321 allows, so that a long name still
+     * gives an address a validator accepts. A {@code .} or {@code _} that the cut leaves at the end is
+     * dropped as well, since a local part does not end in a dot.
+     *
+     * @param localPart ASCII tokens joined by single separators
+     * @return the local part, of at most 64 characters
+     */
+    public static String fit(String localPart) {
+        if (localPart.length() <= MAX_LENGTH) {
+            return localPart;
+        }
+        char last = localPart.charAt(MAX_LENGTH - 1);
+        return localPart.substring(0, last == '.' || last == '_' ? MAX_LENGTH - 1 : MAX_LENGTH);
     }
 
     private static String[] fallbackNames(Locale locale, boolean firstName) {

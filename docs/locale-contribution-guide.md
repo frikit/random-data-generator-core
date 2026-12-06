@@ -77,6 +77,7 @@ Current tests also enforce:
 
 - no blank entries in built-in datasets
 - duplicate ratio no worse than `5%` for validated arrays
+- no entry repeated within a data file, and every line in Unicode normalization form C (NFC)
 - script sanity coverage of at least `90%` for the locale's expected writing system across the main identity and address datasets
 
 Expected script families are currently:

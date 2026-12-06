@@ -32,6 +32,25 @@ reject_pattern() {
     esac
 }
 
+# Sets FLAT_TEXT to the text of <file>, a path from the repository root, with every run of whitespace as one space,
+# so that a sentence the Markdown formatter wrapped is still found. A missing file fails instead of holding nothing.
+flat_text() {
+    [[ -f "${REPO_ROOT}/$1" ]] || fail "$1 is missing"
+    FLAT_TEXT="$(tr -s '[:space:]' ' ' < "${REPO_ROOT}/$1")"
+}
+
+# Fail unless <file> holds <sentence>. The failure gives the sentence to write.
+require_sentence() {
+    flat_text "$1"
+    [[ "${FLAT_TEXT}" == *"$2"* ]] || fail "$1 must say: $2"
+}
+
+# Fail when <file> holds <phrase>; <advice> says what to do about it.
+reject_sentence() {
+    flat_text "$1"
+    [[ "${FLAT_TEXT}" != *"$2"* ]] || fail "$1 still says \"$2\"; $3"
+}
+
 DEVELOPMENT_VERSION="$(fact developmentVersion)"
 LATEST_GA_VERSION="$(fact latestGaVersion)"
 JAVA_MINIMUM_VERSION="$(fact javaMinimumVersion)"
@@ -46,12 +65,20 @@ SCHEMA_EXPORT_FORMATS="$(fact schemaExportFormats)"
 # the development line will release.
 DOCUMENTED_VERSION="${LATEST_GA_VERSION:-${DEVELOPMENT_VERSION%-SNAPSHOT}}"
 
-# Before the first release checkApiCompatibility has no baseline and checks nothing. Once the line has moved past a
-# release (the close-out commit after it), the public API of that release must be protected.
+# latestGaVersion is the latest version on Maven Central, and the documentation says that it is released. It moves in
+# the post-release commit, together with developmentVersion. A development line that would release it again means
+# that it was set before the release: GitHub and the site show main at once, so they would announce a version that
+# nobody can resolve yet.
+if [[ -n "${LATEST_GA_VERSION}" && "${DEVELOPMENT_VERSION}" == "${LATEST_GA_VERSION}-SNAPSHOT" ]]; then
+    fail "latestGaVersion is ${LATEST_GA_VERSION} while developmentVersion is still ${DEVELOPMENT_VERSION}: the release commit leaves latestGaVersion at the previous release, and the post-release commit sets it, with the next developmentVersion, once Maven Central serves ${LATEST_GA_VERSION} (docs/release-runbook.md)"
+fi
+
+# Before the first release checkApiCompatibility has no baseline and checks nothing. The post-release commit that
+# sets latestGaVersion also moves the baseline to it, so that the public API of the release is protected from then
+# on. A baseline left at an earlier release would let a declaration that the latest release added be removed.
 API_BASELINE_VERSION="$(fact apiBaselineVersion)"
-if [[ -n "${LATEST_GA_VERSION}" && "${DEVELOPMENT_VERSION}" != "${LATEST_GA_VERSION}-SNAPSHOT" \
-    && -z "${API_BASELINE_VERSION}" ]]; then
-    fail "apiBaselineVersion is empty although ${LATEST_GA_VERSION} is released; set it to the release whose API ${DEVELOPMENT_VERSION} keeps"
+if [[ -n "${LATEST_GA_VERSION}" && "${API_BASELINE_VERSION}" != "${LATEST_GA_VERSION}" ]]; then
+    fail "apiBaselineVersion is ${API_BASELINE_VERSION:-empty} although ${LATEST_GA_VERSION} is released: the post-release commit moves the baseline to the release, whose public API ${DEVELOPMENT_VERSION} keeps (docs/release-runbook.md)"
 fi
 
 for value in \
@@ -149,18 +176,34 @@ grep -Fq 'coverageThreshold.set(98)' "${REPO_ROOT}/core/build.gradle.kts" || fai
 grep -Fq '90% mutation score' "${REPO_ROOT}/CONTRIBUTING.md" || fail "CONTRIBUTING does not document the mutation score gate"
 grep -Fq '98% mutated-class line coverage' "${REPO_ROOT}/CONTRIBUTING.md" || fail "CONTRIBUTING does not document the mutation coverage gate"
 
+# What the README, the version policy and the site say is released. The release runbook lists these sentences for
+# the post-release commit, which is the one that changes them.
 if [[ -n "${LATEST_GA_VERSION}" ]]; then
-    grep -Fq "The latest released version is \`${LATEST_GA_VERSION}\`" "${REPO_ROOT}/README.md" || fail "README latest GA version is stale"
-    grep -Fq "The latest stable release is \`${LATEST_GA_VERSION}\`" "${REPO_ROOT}/VERSIONING.md" || fail "version policy latest GA is stale"
-    grep -Fq "The current version is \`${LATEST_GA_VERSION}\`" "${REPO_ROOT}/docs-site/getting-started.md" || fail "getting-started latest GA version is stale"
+    require_sentence README.md "The latest released version is \`${LATEST_GA_VERSION}\`"
+    require_sentence VERSIONING.md "The latest stable release is \`${LATEST_GA_VERSION}\`"
+    require_sentence docs-site/getting-started.md "The current version is \`${LATEST_GA_VERSION}\`"
+    require_sentence docs-site/index.md "The latest release is \`${LATEST_GA_VERSION}\`"
+    # What the same files say before the first release is false once a version is released.
+    while IFS='|' read -r file phrase; do
+        reject_sentence "${file}" "${phrase}" \
+            "that is true only before the first release, and ${LATEST_GA_VERSION} is released (docs/release-runbook.md, Post-release, gives the replacement)"
+    done <<'PHRASES'
+README.md|No version is released yet
+README.md|Will be published to Maven Central
+README.md|coming first release
+VERSIONING.md|No stable release exists yet
+docs-site/getting-started.md|The first version will be
+docs-site/index.md|No version is released yet
+docs-site/index.md|with the first release
+PHRASES
 else
-    grep -Fq "No version is released yet; the first release will be \`${DOCUMENTED_VERSION}\`" "${REPO_ROOT}/README.md" || fail "README does not say that ${DOCUMENTED_VERSION} is the first release"
-    grep -Fq "No stable release exists yet; the first will be \`${DOCUMENTED_VERSION}\`" "${REPO_ROOT}/VERSIONING.md" || fail "version policy does not say that ${DOCUMENTED_VERSION} is the first release"
-    grep -Fq "The first version will be \`${DOCUMENTED_VERSION}\`" "${REPO_ROOT}/docs-site/getting-started.md" || fail "getting-started does not say that ${DOCUMENTED_VERSION} is the first release"
-    grep -Fq "No version is released yet; the first will be \`${DOCUMENTED_VERSION}\`" "${REPO_ROOT}/docs-site/index.md" || fail "the site's home page does not say that ${DOCUMENTED_VERSION} is the first release"
+    require_sentence README.md "No version is released yet; the first release will be \`${DOCUMENTED_VERSION}\`"
+    require_sentence VERSIONING.md "No stable release exists yet; the first will be \`${DOCUMENTED_VERSION}\`"
+    require_sentence docs-site/getting-started.md "The first version will be \`${DOCUMENTED_VERSION}\`"
+    require_sentence docs-site/index.md "No version is released yet; the first will be \`${DOCUMENTED_VERSION}\`"
 fi
-grep -Fq "current repository development line: \`${DEVELOPMENT_VERSION}\`" "${REPO_ROOT}/README.md" || fail "README development version is stale"
-grep -Fq "The repository development line is \`${DEVELOPMENT_VERSION}\`" "${REPO_ROOT}/VERSIONING.md" || fail "version policy development line is stale"
+require_sentence README.md "current repository development line: \`${DEVELOPMENT_VERSION}\`"
+require_sentence VERSIONING.md "The repository development line is \`${DEVELOPMENT_VERSION}\`"
 # javaMinimumVersion is also the --release of the Java modules (build.gradle.kts).
 grep -Fq "toolkit for Java ${JAVA_MINIMUM_VERSION} and later" "${REPO_ROOT}/README.md" || fail "README Java minimum is stale"
 grep -Fq -- "- Java ${JAVA_MINIMUM_VERSION}+ for every module" "${REPO_ROOT}/docs-site/getting-started.md" || fail "getting-started Java minimum is stale"
@@ -213,31 +256,56 @@ PYTHON
 # anywhere and across line ends, unless it is the documented version or a released one (at most latestGaVersion),
 # part of a coordinate, URL, timestamp or tag (after ':', '/' or '>'), or follows a third-party name or "kRandom"
 # that starts a word (not the end of an artifact name), as on from-krandom.md, which names kRandom's versions.
+#
+# The modules of the java, kotlin and scala repositories version on their own, so a language page (java.md,
+# kotlin.md, scala.md) may also name the version of its own modules and that version's major line, whether core has
+# released that number or not. That version is the one the page declares for its modules: in the rdgJavaVersion,
+# rdgKotlinVersion or rdgScalaVersion variable, a coordinate, a Maven <version> or an sbt dependency. This
+# repository cannot look the version up, so it checks that the page declares one version and not two.
 VERSION_NOTES="$(python3 -I - "${DOCUMENTED_VERSION}" "${LATEST_GA_VERSION}" "${REPO_ROOT}/docs-site" <<'PYTHON'
 import pathlib, re, sys
 documented, latest, root = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
 token = re.compile(r"(?<![\w.:/<>])(\d+\.\d+\.(?:\d+|x)\+?|\d+\.x\b|\d+\.\d+\+)(?![\w.]*\d)")
+module = r"random-data-generator-(?!core\b|bom\b)[\w-]+"
+declarations = [
+    re.compile(r"\brdg(?:Java|Kotlin|Scala)Version\s*=\s*\"([^\"]+)\""),
+    re.compile(r"io\.github\.frikit::?" + module + r":([0-9][\w.+-]*)"),
+    # The version of the same Maven dependency, whatever stands between: up to the end of the dependency, an
+    # exclusion, the next artifactId or the end of a code block.
+    re.compile(r"<artifactId>" + module + r"</artifactId>(?:(?!</dependency>|</exclusion>|<artifactId>|\x60\x60\x60).)*?"
+               r"<version>\s*([^<\s]+)\s*</version>", re.DOTALL),
+    re.compile(r"\"" + module + r"\"\s*%\s*\"([^\"]+)\""),
+]
+language_pages = ("java.md", "kotlin.md", "scala.md")
 dated = re.compile(r"(?i)\b(?:from|since|before|until|up to|in|as|where)\s+\x60?([1-9]\.\d+)(?![\w.]*\d)")
 third_party = re.compile(
     r"(?i)(?<![\w-])(?:Kotlin(?: Gradle plugin)?|kotlin-stdlib\x60?|Android Gradle plugin|JDK|Java|JMH|Spring Boot|"
     r"Jackson|Jupiter|JUnit|JavaFaker|OpenAPI|XML|Mockito|Gradle|Scala|sbt|Mill|MUnit|ScalaTest|GraalVM|Kotest|kRandom)"
     r"\s+\x60?$")
-def released(found):
+def released(found, own):
     plain = found.rstrip("+")
-    # The documented version, and its major line ("the 1.x line depends on core 1.x").
-    if plain in (documented, documented.split(".")[0] + ".x"):
-        return True
+    # The documented version, and its major line ("the 1.x line depends on core 1.x"); on a language page also the
+    # version of its modules, without a pre-release suffix, and its major line.
+    for version in filter(None, (documented, own.split("-")[0])):
+        if plain in (version, version.split(".")[0] + ".x"):
+            return True
     if not latest or plain.endswith("x"):
         return False
     return tuple(map(int, plain.split("."))) <= tuple(map(int, latest.split(".")))
 hits = []
 for file in sorted(root.rglob("*.md")):
     text = file.read_text(encoding="utf-8")
+    own = ""
+    if file.parent == root and file.name in language_pages:
+        declared = sorted({version for pattern in declarations for version in pattern.findall(text)})
+        if len(declared) > 1:
+            hits.append(f"{file.name} declares more than one version of its modules ({', '.join(declared)})")
+        own = declared[0] if len(declared) == 1 else ""
     for pattern in (token, dated):
         for match in pattern.finditer(text):
             found = match.group(1)
             before = re.sub(r"\s+", " ", text[max(0, match.start(1) - 60):match.start(1)])
-            if released(found) or third_party.search(before):
+            if released(found, own) or third_party.search(before):
                 continue
             hit = f"{file.relative_to(root)}:{text.count(chr(10), 0, match.start(1)) + 1}: {found}"
             if hit not in hits:
@@ -245,7 +313,7 @@ for file in sorted(root.rglob("*.md")):
 print(", ".join(hits))
 PYTHON
 )"
-[[ -z "${VERSION_NOTES}" ]] || fail "docs-site names versions that random-data-generator has not released: ${VERSION_NOTES}"
+[[ -z "${VERSION_NOTES}" ]] || fail "docs-site names versions that random-data-generator has not released and that are not the one version a language page declares for its modules: ${VERSION_NOTES}"
 
 # The modules of the java, kotlin and scala repositories version on their own, and this repository cannot check
 # their versions. So a version of one is written on its language page only (java.md, kotlin.md, scala.md): the

@@ -260,6 +260,22 @@ class UrlGeneratorTest {
     }
 
     @Test
+    void testBlankProtocolIsRejectedUnderBothPolicies() {
+        UrlGenerator testSafe = new UrlGenerator();
+        UrlGenerator realistic = new UrlGenerator(GeneratorConfig.builder()
+                .networkSafetyPolicy(NetworkSafetyPolicy.REALISTIC_UNCLASSIFIED)
+                .build());
+        for (UrlGenerator generator : new UrlGenerator[] {testSafe, realistic}) {
+            for (String blank : new String[] {"", " "}) {
+                IllegalArgumentException thrown =
+                        assertThrows(IllegalArgumentException.class, () -> generator.generate(blank));
+                assertEquals("protocol must not be blank", thrown.getMessage());
+            }
+        }
+        assertTrue(realistic.generate("gopher").startsWith("gopher://"));
+    }
+
+    @Test
     void testFTPProtocol() {
         UrlGenerator generator = new UrlGenerator();
         String url = generator.generate("ftp");

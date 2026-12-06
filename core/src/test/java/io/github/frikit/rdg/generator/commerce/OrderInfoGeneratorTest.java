@@ -15,6 +15,11 @@ import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.Generators;
 import io.github.frikit.rdg.generator.location.AddressInfoGenerator;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Locale;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,6 +57,59 @@ class OrderInfoGeneratorTest {
         assertEquals(info.customer().address(), info.shippingAddress());
         assertTrue(info.customer().contact().email().contains("@"));
         assertFalse(info.product().name().isBlank());
+    }
+
+    @Test
+    @DisplayName("orders are placed in the two years before the configured clock's day")
+    void orderedOnIsInTheTwoYearsBeforeTheClock() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC);
+        OrderInfoGenerator generator = new OrderInfoGenerator(GeneratorConfig.builder()
+                .locale(Locale.US)
+                .seed(42L)
+                .clock(clock)
+                .build());
+        LocalDate earliest = LocalDate.MAX;
+        LocalDate latest = LocalDate.MIN;
+        for (int i = 0; i < 3_000; i++) {
+            LocalDate orderedOn = generator.generate().orderedOn();
+            earliest = orderedOn.isBefore(earliest) ? orderedOn : earliest;
+            latest = orderedOn.isAfter(latest) ? orderedOn : latest;
+        }
+        // From the same day two years earlier to yesterday: 730 days, both ends drawn.
+        assertEquals(LocalDate.of(2024, 6, 15), earliest);
+        assertEquals(LocalDate.of(2026, 6, 14), latest);
+    }
+
+    @Test
+    @DisplayName("the order date follows the day of the clock's zone")
+    void orderedOnFollowsTheClockZone() {
+        // 23:30 UTC on June 15 is already June 16 in Auckland.
+        Clock clock = Clock.fixed(Instant.parse("2026-06-15T23:30:00Z"), ZoneId.of("Pacific/Auckland"));
+        OrderInfoGenerator generator = new OrderInfoGenerator(GeneratorConfig.builder()
+                .locale(Locale.US)
+                .seed(42L)
+                .clock(clock)
+                .build());
+        LocalDate latest = LocalDate.MIN;
+        for (int i = 0; i < 3_000; i++) {
+            LocalDate orderedOn = generator.generate().orderedOn();
+            assertFalse(orderedOn.isBefore(LocalDate.of(2024, 6, 16)), orderedOn.toString());
+            latest = orderedOn.isAfter(latest) ? orderedOn : latest;
+        }
+        assertEquals(LocalDate.of(2026, 6, 15), latest);
+    }
+
+    @Test
+    @DisplayName("seeded order dates keep their values")
+    void seededOrderedOn() {
+        Clock clock = Clock.fixed(Instant.parse("2026-06-15T12:00:00Z"), ZoneOffset.UTC);
+        OrderInfoGenerator generator = new OrderInfoGenerator(GeneratorConfig.builder()
+                .locale(Locale.US)
+                .seed(42L)
+                .clock(clock)
+                .build());
+        assertEquals(LocalDate.of(2024, 9, 18), generator.generate().orderedOn());
+        assertEquals(LocalDate.of(2024, 10, 6), generator.generate().orderedOn());
     }
 
     @Test

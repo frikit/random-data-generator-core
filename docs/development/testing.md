@@ -42,7 +42,7 @@ test of the core is a plain JUnit test that loops over cases from a fixed-seed `
 | Catalog sweep over every factory | `GeneratorCatalogEnvironmentTest`, `GeneratorCatalogNetworkSafetyTest` | Automatic: they reflect over `Generators`, so a new factory is swept without a change. List a factory's expected locale refusals in `GeneratorCatalogEnvironmentTest`. |
 | Catalog baseline: one digest per factory, method and locale | `GeneratorCatalogSeededBaselineTest` | Automatic, over the same factories (`GeneratorCatalogSweep`), each method from a fresh generator. A new factory or `generate*()` method only adds `new:` lines and needs a regenerated baseline; see [regenerating the catalog baseline](determinism-and-compatibility.md#regenerating-the-catalog-baseline). |
 | Scalar, text and date-time factories | `BuiltInGeneratorCatalogTest` | You add a numeric, text or date-time factory. |
-| Locale coverage | `generator/locale/SupportedLocaleCoverageTest`, `LocalizedVocabularyTest`, `ScopedVocabularyRegistryTest`, `VocabularyTest` | You add a vocabulary, a dataset or a locale. |
+| Locale coverage | `generator/locale/SupportedLocaleCoverageTest`, `generator/locale/BundledDataFilesTest`, `LocalizedVocabularyTest`, `ScopedVocabularyRegistryTest`, `VocabularyTest` | You add a vocabulary, a dataset or a locale. |
 | Facade parity | `FacadeNamespaceParityTest` | You add a factory or a namespace method. |
 | Docs as tests | `DocumentationSnippetsTest`, `ProviderCatalogDocumentationTest` | You change a documented snippet or the provider catalog. |
 
@@ -52,13 +52,16 @@ Paths are under `core/src/test/java/io/github/frikit/rdg/`.
 
 `./scripts/pre_commit_check.sh` needs `JAVA_HOME` set to a JDK 21 or later. In order, it:
 
-1. checks the JDK;
+1. checks the JDK, and that every script under `scripts/` parses under `/bin/bash` when that is an older Bash
+   than the one on `PATH`;
 2. **rewrites** formatting with `spotlessApply` and `spotlessMarkdownApply`, then checks both;
 3. checks Markdown links (`verify_markdown_links.sh`), docs-site links (`verify_docs_site_links.sh`),
    documentation facts (`verify_documentation_facts.sh`) and pinned build inputs
    (`verify_build_input_pins.sh`);
 4. compiles main and test code, then checks module boundaries (`verify_module_boundaries.sh`);
-5. runs the public API check (`checkApiCompatibility`), which downloads the baseline jars;
+5. runs the public API check (`checkApiCompatibility`), which downloads the baseline jars, and then
+   checks the check itself against a baseline published to a temporary repository
+   (`verify_api_compatibility_check.sh`);
 6. generates and validates the release SBOMs (`verifyReleaseSboms`);
 7. builds the core Javadoc;
 8. runs every test, forced to rerun, and `java21Test`;
@@ -66,7 +69,7 @@ Paths are under `core/src/test/java/io/github/frikit/rdg/`.
 10. verifies the core coverage, prints the coverage table, and only then fails if the core is under its
     rule.
 
-`--fast` skips the SBOMs and PIT and reuses up-to-date test results. It still rewrites formatting. Use
+`--fast` skips the SBOMs, PIT and the self-test of the API check, and reuses up-to-date test results. It still rewrites formatting. Use
 it while iterating; run the full gate before every commit.
 
 CI (`.github/workflows/continuous-integration-workflow.yml`) runs the same checks split into jobs:
@@ -80,15 +83,17 @@ into the site.
 | Step | Usual cause | Fix |
 | --- | --- | --- |
 | JDK check | `JAVA_HOME` is not JDK 21+ | Point `JAVA_HOME` at a JDK 21 or later. |
+| Script syntax | A script that the Bash on `PATH` accepts and the older `/bin/bash` of macOS (3.2) does not, usually an apostrophe or a backtick in a here-document inside `$(...)` | Reword the line the message names. A script with `#!/bin/bash` runs under that Bash when it is called directly. The step checks syntax only, and is skipped where `/bin/bash` is not the older one. |
 | Formatting | Unformatted code or docs | The gate already rewrote it; review and commit the result. |
 | Markdown links | A relative link to a file that does not exist | Fix the path. The documentation facts check also checks the anchors of the contributor docs. |
-| Docs-site links | A raw `.md` link or an unknown permalink in `docs-site/` | Use `{{ '/path/' \| relative_url }}` with an existing permalink. |
-| Documentation facts | A fact in `gradle.properties` (locale counts, modules, versions, constraints, export formats, thresholds) no longer matches the docs or code, or a development guide names a path that does not exist | Update the fact and every document the script names together. Read the script's message; it names the file. |
+| Docs-site links | A raw `.md` link or an unknown permalink in `docs-site/`, or `{{` or `{%` in an example, which Jekyll reads as Liquid | Use `{{ '/path/' \| relative_url }}` with an existing permalink. Put an example with braces between `{% raw %}` and `{% endraw %}`, each on its own line outside the code fence. |
+| Documentation facts | A fact in `gradle.properties` (locale counts, modules, versions, constraints, export formats, thresholds) no longer matches the docs or code, or a development guide names a path that does not exist | Update the fact and every document the script names together. Read the script's message; it names the file, and for a sentence about what is released, the sentence to write. |
 | Build input pins | A dependency, plugin or action without a pinned version or checksum | Pin it; see [dependency reproducibility](dependency-reproducibility.md). |
 | Dependency verification | A new artifact has no checksum in `gradle/verification-metadata.xml` | Run `scripts/update_verification_metadata.sh` and review the diff. |
 | Compilation | Java 18+ API in a Java module, or a NullAway error | Use Java 17 API; add `@Nullable` where `null` is real, or handle it. |
 | Module boundaries | A package split across two published jars | Keep each package in one module. |
-| API check | A removed or changed public declaration | Restore it, or follow [removing or changing API](determinism-and-compatibility.md#removing-or-changing-api). |
+| API check | A removed or changed public declaration, or a `requires transitive` or an export dropped from `module-info.java` | Restore it, or follow [removing or changing API](determinism-and-compatibility.md#removing-or-changing-api). |
+| Self-test of the API check | A change to the check in `build.gradle.kts`, or to the root project name, that stops it from resolving a published baseline or from reporting a break | Read the output of the run that the script prints; it names what the check did not report. |
 | Javadoc | A doclint error: a broken `{@link}`, bad HTML, or a wrong `@param` (missing comments do not fail it) | Fix the reference or markup. Document new public API anyway. |
 | Tests | A behaviour change, or a pinned value that moved | A moved pin is a finding: see [determinism](determinism-and-compatibility.md). |
 | `GeneratorCatalogSeededBaselineTest` | A method's seeded output changed (`changed:`), a factory or method is gone (`missing:`) or is new (`new:`); the message counts the lines and lists the first 50 as `factory.method locale`, with the current values of each `changed:` one | A `changed:` or `missing:` line is a finding: find its cause. Regenerate `core/src/test/resources/rdg-baseline/catalog-fingerprints.txt` only when every line is `new:`, for an approved and changelogged output change, or for a change of the test itself (an exclusion, a mask or the sweep), as [regenerating the catalog baseline](determinism-and-compatibility.md#regenerating-the-catalog-baseline) describes. |

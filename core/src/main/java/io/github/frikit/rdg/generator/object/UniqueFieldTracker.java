@@ -9,9 +9,11 @@ import io.github.frikit.rdg.generator.Generator;
 import io.github.frikit.rdg.generator.object.exception.ObjectGenerationException;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -32,6 +34,15 @@ final class UniqueFieldTracker {
     private final Map<String, Set<Object>> valuesByField = new HashMap<>();
 
     /**
+     * The paths of the members that {@code objectNullProbability} left {@code null} in the objects being
+     * generated, which the coherence pass must not fill as it fills a member that is merely empty.
+     */
+    private final Set<String> leftNull = new HashSet<>();
+
+    /** The fields, unique only by default, whose values ran out: they repeat from then on. */
+    private final Set<String> repeatingFields = new HashSet<>();
+
+    /**
      * The values each field took for the root object that an {@link ObjectFaker} is generating, from
      * {@link #startObject} on, with the path of the member that took each, so that a rule that replaces that
      * member's value can give it back. A plain generator applies no rule after generation and starts no
@@ -47,6 +58,12 @@ final class UniqueFieldTracker {
     private @org.jspecify.annotations.Nullable String builtRoot;
 
     private String builtPath = "";
+
+    /**
+     * The values taken since the outermost generation in progress began, in the order they were taken, so that
+     * those of an object that could not be built, which no object holds, can be given back.
+     */
+    private final List<Map.Entry<String, Object>> taken = new ArrayList<>();
 
     private @org.jspecify.annotations.Nullable Object lastAdded;
 
@@ -150,6 +167,7 @@ final class UniqueFieldTracker {
                 return candidate;
             }
             if (seen.add(candidate)) {
+                taken.add(Map.entry(fieldKey, candidate));
                 if (takenByObject != null && memberPath != null) {
                     takenByObject
                             .computeIfAbsent(fieldKey, ignored -> new HashMap<>())
@@ -166,12 +184,76 @@ final class UniqueFieldTracker {
                 + "objectUniquenessMaxAttempts, or leave the field out of objectUniqueFields");
     }
 
+    /** The owner types whose by-name overrides were found to name their members. */
+    private final Set<Class<?>> checkedByNameOverrides = new HashSet<>();
+
+    /** Whether the by-name overrides of {@code ownerType} were found to name its members. */
+    boolean checkedByNameOverrides(Class<?> ownerType) {
+        return checkedByNameOverrides.contains(ownerType);
+    }
+
+    /** Remembers that the by-name overrides of {@code ownerType} name its members. */
+    void markCheckedByNameOverrides(Class<?> ownerType) {
+        checkedByNameOverrides.add(ownerType);
+    }
+
+    /** Starts the object at {@code objectPath}: what an earlier object at that path left null is forgotten. */
+    void startObjectAt(String objectPath) {
+        String members = objectPath + ".";
+        leftNull.removeIf(path -> path.startsWith(members));
+    }
+
+    /** Remembers that generation decided to leave the member at {@code memberPath} null. */
+    void leaveNull(String memberPath) {
+        leftNull.add(memberPath);
+    }
+
+    /** Whether generation decided to leave the member at {@code memberPath} of the current object null. */
+    boolean wasLeftNull(String memberPath) {
+        return leftNull.contains(memberPath);
+    }
+
+    /**
+     * Whether a field that is unique only by default has run out of values. Such a field is no longer
+     * checked: it takes whatever its generator gives, for as long as this generator lives.
+     */
+    boolean repeats(String fieldKey) {
+        return repeatingFields.contains(fieldKey);
+    }
+
+    /**
+     * Ends the uniqueness of a field that is unique only by default, once {@link #nextUnique} found no new
+     * value for it. Its values are no longer remembered.
+     */
+    void startRepeating(String fieldKey) {
+        repeatingFields.add(fieldKey);
+        valuesByField.remove(fieldKey);
+    }
+
     /** Gives back a value that no object ended up with. */
     void release(String fieldKey, @org.jspecify.annotations.Nullable Object value) {
         Set<Object> seen = valuesByField.get(fieldKey);
         if (seen != null) {
             seen.remove(value);
         }
+    }
+
+    /** How many values have been taken so far: a mark for {@link #releaseTakenSince} and {@link #keepTakenSince}. */
+    int takenMark() {
+        return taken.size();
+    }
+
+    /** Gives back every value taken since the mark: the object that took them could not be built. */
+    void releaseTakenSince(int mark) {
+        while (taken.size() > mark) {
+            Map.Entry<String, Object> last = taken.remove(taken.size() - 1);
+            release(last.getKey(), last.getValue());
+        }
+    }
+
+    /** Stops following the values taken since the mark, which the object that was built keeps. */
+    void keepTakenSince(int mark) {
+        taken.subList(mark, taken.size()).clear();
     }
 
     /** Starts a root object whose rules run after generation: the values it takes from now on are remembered. */

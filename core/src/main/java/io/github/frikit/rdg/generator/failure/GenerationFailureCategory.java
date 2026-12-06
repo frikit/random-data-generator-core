@@ -35,5 +35,14 @@ public enum GenerationFailureCategory {
     SCHEMA_VALUE,
 
     /** Schema metadata could not be generated. */
-    SCHEMA_METADATA
+    SCHEMA_METADATA,
+
+    /**
+     * The constraints declared for a value leave nothing to generate: contradictory bounds, a size no
+     * value can reach, or a required member that would be {@code null}.
+     */
+    CONSTRAINT_CONFLICT,
+
+    /** No draw gave a field that must be unique a value it had not held yet. */
+    UNIQUENESS_EXHAUSTED
 }

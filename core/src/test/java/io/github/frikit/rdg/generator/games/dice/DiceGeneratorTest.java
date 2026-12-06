@@ -195,6 +195,26 @@ class DiceGeneratorTest {
             assertTrue(observedMax >= max - 2, type + ": max sum never approached upper bound");
         }
 
+        @Test
+        @DisplayName("more than 1,000,000 rolls are rejected; 1,000,000 are rolled")
+        void rollsAboveTheMaximumAreRejected() {
+            DiceGenerator dice = new DiceGenerator(DiceType.D6);
+            for (int rolls : new int[] {1_000_001, Integer.MAX_VALUE}) {
+                String message = "n must be at most 1000000, was: " + rolls;
+                assertEquals(
+                        message,
+                        assertThrows(IllegalArgumentException.class, () -> dice.roll(rolls))
+                                .getMessage());
+                assertEquals(
+                        message,
+                        assertThrows(IllegalArgumentException.class, () -> dice.rollSum(rolls))
+                                .getMessage());
+            }
+            assertEquals(1_000_000, dice.roll(1_000_000).size());
+            int sum = dice.rollSum(1_000_000);
+            assertTrue(sum >= 1_000_000 && sum <= 6_000_000, "sum: " + sum);
+        }
+
         @ParameterizedTest(name = "{0} rollSum(0) throws")
         @EnumSource(DiceType.class)
         @DisplayName("rollSum(0) throws IllegalArgumentException")

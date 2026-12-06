@@ -74,3 +74,7 @@ Releases: [random-data-generator-java releases](https://github.com/frikit/random
 - Integrations: [`examples/`](https://github.com/frikit/random-data-generator-java/tree/main/examples) of
   random-data-generator-java: Gradle and Maven consumers of the three modules, and a Java named-module consumer of
 the JUnit and Jackson modules.
+- Showcases: [random-data-generator-java-examples](https://github.com/frikit/random-data-generator-java-examples),
+  small projects that use core and the JUnit extension the way a team would: a billing library whose invoices are
+  generated from its Bean Validation constraints (Gradle), and API payloads generated from hand-written JSON Schema
+  files and validated against them (Maven).

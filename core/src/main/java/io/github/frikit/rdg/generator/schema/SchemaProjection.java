@@ -342,11 +342,14 @@ public final class SchemaProjection<T> {
     }
 
     /**
-     * Writes source objects as a TOML array of {@code records} tables.
+     * Writes source objects as a TOML array of {@code records} tables. TOML has no representation for
+     * {@code null}, and writes an absent value by leaving its key out, so a column whose value is null, and a
+     * member of a nested object whose value is null, are left out. A null in an array is rejected.
      *
      * @param out    destination
      * @param values source objects
-     * @throws IOException if writing fails
+     * @throws IOException              if writing fails
+     * @throws IllegalArgumentException if an array holds a null
      */
     public void writeToml(Appendable out, Iterable<? extends T> values) throws IOException {
         Objects.requireNonNull(out, "out must not be null");

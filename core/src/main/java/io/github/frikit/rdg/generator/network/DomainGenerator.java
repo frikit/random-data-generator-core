@@ -171,9 +171,17 @@ public final class DomainGenerator implements Generator<String> {
      * @param tld the top-level domain (without dot, e.g., "com", "org"); must not be {@code null}
      * @return a domain name with the specified TLD; never {@code null}
      * @throws NullPointerException if {@code tld} is {@code null}
+     * @throws IllegalArgumentException if {@code tld} is blank or begins with a dot, which would leave an
+     *         empty label in the domain
      */
     public String generate(String tld) {
         Objects.requireNonNull(tld, "tld must not be null");
+        if (tld.isBlank()) {
+            throw new IllegalArgumentException("tld must not be blank");
+        }
+        if (tld.startsWith(".")) {
+            throw new IllegalArgumentException("tld must be given without a leading dot, got: " + tld);
+        }
         String name = generateDomainLabel();
         return name + "." + tld;
     }

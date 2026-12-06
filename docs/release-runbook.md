@@ -25,6 +25,13 @@ four repository secrets:
 The GPG public key must be uploaded to a public keyserver (for example
 `hkps://keys.openpgp.org`) before Sonatype validation will pass.
 
+### 3. GitHub Pages
+
+The README, its badge and the examples of the other repositories send readers to the documentation
+site, `https://frikit.github.io/random-data-generator-core/`. GitHub Pages must be enabled for the
+repository with "GitHub Actions" as its source (Settings → "Pages"), so that the `github-pages`
+workflow can deploy `docs-site/`. Open the site before the first release.
+
 ## Cutting a release
 
 1. **Decide the version.** SemVer, as [VERSIONING.md](../VERSIONING.md) defines it: a major release
@@ -36,13 +43,18 @@ The GPG public key must be uploaded to a public keyserver (for example
    and `./scripts/verify_examples_local.sh` locally; both must pass. The pre-commit report must show
    zero missed instructions, lines, branches, complexity points, methods, and classes under the
    exact 100% JaCoCo gate; a rounded `100.0%` display is not sufficient by itself.
-3. **Cut the release documentation.** Promote `[Unreleased]` to
-   `[<version>] - <YYYY-MM-DD>`, add a fresh empty `[Unreleased]` heading,
-   update the diff link at the bottom (for the first release the link names
-   the tag, `…/releases/tag/v<version>`), set `latestGaVersion=<version>`, and
-   update concrete public coordinates in `README.md` and `docs-site/`. Run
-   `./scripts/verify_documentation_facts.sh` and commit this release-ready
-   documentation before triggering the workflow.
+3. **Cut the release commit.** In `CHANGELOG.md`, promote `[Unreleased]` to
+   `[<version>] - <YYYY-MM-DD>`, add a fresh empty `[Unreleased]` heading, and
+   update the links at the bottom: `[Unreleased]` compares from `v<version>`, and
+   `[<version>]` compares from the previous release (for the first release it
+   names the tag, `…/releases/tag/v<version>`). Change nothing else.
+   `latestGaVersion`, and every sentence and coordinate that says what is
+   released, keep naming the previous release, or before the first release none:
+   GitHub shows `main` and the site deploys from it at once, and Maven Central
+   does not serve `<version>` yet. Run `./scripts/verify_release_facts.sh <version>`
+   and `./scripts/verify_documentation_facts.sh`, and commit before triggering
+   the workflow. The first fails unless `latestGaVersion` names the release
+   below `<version>` in the changelog, or is empty when there is none.
 4. **Trigger the workflow.**
    GitHub UI → "Actions" → "release-maven-central" → "Run workflow":
    - `version`: the SemVer version, no `v` prefix.
@@ -55,7 +67,9 @@ The GPG public key must be uploaded to a public keyserver (for example
      (`-x :benchmarks:test -x :benchmarks:check`).
    - "Assemble signed Maven Central bundle" and "Attest release build
      provenance" — create the exact upload ZIP and record signed GitHub/Sigstore
-     provenance for it, all module jars, and all SBOM assets before publication.
+     provenance for it, all module jars, and all SBOM assets before publication. The jars in
+     `core/build/libs/`, which the GitHub release attaches, have the file names that Maven Central serves:
+     `random-data-generator-core-<version>.jar` and its `-sources` and `-javadoc` jars.
    - "Keep attested release assets" — keeps those attested files, the ones the GitHub release
      attaches, as the Actions artifact `release-assets-<version>` for 90 days, before
      publication, so that a resumed run attaches them instead of rebuilding them.
@@ -63,8 +77,11 @@ The GPG public key must be uploaded to a public keyserver (for example
      `./gradlew publishAggregationToCentralPortal`. The
      `com.gradleup.nmcp.aggregation` plugin uploads the already attested signed
      bundle via the Central Portal API.
-   - With `AUTOMATIC`, "Create GitHub Release" tags `v<version>`, attaches per-module
-     jars and JSON/XML SBOMs, and writes auto-generated release notes in the same run.
+   - With `AUTOMATIC`, "Await automatic Central publication" waits, for up to 45 minutes, until Maven
+     Central serves every file of the bundle other than checksums, the core and BOM POMs among them: the
+     upload task returns while the deployment can still be publishing. Only then does "Create GitHub
+     Release" tag `v<version>`, attach per-module jars and JSON/XML SBOMs, and write auto-generated
+     release notes in the same run.
    - With `USER_MANAGED`, the first run stops after the signed Central upload and does not create
      a public tag or GitHub release for artifacts that are not available yet. Record the exact
      release commit printed by the workflow.
@@ -78,6 +95,9 @@ The GPG public key must be uploaded to a public keyserver (for example
    run kept as [Release rehearsal and recovery](#release-rehearsal-and-recovery) describes, and
    creates the tag and GitHub release with them.
    Releases are immutable once published.
+7. **Announce the release.** Once Maven Central serves the version and the tag exists, land the
+   post-release commit that [Post-release](#post-release) describes. Until then the README and the
+   site name the previous release, which is still the latest one that anyone can resolve.
 
 ## Public API compatibility
 
@@ -91,14 +111,29 @@ line, each module's reviewed list of the major release's intended breaks is subt
 japicmp compares the `random-data-generator-core` jar with the released jar from Maven Central and fails
 on any binary- or source-incompatible change to public or protected API in the packages that the released
 module descriptor exports. Packages that it does not export are not checked. Each of these packages must
-stay exported, and the module keeps its JPMS name. The full report is in
+stay exported, the module keeps its JPMS name, and it keeps each `requires transitive` of the released
+descriptor: a module that requires `io.github.frikit.rdg` reads `java.sql` and `org.jspecify` through it,
+and would stop compiling without them. The full report is in
 `build/reports/api-compatibility/core/`. The integration modules in the `random-data-generator-java`,
 `-kotlin` and `-scala` repositories run their own checks.
+
+The check resolves the baseline as the external module `io.github.frikit:random-data-generator-core`. The root
+project of this build is therefore named `random-data-generator-core-build` (`settings.gradle.kts`): a root
+project with the coordinates of the published jar would be selected in place of the release.
+
+`./scripts/verify_api_compatibility_check.sh` exercises the check without a release. It publishes the build to
+a Maven repository in a temporary directory as version `0.0.0-api-check` and runs the check against it twice:
+unchanged, which must pass with no additions, and after adding a public class and a `requires transitive` to
+that baseline, which must fail and name both. The full pre-commit gate and the CI job
+**Public API Compatibility** run it, so the check is known to work before the first release sets
+`apiBaselineVersion`. The script skips itself while an accepted-breaks file has entries, because a build
+compared with itself makes none of them.
 
 A failure names each broken declaration on its own line:
 
 ```text
-random-data-generator-core breaks the 1.0.0 public API (2 incompatible changes):
+random-data-generator-core breaks the 1.0.0 public API (3 incompatible changes):
+  java.sql: no longer required transitively by module io.github.frikit.rdg
   io.github.frikit.rdg.generator.color.ColorGenerator#generateColorName(): METHOD_RETURN_TYPE_CHANGED (breaks binary and source)
   io.github.frikit.rdg.generator.color.ColorGenerator#generateSafeColorName(): METHOD_REMOVED (breaks binary and source)
 ```
@@ -200,8 +235,10 @@ retrying:
 
 | Last completed step | Safe recovery |
 | --- | --- |
-| Before **Publish to Maven Central** | Fix the failure and dispatch the normal workflow again. No immutable artifact has been uploaded. |
+| Before **Publish to Maven Central** | Fix the failure and dispatch the normal workflow again. No immutable artifact has been uploaded. A failed **Validate release tag state** means `git ls-remote` could not reach the repository, so whether the tag exists is unknown; run it again once GitHub answers. |
+| **Publish to Maven Central** failed because Central Portal rejected the deployment in validation | Nothing was published. Drop the failed deployment in the portal, fix the cause, and dispatch the normal workflow again. |
 | **Publish to Maven Central** completed, but the deployment is pending | Do not re-upload. Complete validation and publish in Central Portal; then rerun before `main` moves, and within 90 days of the initial run, with `resumeGithubRelease=true` and the recorded `releaseCommit`. |
+| **Await automatic Central publication** timed out | Check the deployment in Central Portal. It passed validation, since the upload step waits for that, so it is usually still publishing: do not re-upload, and once Maven Central serves the version, rerun before `main` moves, and within 90 days of the initial run, with `resumeGithubRelease=true` and the `releaseCommit` that the failed step printed. If the portal shows the deployment as failed, nothing was published: drop it in the portal, fix the cause, and dispatch the normal workflow again. |
 | **Publish to Maven Central** completed, but **Create GitHub Release** failed | Verify the exact version and target commit in Central Portal, then re-dispatch within 90 days of the initial run with the same version, `resumeGithubRelease=true`, and the recorded `releaseCommit`. An existing tag is accepted only when it already points to that commit. |
 | `main` moved after a USER_MANAGED upload | Do not tag the newer commit or re-upload immutable coordinates. Repair the GitHub release at the recorded release commit by hand, as [Manual GitHub release repair](#manual-github-release-repair) describes. |
 | A resumed run failed in **Find**, **Download**, or **Verify the original release assets** | Do not rebuild or re-sign. Follow [Manual GitHub release repair](#manual-github-release-repair). |
@@ -247,20 +284,11 @@ rebuild them instead: a new build signs and describes other files than the ones 
   `gh attestation verify --repo frikit/random-data-generator-core <path>`.
 - Run the Central-only consumer gate after the coordinates are visible:
   `RDG_VERSION=<version> ./scripts/verify_examples_central.sh`. It exercises the plain-Java Maven and
-  Gradle consumers without Maven-local resolution.
-- Land a follow-up version-facts commit on `main`: set `developmentVersion` to
-  the next `*-SNAPSHOT`, retain `latestGaVersion` at the release just
-  published, and move the public API baseline to it. Set
-  `apiBaselineVersion=<version>`, which the check resolves from Maven Central.
-  The new baseline jars need checksums before strict verification
-  accepts them: run `./scripts/update_verification_metadata.sh` under JDK 21
-  and JDK 25, as [dependency reproducibility](development/dependency-reproducibility.md)
-  describes, check that it added only the `random-data-generator-*` `<version>` jars and
-  module files, and confirm each jar with
-  `gh attestation verify --repo frikit/random-data-generator-core <jar>`. Then run
-  `./scripts/verify_documentation_facts.sh` and
-  `./gradlew checkApiCompatibility`; the published install guidance stays
-  unchanged.
+  Gradle consumers and the named-module consumers without Maven-local resolution.
+- Land the post-release commit on `main`, as [The post-release commit](#the-post-release-commit)
+  describes. It is the commit that tells users the version exists, so it comes after the checks
+  above. With `USER_MANAGED` it also comes after the resumed run has created the tag and the GitHub
+  release, because a resumed run refuses a `main` that has moved.
 - After a major release `N.0.0`, the same commit deletes every
   `<module>/api/accepted-breaks-N.0.txt`: against the `N.0.0` baseline each entry would be
   stale, and on the next development line the check rejects the files. When a commit opens a major line by
@@ -268,6 +296,64 @@ rebuild them instead: a new build signs and describes other files than the ones 
   `<module>/api/accepted-breaks-N.0.txt` with a header comment to each module.
 - Confirm the GitHub Pages deployment includes that follow-up documentation
   commit before announcing the release broadly.
+
+### The post-release commit
+
+`latestGaVersion` in `gradle.properties` names the latest version on Maven Central, and the README,
+the version policy and the site say that it is released. So these change together, in one commit,
+once Maven Central serves `<version>`. `./scripts/verify_documentation_facts.sh` checks each item
+and names the sentence or the file that is still missing.
+
+1. **The facts.** In `gradle.properties` set `latestGaVersion=<version>`, `developmentVersion` to
+   the next `*-SNAPSHOT`, and `apiBaselineVersion=<version>`, which moves the public API baseline
+   to the release; the check resolves it from Maven Central. The documentation check fails when
+   `latestGaVersion` is set while `developmentVersion` still is `<version>-SNAPSHOT`, and when the
+   baseline is not the version that `latestGaVersion` names.
+2. **The sentences that say what is released.** The check requires the sentence of the last
+   column, in these words, and after the first release it rejects the sentence before it. A later
+   release changes only the version in each.
+
+   | File | Before the first release | From the first release on |
+   | --- | --- | --- |
+   | `README.md` | No version is released yet; the first release will be `<version>`. | The latest released version is `<version>`. |
+   | `VERSIONING.md` | No stable release exists yet; the first will be `<version>`. | The latest stable release is `<version>`. |
+   | `docs-site/getting-started.md` | The first version will be `<version>`. | The current version is `<version>`. |
+   | `docs-site/index.md` | No version is released yet; the first will be `<version>` | The latest release is `<version>` |
+
+   In `README.md` the sentence continues with "Until then the API and seeded output may change",
+   which goes with it.
+3. **After the first release only**, the other sentences that were true before it, which the check
+   rejects from then on:
+   - `README.md`, "Will be published to Maven Central under `io.github.frikit`": write "Published
+     to Maven Central".
+   - `README.md`, the paragraph above the installation examples that starts "The coordinates below
+     are those of the coming first release": delete it.
+   - `docs-site/index.md`, the API reference that is "published on javadoc.io with the first
+     release": link to javadoc.io without the condition.
+   - `docs-site/java.md`, `kotlin.md` and `scala.md` each say "No version is released yet; the
+     first of each module will be" about the modules of their repositories, which release after
+     core. The check does not read these sentences: reword `java.md`, which covers core too, in
+     this commit, and each page when its own modules are on Maven Central.
+4. **The development line.** The check requires "current repository development line:
+   `<next>-SNAPSHOT`" in `README.md`, "The repository development line is `<next>-SNAPSHOT`" in
+   `VERSIONING.md`, and the new `developmentVersion` in `examples/java-gradle/build.gradle.kts`, the
+   two `examples/java-jpms/*/build.gradle.kts` and `examples/java-maven/pom.xml`. The READMEs under
+   `examples/` name the same version; the check does not read them.
+5. **The coordinates.** Every `random-data-generator-core` and `random-data-generator-bom`
+   coordinate and Maven `<version>` in `README.md`, `docs-site/` and `docs/migration/` names
+   `<version>`. For the first release they already do, because before it the installation examples
+   show the version that the development line will release.
+6. **The baseline's checksums.** The new baseline jars need checksums before strict verification
+   accepts them: run `./scripts/update_verification_metadata.sh` under JDK 21
+   and JDK 25, as [dependency reproducibility](development/dependency-reproducibility.md)
+   describes, check that it added only the `random-data-generator-*` `<version>` jars and
+   module files, and confirm each jar with
+   `gh attestation verify --repo frikit/random-data-generator-core <jar>`.
+7. Run `./scripts/verify_documentation_facts.sh` and `./gradlew checkApiCompatibility`.
+
+The language pages may name a version of their own modules that core has not released. The check
+accepts on `docs-site/java.md`, `kotlin.md` and `scala.md` the one version that the page declares
+for its modules, and fails when a page declares two.
 
 ## Troubleshooting
 
@@ -279,4 +365,5 @@ rebuild them instead: a new build signs and describes other files than the ones 
   <https://central.sonatype.com> → "Namespaces" before retrying.
 - **POM validation errors** — Central Portal requires `name`,
   `description`, `url`, `licenses`, `developers`, and `scm`; all are wired
-  in `build.gradle.kts`. Each module also has a distinct `<description>`.
+  in `buildSrc/src/main/kotlin/rdg-publishing-conventions.gradle.kts`. Each module also has a
+  distinct `<description>`.

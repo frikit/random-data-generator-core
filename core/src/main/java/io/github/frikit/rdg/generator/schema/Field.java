@@ -19,9 +19,10 @@ import java.util.function.Function;
 /**
  * Mimesis-style field resolver and composition helper.
  *
- * <p>In a {@link Schema} with a portable seeded configuration, the providers that {@link #bind(String)} and
- * the templates give draw from each value's named stream, as {@link FieldLookup} describes, so a column's
- * values do not depend on other columns.
+ * <p>In a {@link Schema} with a seeded configuration, the providers that {@link #bind(String)} and the
+ * templates give draw from each value's named stream, as {@link FieldLookup} describes, so a column's values
+ * do not depend on other columns, and the members of a {@link #nested(Map)} object or of a map in a payload
+ * template each draw from a stream of their own, so they do not depend on each other or on their order.
  */
 public final class Field {
 
@@ -118,6 +119,10 @@ public final class Field {
 
     /**
      * Creates a recursive payload-shell provider backed by the current field registry.
+     *
+     * <p>A map keeps its keys in its iteration order, so pass a map with a defined order, such as a
+     * {@link LinkedHashMap}, where the order of the keys matters. In a seeded {@link Schema} each member of a
+     * map draws from a stream of its own, named by its key, so its value does not depend on that order.
      *
      * <p>Strings inside the payload shell support {@code {{token}}}, {@code #}, and {@code ?}
      * placeholders. Strings that contain only a single {@code {{token}}} resolve to the raw
@@ -265,10 +270,10 @@ public final class Field {
     /**
      * Creates provider that always returns a constant.
      *
-     * @param value constant value
+     * @param value constant value, which may be {@code null}
      * @return constant provider
      */
-    public SchemaValueProvider constant(Object value) {
+    public SchemaValueProvider constant(@org.jspecify.annotations.Nullable Object value) {
         return SchemaValueProvider.withJsonSchema(ctx -> value, JsonSchemaSupport.infer(value));
     }
 
@@ -315,6 +320,13 @@ public final class Field {
     /**
      * Creates nested-object provider from field mapping.
      *
+     * <p>The object holds its members in the iteration order of {@code nestedFields}, so pass a map with a
+     * defined order, such as a {@link LinkedHashMap}, where the order of the keys matters: {@code Map.of}
+     * iterates in an order that changes from one JVM run to the next. In a seeded {@link Schema} each member
+     * draws from a stream of its own, derived from the object's stream and the member's name, so a member's
+     * value depends neither on that order nor on which other members there are. With any other random source
+     * the members draw from the object's source in that order.
+     *
      * @param nestedFields nested field mapping
      * @return nested object provider
      */
@@ -323,27 +335,29 @@ public final class Field {
         if (nestedFields.isEmpty()) {
             throw new IllegalArgumentException("nestedFields must not be empty");
         }
-        Map<String, SchemaValueProvider> copy = new LinkedHashMap<>(nestedFields);
-        Map<String, Map<String, Object>> properties = new LinkedHashMap<>(copy.size());
-        for (Map.Entry<String, SchemaValueProvider> entry : copy.entrySet()) {
+        Map<String, Map<String, Object>> properties = new LinkedHashMap<>(nestedFields.size());
+        List<Member> members = new ArrayList<>(nestedFields.size());
+        for (Map.Entry<String, SchemaValueProvider> entry : nestedFields.entrySet()) {
             String name = validateFieldName(entry.getKey());
             SchemaValueProvider provider = Objects.requireNonNull(
                     entry.getValue(), "provider for nested field '" + name + "' must not be null");
             properties.put(name, provider.jsonSchema());
+            members.add(new Member(name, provider, MemberStreams.identity(name)));
         }
         return SchemaValueProvider.withJsonSchema(
                 context -> {
-                    Map<String, Object> nested = new LinkedHashMap<>(copy.size());
-                    for (Map.Entry<String, SchemaValueProvider> entry : copy.entrySet()) {
-                        String name = validateFieldName(entry.getKey());
-                        SchemaValueProvider provider = Objects.requireNonNull(
-                                entry.getValue(), "provider for nested field '" + name + "' must not be null");
-                        nested.put(name, provider.generate(context));
+                    MemberStreams streams = new MemberStreams(context);
+                    Map<String, Object> nested = new LinkedHashMap<>(members.size());
+                    for (Member member : members) {
+                        nested.put(member.name(), member.provider().generate(streams.member(member.identity())));
                     }
                     return nested;
                 },
                 JsonSchemaSupport.object(properties));
     }
+
+    /** A member of a nested object: its name, its provider, and its name as its stream identity holds it. */
+    private record Member(String name, SchemaValueProvider provider, byte[] identity) {}
 
     /**
      * Returns supported lookup keys.

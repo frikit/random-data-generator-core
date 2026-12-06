@@ -16,6 +16,8 @@ import io.github.frikit.rdg.generator.GeneratorConfig;
 import io.github.frikit.rdg.generator.Generators;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import org.junit.jupiter.api.DisplayName;
@@ -63,6 +65,39 @@ class CommerceGeneratorTest {
     }
 
     @Test
+    @DisplayName("the English description has no article, which no adjective or plural product would fit")
+    void englishDescriptionHasNoArticle() {
+        CommerceGenerator generator = new CommerceGenerator(
+                GeneratorConfig.builder().locale(Locale.US).seed(42L).build());
+        for (int i = 0; i < 100; i++) {
+            String description = generator.generateProductDescription();
+            assertTrue(description.matches("[A-Z][a-z]+ [A-Z][a-z]+ in [a-z]+\\."), description);
+        }
+    }
+
+    @Test
+    @DisplayName("generateProductInfo draws its name, description and material once, then the category")
+    void productInfoDraws() {
+        GeneratorConfig config =
+                GeneratorConfig.builder().locale(Locale.US).seed(42L).build();
+        CommerceGenerator parts = new CommerceGenerator(config);
+        String adjective = parts.generateAdjective();
+        String material = parts.generateMaterial();
+        String product = parts.generateProduct();
+        String color = parts.generateColor();
+        String category = parts.generateCategory();
+
+        ProductInfo info = new CommerceGenerator(config).generateProductInfo();
+
+        assertEquals(adjective + " " + material + " " + product, info.name());
+        assertEquals(adjective + " " + product + " in " + color + ".", info.description());
+        assertEquals(category, info.category());
+        assertEquals(material, info.material());
+        assertEquals(new CommerceGenerator(config).generateUpc(), info.upc());
+        assertEquals(new CommerceGenerator(config).generateIsbn13(), info.isbn());
+    }
+
+    @Test
     @DisplayName("locale affects generated vocabulary")
     void localeSupport() {
         CommerceGenerator en = new CommerceGenerator(
@@ -97,6 +132,76 @@ class CommerceGeneratorTest {
         assertThrows(
                 IllegalArgumentException.class, () -> generator.generatePrice(BigDecimal.valueOf(-1), BigDecimal.ONE));
         assertThrows(IllegalArgumentException.class, () -> generator.generatePrice(BigDecimal.TEN, BigDecimal.ONE));
+    }
+
+    @Test
+    @DisplayName("a price stays within bounds that have more than two decimal places")
+    void priceStaysWithinBoundsWithMoreDecimals() {
+        CommerceGenerator generator =
+                new CommerceGenerator(GeneratorConfig.builder().seed(42L).build());
+        for (int i = 0; i < 500; i++) {
+            assertEquals(
+                    new BigDecimal("1.01"), generator.generatePrice(new BigDecimal("1.005"), new BigDecimal("1.014")));
+            BigDecimal price = generator.generatePrice(new BigDecimal("0.001"), new BigDecimal("0.029"));
+            assertTrue(
+                    price.compareTo(new BigDecimal("0.01")) >= 0 && price.compareTo(new BigDecimal("0.02")) <= 0,
+                    price.toString());
+            assertEquals(2, price.scale());
+        }
+        assertEquals(new BigDecimal("1.23"), generator.generatePrice(new BigDecimal("1.23"), new BigDecimal("1.23")));
+        assertEquals(
+                new BigDecimal("1.23"), generator.generatePrice(new BigDecimal("1.230000"), new BigDecimal("1.2300")));
+        assertEquals(new BigDecimal("5.00"), generator.generatePrice(new BigDecimal("5"), new BigDecimal("5")));
+    }
+
+    @Test
+    @DisplayName("a price range that holds no whole cent is rejected")
+    void priceRangeWithoutAWholeCentIsRejected() {
+        CommerceGenerator generator =
+                new CommerceGenerator(GeneratorConfig.builder().seed(42L).build());
+        for (String[] range :
+                new String[][] {{"1.234", "1.234"}, {"1.235", "1.235"}, {"1.005", "1.006"}, {"0.001", "0.002"}}) {
+            IllegalArgumentException failure = assertThrows(
+                    IllegalArgumentException.class,
+                    () -> generator.generatePrice(new BigDecimal(range[0]), new BigDecimal(range[1])));
+            assertEquals(
+                    "[" + range[0] + ", " + range[1] + "] holds no price with two decimal places",
+                    failure.getMessage());
+        }
+    }
+
+    @Test
+    @DisplayName("prices between whole cents keep their seeded values")
+    void seededPricesBetweenWholeCents() {
+        CommerceGenerator defaults =
+                new CommerceGenerator(GeneratorConfig.builder().seed(42L).build());
+        List<BigDecimal> prices = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            prices.add(defaults.generatePrice());
+        }
+        assertEquals(
+                List.of(
+                        new BigDecimal("727.11"),
+                        new BigDecimal("682.86"),
+                        new BigDecimal("309.10"),
+                        new BigDecimal("277.52"),
+                        new BigDecimal("665.22")),
+                prices);
+
+        CommerceGenerator bounded =
+                new CommerceGenerator(GeneratorConfig.builder().seed(42L).build());
+        List<BigDecimal> boundedPrices = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            boundedPrices.add(bounded.generatePrice(new BigDecimal("10.00"), new BigDecimal("20.50")));
+        }
+        assertEquals(
+                List.of(
+                        new BigDecimal("17.64"),
+                        new BigDecimal("17.17"),
+                        new BigDecimal("13.24"),
+                        new BigDecimal("12.91"),
+                        new BigDecimal("16.99")),
+                boundedPrices);
     }
 
     @Test
