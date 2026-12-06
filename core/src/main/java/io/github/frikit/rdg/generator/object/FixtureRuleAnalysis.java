@@ -745,6 +745,7 @@ final class FixtureRuleAnalysis {
                             member.genericType(),
                             member.element(),
                             member.element(),
+                            member,
                             bindings,
                             prefix + member.name(),
                             depth,
@@ -812,12 +813,14 @@ final class FixtureRuleAnalysis {
         /**
          * Follows a member or element of {@code declaredType}, as the resolver does: {@code element} is its
          * declaration or annotated type, whose type arguments carry the elements' annotations, and
-         * {@code constraintSource} declares its constraints, which an array's component does not.
+         * {@code constraintSource} declares its constraints, which an array's component does not. {@code member}
+         * is the member, or {@code null} for an element.
          */
         private void descend(
                 Type declaredType,
                 @Nullable AnnotatedElement element,
                 @Nullable AnnotatedElement constraintSource,
+                @Nullable Member member,
                 Map<TypeVariable<?>, Type> bindings,
                 String path,
                 int depth,
@@ -836,7 +839,7 @@ final class FixtureRuleAnalysis {
             }
             if (constraints.nullOnly()
                     || (isContainer(rawType) && holdsNoElements(constraints))
-                    || alwaysAbsent(element, rawType, constraints)) {
+                    || alwaysAbsent(member, rawType, constraints)) {
                 // Such an object member is always null, as an empty container leaves no path below it.
                 leftNull.add(path + ".");
                 return;
@@ -848,6 +851,7 @@ final class FixtureRuleAnalysis {
                 descend(
                         FieldGeneratorResolver.mostSpecific(component).declaredType(),
                         FieldGeneratorResolver.arrayComponentElement(element),
+                        null,
                         null,
                         bindings,
                         path + "[]",
@@ -939,6 +943,7 @@ final class FixtureRuleAnalysis {
                         FieldGeneratorResolver.mostSpecific(element).declaredType(),
                         argument,
                         argument,
+                        null,
                         bindings,
                         path,
                         depth,
@@ -1139,22 +1144,25 @@ final class FixtureRuleAnalysis {
     /**
      * Whether a member always comes out absent: an {@code Optional} that {@code objectOptionalEmptyProbability}
      * of one empties, or a nullable member that {@code objectNullProbability} of one leaves {@code null}.
-     * Elements, whose element is an annotated type, take neither probability.
+     * Elements, which have no {@code member}, take neither probability.
      */
     private boolean alwaysAbsent(
-            @Nullable AnnotatedElement element, Class<?> rawType, BeanValidationSupport.ConstraintModel constraints) {
-        if (element == null || element instanceof java.lang.reflect.AnnotatedType) {
+            @Nullable Member member, Class<?> rawType, BeanValidationSupport.ConstraintModel constraints) {
+        if (member == null) {
             return false;
         }
+        AnnotatedElement element = member.element();
         if (rawType == Optional.class) {
             return config.getOptionalEmptyProbability() >= 1.0;
         }
-        // As FieldGeneratorResolver.shouldReturnNull: a required member, and one that a constraint generator
-        // fills, are never null; a collection's @Size gives no generator, so it can be.
+        // As FieldGeneratorResolver.leavesNull: a required member, one that a constraint generator fills and one
+        // that a construction adapter declares non-null are never null; a collection's @Size gives no generator,
+        // so it can be.
         return config.getNullProbability() >= 1.0
                 && !rawType.isPrimitive()
                 && !constraints.required()
-                && BeanValidationSupport.constraintGeneratorFor(element, rawType) == null;
+                && BeanValidationSupport.constraintGeneratorFor(element, rawType) == null
+                && !adapters.requiresValue(member.owner(), member.name(), element);
     }
 
     /** The declared constructor that generation fills, for a type without a no-argument constructor. */

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -24,7 +25,7 @@ import java.util.regex.Pattern;
 
 /**
  * Mutable state owned by one top-level generator: generated values of configured unique fields,
- * the {@link Randomizer} instances bound to fields, and the construction adapters found per type.
+ * the {@link Randomizer} instances bound to fields, and the construction adapters found per type and in all.
  */
 final class UniqueFieldTracker {
 
@@ -89,6 +90,28 @@ final class UniqueFieldTracker {
             constructionAdapters.put(type, adapter);
         }
         return adapter;
+    }
+
+    /** Every construction adapter on the class path, found once, when a member's null draw first asks them. */
+    private @org.jspecify.annotations.Nullable List<ObjectConstructionAdapter> allConstructionAdapters;
+
+    /**
+     * Whether any construction adapter declares the member non-null, so that {@code objectNullProbability} does
+     * not leave it {@code null}: see {@link ObjectConstructionAdapter#requiresValue}.
+     */
+    boolean requiresValue(Class<?> ownerType, String memberName, AnnotatedElement member) {
+        List<ObjectConstructionAdapter> adapters = allConstructionAdapters;
+        if (adapters == null) {
+            adapters = new ArrayList<>();
+            ServiceLoader.load(ObjectConstructionAdapter.class).forEach(adapters::add);
+            allConstructionAdapters = adapters;
+        }
+        for (ObjectConstructionAdapter adapter : adapters) {
+            if (adapter.requiresValue(ownerType, memberName, member)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     Generator<?> randomizer(AnnotatedElement element, Supplier<Generator<?>> factory) {

@@ -5,6 +5,7 @@
  */
 package io.github.frikit.rdg.generator.object;
 
+import java.lang.reflect.AnnotatedElement;
 import java.util.List;
 import java.util.Optional;
 
@@ -61,5 +62,34 @@ public interface ObjectConstructionAdapter {
      */
     default Optional<List<Class<?>>> sealedSubclasses(Class<?> type) {
         return Optional.empty();
+    }
+
+    /**
+     * Returns whether this adapter's language declares a member non-null, so that {@code objectNullProbability}
+     * must not leave it {@code null}.
+     *
+     * <p>Object generation asks every adapter it discovers, not only the one that {@linkplain #supports supports}
+     * the owner: a member is required when any adapter returns {@code true}. So an adapter answers for the classes
+     * of its own language only, and returns {@code false} for any other class. It is asked about the members that
+     * an adapter resolves through {@link ObjectConstructionContext#generate}, with the constructed type as
+     * {@code ownerType}, and about those that object generation fills itself: the fields of a class that it
+     * builds, with the class that declares the field, and the components of a record. It is asked only after
+     * {@code objectNullProbability} has drawn {@code null} for the member, so the same seed draws the same numbers
+     * whatever the answer, and the answer for a member must be the same every time.
+     *
+     * <p>A required member skips only that probability. Its overrides, constraints, semantic generator,
+     * {@code objectUniqueField} and exclusions apply as before; an override that gives {@code null} still gives it,
+     * and so does a cycle or the depth limit.
+     *
+     * @param ownerType the type whose member it is: the constructed type for a constructor parameter or a record
+     *     component, the declaring class for a field
+     * @param memberName the member's name, as the adapter passed it to the context or as the field is named
+     * @param member the element that the member is generated under, such as the {@link java.lang.reflect.Parameter}
+     *     or the {@link java.lang.reflect.Field}
+     * @return {@code true} when the member must not be left {@code null} by {@code objectNullProbability}; the
+     *     default returns {@code false}
+     */
+    default boolean requiresValue(Class<?> ownerType, String memberName, AnnotatedElement member) {
+        return false;
     }
 }
