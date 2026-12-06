@@ -62,6 +62,9 @@ An override that throws fails generation with an `ObjectGenerationException` tha
 `Could not generate the override at 'OrderDto.status'`, whose cause is the override's own exception and whose
 context has the category `CUSTOM_GENERATOR`. With `objectIgnoreErrors(true)` the member is left `null`, or at
 its primitive default, the rest of the object is generated, and the `generationFailureListener` is told. A
+member of a nested object fails at its own path, as in `Shelf.label.tag`. A type override that fails for the
+root object itself has no member to leave, so it fails generation even with `objectIgnoreErrors(true)`, as
+[type factories](#construction-policy) describe. A
 `@FakeRange` that holds no value of its member's type, such as `@FakeRange(min = 5, max = 5)`, fails the same
 way, with `Could not apply @FakeRange at` the member's path.
 
@@ -115,6 +118,7 @@ property type of a `PropertySelector` or `PropertyPath`.
 | Sealed interface or abstract sealed class | One of its concrete subclasses: see [Sealed types](#sealed-types) | Register a type factory or `objectSubtype` mapping |
 | Other interface or abstract root | Its `objectSubtype` mapping, otherwise no reflective allocation | Register a type factory |
 | Local, anonymous, non-static inner, enum, annotation, array, or primitive root | Unsupported | Use a supported wrapper/factory design |
+| JDK class as the root, such as `String`, `LocalDate` or `Thread` | Unsupported | Take the value from `Generators`, or register a type factory |
 
 Constructor parameters behave like the fields they initialize when the class is compiled with
 `-parameters`: by-name overrides, `objectExcludeField` on the parameter name (or `@Exclude` on the
@@ -124,8 +128,21 @@ gives the argument too. Without compiled parameter names the engine addresses ar
 `objectOverride(Money.class, "constructorArg0", ...)` targets the first argument and exclusions by
 name, and a `@Randomizer` on a field that only the constructor fills, have no effect.
 
+After construction the engine fills the mutable fields that the constructor left at their default. A
+field that a parameter initialized, found as for Bean Validation below, keeps the argument the
+constructor stored in it and is not generated a second time, also where that argument is a generated
+`null`, `0` or `false`: a `boolean` filled through the constructor is `true` for half of the seeds, and
+`objectNullProbability` applies to it once. Such a field is generated after construction only with
+`objectOverrideDefaultInitialization(true)`, or by an override that targets the field and did not
+already give the argument, such as a field predicate override. Without compiled parameter names the
+engine cannot tell which field an argument filled, so every field that still holds its default is
+generated. An argument that a [cycle](#depth-limit) leaves `null` or empty, such as the `parent` and
+`children` that a `Node` constructor takes while a `Node` is being built, stays so in its field; with
+`objectOverrideDefaultInitialization(true)` the field is generated again while its type is still being built,
+so it is `null` or empty again.
+
 A by-name override, `objectOverride(ownerType, name, generator)`, names a field that `ownerType` declares or
-inherits, a record component, a constructor parameter, or, as `name[]`, `name.key` or `name.value`, the
+inherits, other than one a JDK superclass declares, a record component, a constructor parameter, or, as `name[]`, `name.key` or `name.value`, the
 elements of such a member. An override for a subclass reaches a field that its superclass declares, on objects
 of that subclass and of its own subclasses, so `objectOverride(Admin.class, "id", ...)` sets the `id` that
 `User` declares on every `Admin` and on no other `User`. An override registered for the declaring class comes
@@ -172,7 +189,12 @@ PaymentMethod payment = new ObjectGenerator<>(PaymentMethod.class, config).gener
 ```
 
 Factories must return a non-null value assignable to the registered type. They are the preferred
-escape hatch for third-party, abstract, or deliberately immutable types.
+escape hatch for third-party, abstract, or deliberately immutable types. A factory that throws, or
+returns `null` or a value of another type, for the root fails generation with a contextual
+`ObjectGenerationException` at the root's path, category `CUSTOM_GENERATOR`, also with
+`objectIgnoreErrors(true)`: that setting passes over a member,
+which is left at its default, and `generate()` never returns `null`. The failure listener is told
+before the exception is thrown.
 
 `UNSAFE_CONSTRUCTOR_BYPASS` opts into Objenesis allocation for classes with no usable constructor;
 prefer a type factory where one is possible:
@@ -203,6 +225,15 @@ module com.example.fixtures {
 An exported package is not automatically open for reflection. If the clause is missing, object
 generation fails with `REFLECTION` context and an error containing the exact directive to add. A
 root factory avoids reflective construction and therefore does not require `opens` for that value.
+
+No clause can open a JDK package, so the engine never asks for one. A class that extends a JDK class,
+such as an exception, a `Thread` or an `EventObject`, is generated and populated like any other: its
+own fields and those of its other superclasses are filled, and the fields that the JDK class declares
+stay as the constructor set them. A root that is itself a JDK class is no object to fill: generation
+fails with `UNSUPPORTED_TYPE` context and a message that says to take the value from `Generators` or to
+register a type override with `objectOverride`. A JDK class here is one that the bootstrap class loader
+defines, as the classes of `java.base` are; a class of another JDK module, such as `java.sql.Timestamp`,
+still fails with the `opens` message.
 
 Semantic modes:
 
@@ -488,6 +519,14 @@ Each field has its own values, so `orderId` and `customerId` can be equal, and s
 nested `Customer.id`. A field inherited from a superclass is one field, whichever subclass reaches it, and
 a constructor argument shares the values of the field with its name, on its class or nearest superclass.
 
+A value belongs to the object that holds it. Where an object cannot be built, because its constructor
+throws or a later member fails, the values that it and its members took are given back, and a later
+object can take them: after a failed `generate()`, and for a nested object that `objectIgnoreErrors(true)`
+leaves `null`. This holds for a requested name and for a name unique only by default. An existing instance
+that `populate` fills keeps the values it was given before a failure. A name unique only by default that ran
+out of values in an object that then failed repeats from then on all the same, and a requested name keeps the
+values that built objects hold, so it still runs out when they are all taken.
+
 Some values of a requested field are not checked:
 
 - The elements of a list, set or array are checked under the field's name, but the values inside an
@@ -569,6 +608,12 @@ Supported in the current fixture layer:
 - `ObjectFaker.strict()` to check the rules before every generation, as described below
 - `ruleForKeepingRecipe(...)`, a root rule that keeps the recipe and the other seeded values
 - `followConstructorArguments()`, which makes the check follow constructor arguments and record components
+
+A path follows a generic member to the type that its type argument names, as generation does. With
+`record Box<T>(T payload)` and `record Envelope(Box<Address> box)`, the path `box.payload.city`, or
+`PropertyPath.of(Envelope::box).then(Box<Address>::payload).then(Address::city)`, reaches the `city` of
+an `Address`, and a `Box` that such a rule has to build is generated as a `Box<Address>`. A member whose
+type argument is not known, as in a raw type, is followed as its erasure.
 
 Use `ObjectModel<T>` when a fixture definition must be immutable, reusable, and composable:
 
@@ -688,8 +733,9 @@ follow a parent behind a constructor argument or a record component: where gener
 such a member, past `objectMaxDepth`, at a `null` draw or as an excluded argument, a nested rule builds the
 parent as a root of its own, and a root rule that reaches its members goes unreported.
 `followConstructorArguments()` makes the check take every constructor to store its arguments as given, as a
-record's canonical constructor does, in the fields of their names, which generation fills again where one
-holds its default, and report those routes too:
+record's canonical constructor does, in the fields of their names, where generation leaves them unless
+`objectOverrideDefaultInitialization(true)` or an override of the field fills it again, and report those
+routes too:
 
 ```java
 record Node(String label, Node child) {}

@@ -2515,9 +2515,11 @@ class ObjectGeneratorTest {
         @DisplayName("a lenient constructor argument's fallback gives nothing back")
         void lenientConstructorArgumentFallbackGivesNothingBack() {
             List<GenerationFailureDiagnostic> diagnostics = new ArrayList<>();
+            // With objectOverrideDefaultInitialization the field is generated after its argument.
             ObjectGenerator<BooleanConstructorId> generator = new ObjectGenerator<>(
                     BooleanConstructorId.class,
                     unique("id")
+                            .objectOverrideDefaultInitialization(true)
                             .objectIgnoreErrors(true)
                             .generationFailureListener(diagnostics::add)
                             .build());
@@ -2557,9 +2559,11 @@ class ObjectGeneratorTest {
         @DisplayName("a lenient fallback equal to an earlier value gives that value nothing back")
         void lenientFallbackEqualToAnEarlierValueGivesNothingBack() {
             List<GenerationFailureDiagnostic> diagnostics = new ArrayList<>();
+            // With objectOverrideDefaultInitialization the field is generated after its argument.
             ObjectGenerator<ZeroConstructorId> generator = new ObjectGenerator<>(
                     ZeroConstructorId.class,
                     unique("id")
+                            .objectOverrideDefaultInitialization(true)
                             .objectIgnoreErrors(true)
                             .generationFailureListener(diagnostics::add)
                             .build());
@@ -2751,18 +2755,40 @@ class ObjectGeneratorTest {
         @DisplayName("a default name keeps a constructor argument's value when its field is generated again")
         void defaultNameKeepsAConstructorArgumentsValue() {
             for (long seed = 0; seed < 20; seed++) {
-                GeneratorConfig defaults = GeneratorConfig.builder().seed(seed).build();
+                // With objectOverrideDefaultInitialization the field is generated after its argument. A name unique
+                // only by default keeps the argument's value taken, so the first object takes both values and the
+                // name repeats from then on; a requested name gets the replaced argument's value back, so two
+                // objects hold the two values and the third fails.
+                GeneratorConfig defaults = GeneratorConfig.builder()
+                        .seed(seed)
+                        .objectOverrideDefaultInitialization(true)
+                        .build();
+                GeneratorConfig requested = GeneratorConfig.builder()
+                        .seed(seed)
+                        .objectOverrideDefaultInitialization(true)
+                        .objectUniqueFields("id")
+                        .build();
 
-                // An argument of false leaves the field at its default, so the field is generated again; the
-                // argument's false stays taken, so the field can only be true. An argument of true is kept.
-                ObjectGenerator<BooleanConstructorId> own = new ObjectGenerator<>(BooleanConstructorId.class, defaults);
-                assertTrue(own.generate().id, "seed " + seed);
-                assertEquals(5, own.generateList(5).size(), "both values are taken, so the name repeats");
+                assertEquals(
+                        5,
+                        new ObjectGenerator<>(BooleanConstructorId.class, defaults)
+                                .generateList(5)
+                                .size(),
+                        "both values are taken, so the name repeats");
+                assertEquals(
+                        5,
+                        new ObjectGenerator<>(InheritedFlagChild.class, defaults)
+                                .generateList(5)
+                                .size());
 
+                ObjectGenerator<BooleanConstructorId> own =
+                        new ObjectGenerator<>(BooleanConstructorId.class, requested);
+                assertNotEquals(own.generate().id, own.generate().id, "seed " + seed);
+                assertThrows(ObjectGenerationException.class, own::generate, "seed " + seed);
                 ObjectGenerator<InheritedFlagChild> inherited =
-                        new ObjectGenerator<>(InheritedFlagChild.class, defaults);
-                assertTrue(inherited.generate().id, "seed " + seed);
-                assertEquals(5, inherited.generateList(5).size());
+                        new ObjectGenerator<>(InheritedFlagChild.class, requested);
+                assertNotEquals(inherited.generate().id, inherited.generate().id, "seed " + seed);
+                assertThrows(ObjectGenerationException.class, inherited::generate, "seed " + seed);
             }
         }
 

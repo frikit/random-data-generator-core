@@ -619,9 +619,9 @@ final class FixtureRuleAnalysis {
          */
         private void visitRoot() {
             if (populating) {
-                visitRootOf(rootType, "");
+                visitRootOf(rootType, ResolvedType.bindingsFor(rootType), "");
             } else {
-                visitBuilt(rootType, "");
+                visitBuilt(rootType, ResolvedType.bindingsFor(rootType), "");
             }
             visitBuiltParents();
         }
@@ -631,32 +631,32 @@ final class FixtureRuleAnalysis {
          * or a parent that a nested rule builds. A type override builds it and fills nothing, and an abstract
          * type is built as the subtype it maps to or as one class of its sealed hierarchy.
          */
-        private void visitBuilt(Class<?> type, String prefix) {
+        private void visitBuilt(Class<?> type, Map<TypeVariable<?>, Type> bindings, String prefix) {
             if (typeOverridden(type)) {
                 return;
             }
             if (!SealedTypes.isAbstract(type)) {
-                visitRootOf(type, prefix);
+                visitRootOf(type, bindings, prefix);
                 return;
             }
             Class<?> mapped = config.resolveSubtype(type);
             if (mapped != type) {
                 if (!typeOverridden(mapped)) {
-                    visitRootOf(mapped, prefix);
+                    visitRootOf(mapped, ResolvedType.bindingsFor(mapped), prefix);
                 }
                 return;
             }
             for (Class<?> chosen : sealedChoices(type, Map.of(), null, Set.of())) {
-                visitRootOf(chosen, prefix);
+                visitRootOf(chosen, ResolvedType.bindingsFor(chosen), prefix);
             }
         }
 
         /**
-         * Visits the members of a root of {@code type}, which counts as being generated for as long as its
-         * members are, as a nested object does, so that a member of the root's type is cut as a cycle.
+         * Visits the members of a root of {@code type} with the type arguments it is built with, which counts as
+         * being generated for as long as its members are, as a nested object does, so that a member of the root's
+         * type is cut as a cycle.
          */
-        private void visitRootOf(Class<?> type, String prefix) {
-            Map<TypeVariable<?>, Type> bindings = ResolvedType.bindingsFor(type);
+        private void visitRootOf(Class<?> type, Map<TypeVariable<?>, Type> bindings, String prefix) {
             visit(type, bindings, prefix, 0, Set.of(cycleKey(type, ResolvedType.resolvedSignature(type, bindings))));
         }
 
@@ -670,7 +670,8 @@ final class FixtureRuleAnalysis {
          */
         private void visitBuiltParents() {
             for (String rulePath : activeRules.keySet()) {
-                List<RuleTarget> segments = path(rulePath).segments();
+                RulePath path = path(rulePath);
+                List<RuleTarget> segments = path.segments();
                 for (int index = 0; index < segments.size() - 1; index++) {
                     String parent = prefix(segments, index);
                     String member = parent + ".";
@@ -680,7 +681,10 @@ final class FixtureRuleAnalysis {
                     // One class of a sealed hierarchy may leave a parent null where another builds it, so a parent
                     // that any class leaves null is built here, once, whatever the others do.
                     if (!(populating && index == 0) && leftNull.remove(member)) {
-                        visitBuilt(segments.get(index).valueType(), member);
+                        visitBuilt(
+                                segments.get(index).valueType(),
+                                path.valueBindings().get(index),
+                                member);
                     } else if (!built.contains(member)) {
                         break;
                     }
@@ -703,7 +707,8 @@ final class FixtureRuleAnalysis {
                 recordRoutes(type, prefix);
             }
             // With followConstructorArguments, what each constructor argument left null, by name: the constructor
-            // stores it in the field of that name, which generation may fill again afterwards.
+            // stores it in the field of that name, which generation fills again only where a setting or an
+            // override says so.
             Map<String, Set<String>> storedArguments = new HashMap<>();
             for (Member member : members(type, !(populating && prefix.isEmpty()))) {
                 // A constructor argument, a record component's too, may be replaced by the constructor, unless
@@ -713,14 +718,12 @@ final class FixtureRuleAnalysis {
                 String path = prefix + member.name() + ".";
                 Set<String> stored = argument ? null : storedArguments.get(member.name());
                 if (stored != null) {
-                    // Generation fills the field again where the constructor stored the default, as it fills a
-                    // field that holds its default, and where objectOverrideDefaultInitialization, a field or
+                    // Generation fills the field again where objectOverrideDefaultInitialization, a field or
                     // predicate override or a root rule says so; then what the argument left is gone. Otherwise,
-                    // with a @Randomizer too, the field keeps the argument.
+                    // with a @Randomizer too, the field keeps the argument, a null one as well.
                     Field field = Objects.requireNonNull(member.field(), "a field member");
                     if (!isGenerated(member)
-                            || !(stored.contains(path)
-                                    || config.isOverrideDefaultInitialization()
+                            || !(config.isOverrideDefaultInitialization()
                                     || overridesField(member.owner(), member.name(), field)
                                     || installedKeys.contains(key(member.owner(), member.name())))) {
                         continue;
@@ -1069,14 +1072,15 @@ final class FixtureRuleAnalysis {
                     }
                 }
             }
-            for (Class<?> current = type; current != Object.class; current = current.getSuperclass()) {
+            // Up to the first JDK class, whose fields generation leaves as the constructor set them.
+            for (Class<?> current = type; current.getClassLoader() != null; current = current.getSuperclass()) {
                 // In name order, as generation fills them, so that routes are listed the same on every JVM.
                 Field[] declared = current.getDeclaredFields();
                 Arrays.sort(declared, Comparator.comparing(Field::getName));
                 for (Field field : declared) {
                     int modifiers = field.getModifiers();
                     // With followConstructorArguments, a field holds what the constructor stored for the argument of
-                    // its name, which generation fills again if it is the default.
+                    // its name, which generation leaves there unless a setting or an override fills it again.
                     if (!Modifier.isStatic(modifiers)
                             && !Modifier.isFinal(modifiers)
                             && (generationFills(type, field)

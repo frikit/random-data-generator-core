@@ -33,6 +33,8 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import javax.tools.JavaCompiler;
@@ -175,13 +177,15 @@ class ObjectConstructionPolicyTest {
     @Test
     @DisplayName("closed Java modules fail with an actionable qualified opens directive")
     void closedModuleFailsWithActionableOpensDirective() {
+        // java.sql is a named module that opens no package, and whose classes the platform class loader defines.
         ObjectGenerationException generationFailure =
-                assertThrows(ObjectGenerationException.class, () -> new ObjectGenerator<>(Thread.class).generate());
+                assertThrows(ObjectGenerationException.class, () -> new ObjectGenerator<>(Timestamp.class).generate());
         ObjectGenerationException populationFailure = assertThrows(
-                ObjectGenerationException.class, () -> new ObjectGenerator<>(Thread.class).populate(new Thread()));
+                ObjectGenerationException.class,
+                () -> new ObjectGenerator<>(Timestamp.class).populate(new Timestamp(0L)));
 
-        assertClosedJavaBaseFailure(generationFailure);
-        assertClosedJavaBaseFailure(populationFailure);
+        assertClosedModuleFailure(generationFailure);
+        assertClosedModuleFailure(populationFailure);
     }
 
     @Test
@@ -443,9 +447,9 @@ class ObjectConstructionPolicyTest {
     }
 
     @Test
-    @DisplayName("an adapter's instance keeps the fields the engine cannot open, as a JDK superclass's are")
+    @DisplayName("an adapter's instance keeps the fields the engine cannot open, as a java.sql superclass's are")
     void adapterInstanceKeepsTheFieldsTheEngineCannotOpen() {
-        // Throwable's fields are in java.lang, which is not open to the engine.
+        // SQLException's fields are in java.sql, which is not open to the engine; Throwable's are never asked for.
         AdapterErrorFixture value = new ObjectGenerator<>(
                         AdapterErrorFixture.class,
                         GeneratorConfig.builder()
@@ -592,8 +596,8 @@ class ObjectConstructionPolicyTest {
     }
 
     @Test
-    @DisplayName("lenient root factory failure returns null and emits a diagnostic")
-    void lenientRootFactoryFailureReturnsNullAndEmitsDiagnostic() {
+    @DisplayName("lenient root factory failure emits a diagnostic and fails, since generate() returns no null")
+    void lenientRootFactoryFailureEmitsDiagnosticAndFails() {
         AtomicReference<GenerationFailureDiagnostic> observed = new AtomicReference<>();
         GeneratorConfig config = GeneratorConfig.builder()
                 .objectOverride(FactoryProduct.class, () -> null)
@@ -601,9 +605,10 @@ class ObjectConstructionPolicyTest {
                 .generationFailureListener(observed::set)
                 .build();
 
-        FactoryProduct value = new ObjectGenerator<>(FactoryProduct.class, config).generate();
+        ObjectGenerationException failure = assertThrows(
+                ObjectGenerationException.class, () -> new ObjectGenerator<>(FactoryProduct.class, config).generate());
 
-        assertNull(value);
+        assertEquals(failure.getContext().orElseThrow(), observed.get().context());
         assertEquals(
                 GenerationFailureCategory.CUSTOM_GENERATOR,
                 observed.get().context().category());
@@ -618,12 +623,12 @@ class ObjectConstructionPolicyTest {
                 .build();
     }
 
-    private static void assertClosedJavaBaseFailure(ObjectGenerationException failure) {
+    private static void assertClosedModuleFailure(ObjectGenerationException failure) {
         assertEquals(
                 GenerationFailureCategory.REFLECTION,
                 failure.getContext().orElseThrow().category());
-        assertSame(Thread.class, failure.getContext().orElseThrow().ownerType());
-        assertTrue(failure.getMessage().contains("opens java.lang to io.github.frikit.rdg;"));
+        assertSame(Timestamp.class, failure.getContext().orElseThrow().ownerType());
+        assertTrue(failure.getMessage().contains("opens java.sql to io.github.frikit.rdg;"), failure.getMessage());
     }
 
     private static void assertConstructionAdapterFailure(Class<?> type, Class<? extends Throwable> causeType) {
@@ -836,8 +841,8 @@ class ObjectConstructionPolicyTest {
         String state = "kept";
     }
 
-    /** A class whose superclass is the JDK's, with fields in a package that is not open to the engine. */
-    static final class AdapterErrorFixture extends RuntimeException {
+    /** A class whose superclass is java.sql's, with fields in a package that is not open to the engine. */
+    static final class AdapterErrorFixture extends SQLException {
 
         private static final long serialVersionUID = 1L;
 

@@ -302,6 +302,86 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   still rejects a blank one. Only the bodies of such fixtures change: their other values, and every value of the
   other fixtures, are the ones the seed gave. `HttpFixtureGenerator.isBodyCompatible` is unchanged, and so is false
   for an empty body.
+- **Changes generated objects, before 1.0.0:** a class built through its constructor keeps the argument that the
+  constructor stored in a mutable field, and the field is not generated a second time. It was generated again
+  whenever it held its type's default, so a generated `false`, `0` or `null` got a second draw: a `boolean`
+  filled through the constructor was `true` for three seeds in four, and `objectNullProbability(p)` left such a
+  field `null` with probability `p²`. A field that a parameter initialized (the nearest field with the
+  parameter's name and declared type, as for Bean Validation; the class is compiled with `-parameters`) now
+  keeps a generated default too, so the `boolean` is `true` for half of the seeds and the probability is `p`.
+  It is still generated after construction with `objectOverrideDefaultInitialization(true)`, by an override that
+  targets the field and did not give the argument, such as a field predicate override, and where the constructor
+  left it at its default although the argument was not. Only such fields change, and only for the seeds whose
+  argument is the default: with a seed the other members keep their values, and with a caller-owned `Random` the
+  later values of the sequence shift. Records, final fields and classes that a construction adapter builds were
+  never generated twice. `ObjectFaker.followConstructorArguments()` follows the same rule: a `null` argument stays
+  in its field, where a nested rule then builds the parent. An argument that a cycle leaves `null` or empty, as
+  for a type already being generated, stays so too.
+- **Changes generated objects, before 1.0.0:** with `objectIgnoreErrors(true)`, a type override that fails for
+  the root object (it throws, or returns `null` or a value of another type) fails generation with the contextual
+  `ObjectGenerationException`, after the failure listener has been told. `generate()` returned `null` there,
+  against its non-null contract, and `generateList` put the `null` in its list. The setting still passes over a
+  member: one whose own class is generated with a failing type override stays `null`, as before. The generation
+  report has no entry for the failed root, as without the setting.
+- **Changes generated objects, before 1.0.0:** a class that extends a JDK class, such as an exception, a `Thread`
+  or an `EventObject`, is generated and populated. Its own fields and those of its other superclasses are filled,
+  and the fields that the JDK class declares are left as the constructor set them; an `ObjectFaker` leaves them out
+  of its paths, includes and strict check too, where `include` failed to open them, and a by-name override that
+  names one, such as `objectOverride(Changed.class, "source", ...)` for an `EventObject`, matches no member and
+  is rejected as a misspelled name is. Generation failed with a
+  `REFLECTION` error that asked for `opens java.lang to io.github.frikit.rdg;`, a clause that no module
+  descriptor can add; a class that a construction adapter builds was already generated so. A root that is itself
+  a JDK class, such as `String`, `LocalDate` or `Thread`, now fails with `UNSUPPORTED_TYPE` context and a message
+  that points to `Generators` and to a type override (`objectOverride`), where it named that clause. A JDK class
+  here is one that the bootstrap class loader defines, as the classes of `java.base` are: a class of another JDK
+  module, such as `java.sql.Timestamp`, still gets the `opens` message. Classes that were generated before keep
+  their seeded values.
+- **Changes generated objects, before 1.0.0:** a unique value (`objectUniqueField`, or a default name such as
+  `id`) that was taken for an object that could not be built is given back. When a constructor threw, or a later
+  member failed, the values that the object and its members had taken stayed taken although no object held them,
+  so a small domain ran out early: in the next `generate()` of the same generator, or the next nested object after
+  one that `objectIgnoreErrors(true)` left `null`, a requested name failed with no unique value left, a default
+  name ran out and repeated sooner, or another value was taken. Such a value is now free again. A failed `generate()` gives back everything it took; `populate` of an existing
+  instance, which holds what it was given, gives back only the values of the nested objects that failed. Objects
+  that are generated without a failure keep their seeded values.
+- **Changes generated objects, before 1.0.0:** numbers at the edge of their Bean Validation bounds.
+  - A `float` or `Float` under `@DecimalMin` or `@DecimalMax` is compared with the bound as the `double` it is,
+    as Hibernate Validator compares it, where the bound was compared with the float's shortest decimal form. Under
+    `@DecimalMax("0.1")` a generated `0.1f`, which is `0.10000000149011612`, broke the constraint; the range now
+    ends at the float below. Bounds that hold no `float`, such as `@DecimalMin("0.1") @DecimalMax("0.1")`, fail as
+    a constraint conflict. Seeded values change for a `float` whose decimal bound is not exactly a `float`: the
+    end of its range moves by one float, and the values drawn across the range with it. A bound that is a float,
+    such as `0.5` or a whole number, and every `double`, give the values they gave.
+  - A member declared as `Number` whose bounds hold no whole number, such as `@DecimalMin("0.1")
+    @DecimalMax("0.2")`, or none in the `long` range, is a `BigDecimal` within them; generation failed with a
+    constraint conflict. Where the bounds hold a `long` it is still that `Long`, with the value it had.
+  - A `long`, `Long` or `Number` with a lower bound and no upper one, as under `@Positive`, `@PositiveOrZero` or
+    `@Min`, can be `Long.MAX_VALUE`, which was never drawn, so `@Min(Long.MAX_VALUE - 1)` has its two values.
+    Seeded values stay as they were for a minimum from `Long.MIN_VALUE` up to `-2` and from `0` up, except the
+    draws at the very top of the range, about `min + 1` in 2^63 for a positive minimum; they change for a minimum
+    of exactly `-1` and for the few values of a minimum near `Long.MAX_VALUE`.
+- **Changes generated objects, before 1.0.0:** Bean Validation constraints that one member declares in more than
+  one place, or in a place that was not read, all apply, as a validator checks them.
+  - A field and its getter that both declare a constraint of the same type are both met: `@Size(min = 2)` on the
+    field and `@Size(max = 3)` on the getter give two or three characters, where only the field's was read. The
+    same holds for `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`, `@Email` and `@Pattern`, for the getters of a
+    class and of the interfaces it implements, and for a constraint repeated on one declaration, such as two
+    `@Size`, of which none was read.
+  - A getter that a subclass declares for a field it inherits constrains that field in objects of the subclass,
+    and the argument of the subclass's constructor that fills it.
+  - A constraint on a type argument of a getter's return type, as in `List<@Email String> getContacts()`,
+    constrains the elements of the field, where the field's own type declares none.
+  - The constraints on the parameters of a record's explicit canonical constructor are met, and those on their
+    type arguments.
+
+  Only members with such declarations change, and their seeded values with them. A constructor parameter of a
+  class still keeps its own constraint of a type in place of the field's.
+- An `ObjectFaker` path that passes through a generic member follows the type that the member's type argument
+  names, as generation does. With `record Box<T>(T payload)` and `record Envelope(Box<Address> box)`,
+  `ruleFor("box.payload.city", ...)`, the same path as a `PropertyPath`, and `ignore`, `include` and the context
+  and dependent rules on it reach `Address.city`; registering the path failed with `Unknown field 'city' on
+  java.lang.Object`. A parent that such a rule builds where generation left it `null` is generated with its
+  type arguments, so a `Box<Address>` gets an `Address` payload. Seeded output is unchanged.
 - **Breaking, before 1.0.0:** `GenerationFailureCategory` has two new reasons, `CONSTRAINT_CONFLICT` and
   `UNIQUENESS_EXHAUSTED`, and three failures of object generation that reported `UNSUPPORTED_TYPE` report them
   instead. `CONSTRAINT_CONFLICT` is for constraints that leave no value to generate (`Unsatisfiable constraints

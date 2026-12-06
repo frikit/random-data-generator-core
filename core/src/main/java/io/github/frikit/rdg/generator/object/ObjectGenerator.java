@@ -309,7 +309,12 @@ public final class ObjectGenerator<T> implements Generator<T> {
                     uniqueFieldTracker,
                     typeBindings,
                     objectPath);
-            return GenerationReporter.inSession(config, scoped::generateWithPool);
+            int mark = uniqueFieldTracker.takenMark();
+            try {
+                return GenerationReporter.inSession(config, scoped::generateWithPool);
+            } finally {
+                uniqueFieldTracker.keepTakenSince(mark);
+            }
         }
         return generateWithPool();
     }
@@ -338,14 +343,35 @@ public final class ObjectGenerator<T> implements Generator<T> {
                     uniqueFieldTracker,
                     typeBindings,
                     objectPath);
-            return GenerationReporter.inSession(config, () -> scoped.populateWithPool(instance));
+            int mark = uniqueFieldTracker.takenMark();
+            try {
+                return GenerationReporter.inSession(config, () -> scoped.populateWithPool(instance));
+            } finally {
+                uniqueFieldTracker.keepTakenSince(mark);
+            }
         }
         return populateWithPool(instance);
     }
 
     // ── Class population ──────────────────────────────────────────────────────
 
+    /**
+     * Generates the object, and gives back the unique values that it and its members took where it cannot be
+     * built: no object holds them, so they are free for the next one. That covers a root whose generation fails
+     * and a nested object that lenient generation leaves {@code null}.
+     */
     private T generateWithPool() {
+        int mark = uniqueFieldTracker.takenMark();
+        try {
+            // The constraint lookups read the getters of the class being generated, a subclass's too.
+            return BeanValidationSupport.whileGenerating(type, this::generateObject);
+        } catch (RuntimeException failure) {
+            uniqueFieldTracker.releaseTakenSince(mark);
+            throw failure;
+        }
+    }
+
+    private T generateObject() {
         var contextualFactory = config.getContextualTypeOverride(type);
         if (contextualFactory.isPresent()) {
             return generateFromRootFactory(
@@ -402,8 +428,13 @@ public final class ObjectGenerator<T> implements Generator<T> {
         return activePool;
     }
 
-    // Lenient mode deliberately returns the null fallback of a failed root factory from a
-    // non-null generator contract; that documented behavior is kept rather than widened.
+    /**
+     * Generates the type with its type override. A root whose override fails, fails generation, also in lenient
+     * mode: {@link #generate()} returns no {@code null}, and a root has no member to leave at its default. The
+     * failure listener hears of it first. Below the root, where a member's class is generated with its own
+     * override, lenient mode passes the failure over and the member stays {@code null}.
+     */
+    // The null fallback of a member's failed override, which only lenient mode returns, below the root.
     @SuppressWarnings("NullAway")
     private T generateFromRootFactory(FixtureRuleKind kind, String factoryKind, Supplier<?> factory) {
         try {
@@ -428,7 +459,8 @@ public final class ObjectGenerator<T> implements Generator<T> {
                     depth,
                     -1);
             ObjectGenerationFailurePolicy failurePolicy = new ObjectGenerationFailurePolicy(
-                    config.isIgnoreErrors(), config.getGeneratorConfig().getGenerationFailureListener());
+                    depth > 0 && config.isIgnoreErrors(),
+                    config.getGeneratorConfig().getGenerationFailureListener());
             Object fallback = failurePolicy.handle(
                     new ObjectGenerationException(
                             "Root " + factoryKind + " failed for '" + path + "' (declared type " + type.getTypeName()
@@ -526,6 +558,33 @@ public final class ObjectGenerator<T> implements Generator<T> {
         return GenerationReporter.of(config, ObjectFieldStreamPlanner.usesNamedChildStreams(generationSeed));
     }
 
+    /**
+     * A JDK class, one that the bootstrap class loader defines, is no object to construct and fill: its
+     * packages are open to no library, and a value of it comes from a generator. The failure says so, where
+     * opening its fields would ask for an {@code opens} clause that no module descriptor of the caller can give.
+     */
+    private void requireFillableType() {
+        if (type.getClassLoader() != null) {
+            return;
+        }
+        String path = typePath();
+        GenerationFailureContext context = new GenerationFailureContext(
+                GenerationFailureCategory.UNSUPPORTED_TYPE,
+                GenerationOperation.GENERATE,
+                path,
+                type,
+                type.getTypeName(),
+                depth,
+                -1);
+        throw new ObjectGenerationException(
+                "Unsupported type at '" + path + "' (declared type " + type.getTypeName() + ", depth " + depth
+                        + "): " + type.getName() + " is a JDK class, which object generation neither constructs"
+                        + " nor fills. Take its values from a generator of Generators, or register a type override"
+                        + " with objectOverride(" + type.getSimpleName() + ".class, ...)",
+                context,
+                null);
+    }
+
     private ObjectGenerationException constructionFailure(Throwable cause) {
         String path = typePath();
         GenerationFailureContext context = new GenerationFailureContext(
@@ -575,6 +634,11 @@ public final class ObjectGenerator<T> implements Generator<T> {
     }
 
     private T populateWithPool(T instance) {
+        return BeanValidationSupport.whileGenerating(type, () -> populateObject(instance));
+    }
+
+    private T populateObject(T instance) {
+        requireFillableType();
         FieldGeneratorResolver resolver = new FieldGeneratorResolver(
                 config, rootInProgress(), uniqueFieldTracker, generationSeed, typeBindings, objectPath, type);
         try {
@@ -586,7 +650,8 @@ public final class ObjectGenerator<T> implements Generator<T> {
                     config.isOverrideDefaultInitialization(),
                     Set.of(),
                     Map.of(),
-                    List.of());
+                    List.of(),
+                    Map.of());
             return instance;
         } catch (ModuleAccessException e) {
             throw moduleAccessFailure(e.getDeclaringType(), e);
@@ -661,7 +726,16 @@ public final class ObjectGenerator<T> implements Generator<T> {
                 List<Field> otherFields = OPEN_SETTABLE_FIELDS.get(type).stream()
                         .filter(field -> !constructorMembers.contains(field.getName()))
                         .toList();
-                populateClass(instance, resolver, coherenceAdjuster, otherFields, true, Set.of(), Map.of(), List.of());
+                populateClass(
+                        instance,
+                        resolver,
+                        coherenceAdjuster,
+                        otherFields,
+                        true,
+                        Set.of(),
+                        Map.of(),
+                        List.of(),
+                        Map.of());
             }
             return instance;
         }
@@ -670,13 +744,19 @@ public final class ObjectGenerator<T> implements Generator<T> {
                     + " requires the random-data-generator-kotlin-dsl construction adapter");
         }
         validateConstructibleType();
+        requireFillableType();
         List<Field> settableFields = collectSettableFields(type);
         Set<String> overriddenConstructorMembers = new HashSet<>();
         Map<String, @Nullable Object> trackedConstructorArguments = new HashMap<>();
         List<@Nullable Object> constructorArguments = new ArrayList<>();
+        Map<Field, @Nullable Object> initializingArguments = new HashMap<>();
         // may throw ReflectiveOperationException for throwing constructors
-        T instance =
-                instantiate(resolver, overriddenConstructorMembers, trackedConstructorArguments, constructorArguments);
+        T instance = instantiate(
+                resolver,
+                overriddenConstructorMembers,
+                trackedConstructorArguments,
+                constructorArguments,
+                initializingArguments);
         populateClass(
                 instance,
                 resolver,
@@ -685,7 +765,8 @@ public final class ObjectGenerator<T> implements Generator<T> {
                 true,
                 overriddenConstructorMembers,
                 trackedConstructorArguments,
-                constructorArguments);
+                constructorArguments,
+                initializingArguments);
         return instance;
     }
 
@@ -895,7 +976,10 @@ public final class ObjectGenerator<T> implements Generator<T> {
     /**
      * Fills the settable fields of an instance, then aligns them. A field that keeps a non-default value is not
      * generated: the coherence pass leaves it as the class set it, unless it holds one of the
-     * {@code constructorArguments} that generation produced, which it aligns as a generated value.
+     * {@code constructorArguments} that generation produced, which it aligns as a generated value. Nor is a
+     * field that still holds the argument its constructor parameter gave it, one of the
+     * {@code initializingArguments}, even where that argument is the type's default: a generated {@code null},
+     * {@code 0} or {@code false} is a value like any other, and is not drawn a second time.
      */
     private void populateClass(
             T instance,
@@ -905,7 +989,8 @@ public final class ObjectGenerator<T> implements Generator<T> {
             boolean allowOverwriteExisting,
             Set<String> overriddenConstructorMembers,
             Map<String, @Nullable Object> trackedConstructorArguments,
-            List<@Nullable Object> constructorArguments) {
+            List<@Nullable Object> constructorArguments,
+            Map<Field, @Nullable Object> initializingArguments) {
         ObjectGenerationFailurePolicy failurePolicy = new ObjectGenerationFailurePolicy(
                 config.isIgnoreErrors(), config.getGeneratorConfig().getGenerationFailureListener());
         Set<Field> keptFields = new HashSet<>();
@@ -915,7 +1000,8 @@ public final class ObjectGenerator<T> implements Generator<T> {
             // A field override replaces an initializer, but a field whose constructor argument was
             // already produced by its by-name override is not generated a second time.
             if (!config.isOverrideDefaultInitialization()
-                    && hasNonDefaultValue(instance, field)
+                    && (hasNonDefaultValue(instance, field)
+                            || holdsInitializingArgument(instance, field, initializingArguments))
                     && (overriddenConstructorMembers.contains(field.getName()) || !hasExplicitFieldOverride(field))) {
                 if (!holdsArgument(instance, field, constructorArguments)) {
                     keptFields.add(field);
@@ -985,7 +1071,8 @@ public final class ObjectGenerator<T> implements Generator<T> {
             FieldGeneratorResolver resolver,
             Set<String> overriddenConstructorMembers,
             Map<String, @Nullable Object> trackedConstructorArguments,
-            List<@Nullable Object> constructorArguments)
+            List<@Nullable Object> constructorArguments,
+            Map<Field, @Nullable Object> initializingArguments)
             throws ReflectiveOperationException {
         try {
             Constructor<T> ctor = type.getDeclaredConstructor();
@@ -996,7 +1083,11 @@ public final class ObjectGenerator<T> implements Generator<T> {
                 return OBJENESIS.newInstance(type);
             }
             return invokeUniqueDeclaredConstructor(
-                    resolver, overriddenConstructorMembers, trackedConstructorArguments, constructorArguments);
+                    resolver,
+                    overriddenConstructorMembers,
+                    trackedConstructorArguments,
+                    constructorArguments,
+                    initializingArguments);
         }
     }
 
@@ -1017,13 +1108,18 @@ public final class ObjectGenerator<T> implements Generator<T> {
         }
     }
 
-    /** Builds the type through its one constructor, and adds the arguments it generated to {@code constructorArguments}. */
+    /**
+     * Builds the type through its one constructor, and adds the arguments it generated to
+     * {@code constructorArguments}. Each generated argument is also put in {@code initializingArguments} under
+     * the field its parameter initializes, as Bean Validation finds it, where there is one.
+     */
     @SuppressWarnings("unchecked")
     private T invokeUniqueDeclaredConstructor(
             FieldGeneratorResolver resolver,
             Set<String> overriddenConstructorMembers,
             Map<String, @Nullable Object> trackedConstructorArguments,
-            List<@Nullable Object> constructorArguments)
+            List<@Nullable Object> constructorArguments,
+            Map<Field, @Nullable Object> initializingArguments)
             throws ReflectiveOperationException {
         Constructor<?>[] candidates = type.getDeclaredConstructors();
         if (candidates.length != 1) {
@@ -1065,6 +1161,10 @@ public final class ObjectGenerator<T> implements Generator<T> {
                     && config.isRequestedUniqueField(memberName)) {
                 trackedConstructorArguments.put(memberName, arguments[index]);
             }
+            Field initialized = BeanValidationSupport.initializedField(parameter);
+            if (initialized != null) {
+                initializingArguments.put(initialized, arguments[index]);
+            }
         }
         constructorArguments.addAll(Arrays.asList(arguments));
         try {
@@ -1091,8 +1191,9 @@ public final class ObjectGenerator<T> implements Generator<T> {
 
     /**
      * Collect all instance fields that can be set after construction:
-     * non-static and non-final. Walks the full class hierarchy up to
-     * (but not including) {@link Object}. Results are cached per class.
+     * non-static and non-final. Walks the class hierarchy up to (but not
+     * including) the first JDK class, {@link Object} at the latest.
+     * Results are cached per class.
      */
     private List<Field> collectSettableFields(Class<?> clazz) {
         return SETTABLE_FIELDS.get(clazz);
@@ -1111,11 +1212,15 @@ public final class ObjectGenerator<T> implements Generator<T> {
      * The settable fields of {@code clazz}. One in a package that is not open to the engine fails generation
      * where {@code failOnClosed} is true, and is left out where it is false. An interface, which a construction
      * adapter may build, has no superclass and no field to fill.
+     *
+     * <p>The walk ends at the first class that the bootstrap class loader defines, as every JDK class of
+     * {@code java.base} is: its superclasses are JDK classes too, their packages are open to no library, and
+     * their fields, such as a {@code Throwable}'s, stay as the constructor set them.
      */
     private static List<Field> doCollectSettableFields(Class<?> clazz, boolean failOnClosed) {
         List<Field> fields = new ArrayList<>();
         Class<?> current = clazz;
-        while (current != null && current != Object.class) {
+        while (current != null && current.getClassLoader() != null) {
             // getDeclaredFields() order is JVM-implementation-specific; sort each class's fields by
             // name so per-field seed allocation (and thus seeded output) is reproducible across JDK
             // builds, vendors, and instrumentation agents. Hierarchy order (subclass before
@@ -1155,11 +1260,25 @@ public final class ObjectGenerator<T> implements Generator<T> {
     private boolean holdsArgument(T instance, Field field, List<@Nullable Object> constructorArguments) {
         Object value = currentValue(instance, field);
         for (Object argument : constructorArguments) {
-            if (argument == value || (field.getType().isPrimitive() && Objects.equals(argument, value))) {
+            if (isArgument(field, argument, value)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Whether the field still holds the argument that its own constructor parameter passed, so that the
+     * constructor stored it as given, or left the field at a default that the argument is too.
+     */
+    private boolean holdsInitializingArgument(
+            T instance, Field field, Map<Field, @Nullable Object> initializingArguments) {
+        return initializingArguments.containsKey(field)
+                && isArgument(field, initializingArguments.get(field), currentValue(instance, field));
+    }
+
+    private static boolean isArgument(Field field, @Nullable Object argument, @Nullable Object value) {
+        return argument == value || (field.getType().isPrimitive() && Objects.equals(argument, value));
     }
 
     private @Nullable Object currentValue(T instance, Field field) {

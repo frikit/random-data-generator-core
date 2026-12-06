@@ -20,6 +20,8 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -587,8 +589,9 @@ public final class ObjectFaker<T> implements Generator<T> {
      * where generation passes {@code null} for such a member, past {@code objectMaxDepth}, at a {@code null} draw
      * or as an excluded argument, and a root rule, root ignore or include-mode exclusion that reaches the members
      * of that parent goes unreported. With it the check takes every such constructor to store its argument as
-     * given, as a record's canonical constructor does, in the field of the argument's name, which generation
-     * then fills again where it holds the default, and reports those routes as well. So it can find
+     * given, as a record's canonical constructor does, in the field of the argument's name, where generation
+     * leaves it unless {@code objectOverrideDefaultInitialization(true)} or an override of the field fills it
+     * again, and reports those routes as well. So it can find
      * problems the check did not, and {@link #strict()} can newly fail. A constructor that replaces a
      * {@code null} argument, such as with a new object, then gets a report of a route that generation never
      * takes. Generation is unchanged.
@@ -1011,7 +1014,15 @@ public final class ObjectFaker<T> implements Generator<T> {
             // Built as a root of its own, the parent is still reported at its path in the fixture.
             runtime = runtime.reportedAt(ObjectGenerator.typePath(rawType), type.getSimpleName() + parentPath);
         }
-        ObjectGenerator generator = new ObjectGenerator(rawType, runtime, 0, null, null, uniqueFieldTracker);
+        // With the type arguments its member declares, so that its own generic members are generated as theirs.
+        ObjectGenerator generator = new ObjectGenerator(
+                rawType,
+                runtime,
+                0,
+                null,
+                null,
+                uniqueFieldTracker,
+                path.valueBindings().get(index));
         // So are the values its members take, under the path that a rule names them by.
         return uniqueFieldTracker.buildParent(
                 ObjectGenerator.typePath(rawType), ObjectGenerator.typePath(type) + parentPath, generator::generate);
@@ -1122,9 +1133,10 @@ public final class ObjectFaker<T> implements Generator<T> {
             }
             return targets;
         }
-        // An interface has no superclass, and no instance fields either.
+        // An interface has no superclass, and no instance fields either. The fields of a JDK superclass are no
+        // members of the fixture, as generation leaves them as the constructor set them.
         for (Class<?> current = targetType;
-                current != null && current != Object.class;
+                current != null && current.getClassLoader() != null;
                 current = current.getSuperclass()) {
             for (Field field : current.getDeclaredFields()) {
                 if (!Modifier.isStatic(field.getModifiers())) {
@@ -1136,21 +1148,40 @@ public final class ObjectFaker<T> implements Generator<T> {
         return targets;
     }
 
+    /**
+     * Resolves a path member by member, as generation follows it: each member's type is read with the type
+     * arguments of the object that holds it, so {@code box.payload.city} passes through {@code T payload} of a
+     * {@code Box<Address>} as an {@code Address}. A member whose type stays unresolved, such as that of a raw
+     * type, is followed as its erasure.
+     */
     private RulePath resolveRulePath(String fieldName) {
         List<RuleTarget> segments = new ArrayList<>();
+        List<Map<TypeVariable<?>, Type>> valueBindings = new ArrayList<>();
         Class<?> currentType = type;
+        Map<TypeVariable<?>, Type> bindings = ResolvedType.bindingsFor(type);
         List<String> pathSegments = splitPath(fieldName);
         for (int i = 0; i < pathSegments.size(); i++) {
             String segmentName = pathSegments.get(i);
-            RuleTarget segment = resolveRuleTarget(currentType, segmentName);
+            RuleTarget declared = resolveRuleTarget(currentType, segmentName);
+            ResolvedType resolved = ResolvedType.resolve(declared.genericType(), bindings);
+            Class<?> resolvedClass =
+                    FieldGeneratorResolver.mostSpecific(resolved).rawClass();
+            RuleTarget segment = declared;
+            if (resolvedClass == null) {
+                bindings = ResolvedType.bindingsFor(declared.valueType());
+            } else {
+                segment = declared.withValueType(resolvedClass);
+                bindings = FieldGeneratorResolver.nestedTypeBindings(bindings, resolved, resolvedClass);
+            }
             segments.add(segment);
+            valueBindings.add(bindings);
             currentType = segment.valueType();
             if (currentType.isPrimitive() && i < pathSegments.size() - 1) {
                 throw new IllegalArgumentException(
                         "Nested field path '" + fieldName + "' crosses primitive segment '" + segmentName + "'");
             }
         }
-        return new RulePath(fieldName, List.copyOf(segments));
+        return new RulePath(fieldName, List.copyOf(segments), List.copyOf(valueBindings));
     }
 
     private RuleTarget resolveRuleTarget(Class<?> ownerType, String fieldName) {
@@ -1166,7 +1197,7 @@ public final class ObjectFaker<T> implements Generator<T> {
 
         List<Field> matches = new ArrayList<>();
         for (Class<?> current = ownerType;
-                current != null && current != Object.class;
+                current != null && current.getClassLoader() != null;
                 current = current.getSuperclass()) {
             for (Field field : current.getDeclaredFields()) {
                 if (!Modifier.isStatic(field.getModifiers()) && field.getName().equals(fieldName)) {
@@ -1293,8 +1324,11 @@ public final class ObjectFaker<T> implements Generator<T> {
         };
     }
 
-    /** A registered path, resolved to the members it passes through. */
-    record RulePath(String path, List<RuleTarget> segments) {
+    /**
+     * A registered path, resolved to the members it passes through, each with the class its declared type
+     * resolves to on this path, and the type arguments that an object held at each member is generated with.
+     */
+    record RulePath(String path, List<RuleTarget> segments, List<Map<TypeVariable<?>, Type>> valueBindings) {
 
         RuleTarget leaf() {
             // A path of dots only, such as ".", has no segment, and fails as List.getLast() does.
@@ -1323,7 +1357,21 @@ public final class ObjectFaker<T> implements Generator<T> {
             String fieldName,
             Class<?> valueType,
             @Nullable Field field,
-            @Nullable Method accessor) {}
+            @Nullable Method accessor) {
+
+        /** The member's type as declared, with its type variables. */
+        Type genericType() {
+            return field != null
+                    ? field.getGenericType()
+                    : Objects.requireNonNull(accessor, "a record component has an accessor")
+                            .getGenericReturnType();
+        }
+
+        /** This member where its declared type resolves to {@code resolvedType}, as on a rule's path. */
+        RuleTarget withValueType(Class<?> resolvedType) {
+            return new RuleTarget(ownerType, fieldName, resolvedType, field, accessor);
+        }
+    }
 
     private static final class IncludeNode {
 
