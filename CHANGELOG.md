@@ -271,7 +271,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `generateMonth`, `generateMonthName`, `past`, `future`, `between`). No seeded value changes.
 - **Changes seeded values, before 1.0.0:** a generated `ProductInfo` is of one product. `CommerceGenerator.generateProductInfo()`
   draws one adjective, one material and one product, writes the name and the description from them and gives that
-  material as `material`: for seed 42 in `en_US`, `Premium Cotton Shoes`, `Premium Shoes in blue.` and `Cotton`.
+  material as `material`: for seed 42 in `en_US`, a `ProductInfoGenerator` gives `Sleek Steel Table`,
+  `Sleek Table in black.` and `Steel`.
   The name, the description and the material were three separate draws, so the record named one product,
   described another and listed a material that was not the one in the name: `Premium Cotton Shoes` beside
   `A Sleek Shoes in silver.`. The description, the category and, where it differed, the material of every seeded
