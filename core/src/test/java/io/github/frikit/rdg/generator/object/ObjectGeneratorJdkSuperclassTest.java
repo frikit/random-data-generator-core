@@ -227,4 +227,30 @@ class ObjectGeneratorJdkSuperclassTest {
         assertInstanceOf(ArrayList.class, generated.parts);
         generated.parts.forEach(part -> assertNotNull(part.name()));
     }
+
+    interface Listening {}
+
+    @Test
+    @DisplayName("a by-name override of a field that the JDK superclass declares matches no member")
+    void byNameOverrideOfJdkFieldIsRejected() {
+        for (Class<?> owner : List.of(Changed.class, EventObject.class)) {
+            GeneratorConfig config = CONFIG.toBuilder()
+                    .objectOverride(owner, "source", () -> "other")
+                    .build();
+
+            IllegalArgumentException unknown = assertThrows(
+                    IllegalArgumentException.class, () -> new ObjectGenerator<>(Changed.class, config).generate());
+            assertTrue(unknown.getMessage().contains("\"source\""), unknown.getMessage());
+        }
+        // An interface, which has no superclass to stop at, is still checked.
+        GeneratorConfig misspelt = CONFIG.toBuilder()
+                .objectOverride(Listening.class, "nmae", () -> "x")
+                .build();
+        assertThrows(IllegalArgumentException.class, () -> new ObjectGenerator<>(Listening.class, misspelt).generate());
+        // A field of the class itself is still a member.
+        GeneratorConfig labelled = CONFIG.toBuilder()
+                .objectOverride(Changed.class, "label", () -> "named")
+                .build();
+        assertEquals("named", new ObjectGenerator<>(Changed.class, labelled).generate().label);
+    }
 }

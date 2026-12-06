@@ -18,7 +18,8 @@ import java.util.Set;
  * <p>The check runs when generation first builds an object of the owner type or of one of its subclasses,
  * the objects the override can reach, and before any member of that object is generated. A member is a
  * field that the owner type declares or inherits, a record component, or a parameter of one of its
- * constructors, by name or as {@code constructorArg<index>}. A type that a construction adapter builds names
+ * constructors, by name or as {@code constructorArg<index>}. A field that a JDK class declares is none, since
+ * generation leaves it as the constructor set it. A type that a construction adapter builds names
  * its members its own way, so its overrides are not checked.
  */
 final class ByNameOverrides {
@@ -95,7 +96,8 @@ final class ByNameOverrides {
     private static Set<String> memberNames(Class<?> owner) {
         // A record component has a field of its name, so the fields name every component.
         Set<String> names = new HashSet<>();
-        for (Class<?> type = owner; type != null; type = type.getSuperclass()) {
+        // Up to the first JDK class, whose fields generation does not fill.
+        for (Class<?> type = owner; type != null && type.getClassLoader() != null; type = type.getSuperclass()) {
             for (Field field : type.getDeclaredFields()) {
                 names.add(field.getName());
             }

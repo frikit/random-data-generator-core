@@ -142,7 +142,7 @@ generated. An argument that a [cycle](#depth-limit) leaves `null` or empty, such
 so it is `null` or empty again.
 
 A by-name override, `objectOverride(ownerType, name, generator)`, names a field that `ownerType` declares or
-inherits, a record component, a constructor parameter, or, as `name[]`, `name.key` or `name.value`, the
+inherits, other than one a JDK superclass declares, a record component, a constructor parameter, or, as `name[]`, `name.key` or `name.value`, the
 elements of such a member. An override for a subclass reaches a field that its superclass declares, on objects
 of that subclass and of its own subclasses, so `objectOverride(Admin.class, "id", ...)` sets the `id` that
 `User` declares on every `Admin` and on no other `User`. An override registered for the declaring class comes
