@@ -195,7 +195,7 @@ random-data-generator: this run took its seed from rdg.junit.seed, and a replay 
 A run with both prints both: the setting took precedence, and once it is removed the variable would be the
 seed beside the recipe.
 
-A replayed recipe must be `rdg-recipe/v3`. A `krandom-recipe` recipe, which kRandom wrote, is a configuration
+A replayed recipe must be `rdg-recipe/v4`. A `krandom-recipe` recipe, which kRandom wrote, is a configuration
 error: it replays only with the kRandom release that its `library-version` line names.
 
 For a seed-only replay, use a decimal signed 64-bit value:
@@ -278,7 +278,7 @@ Rules:
   random-data-generator: @RdgSeed on 'appliesTheWelcomeDiscount(String)' pins its invocations, not the arguments of its @MethodSource factory, which takes the unpinned class-scoped configuration of 'DiscountTest'. To reproduce the arguments of a failing run, also annotate 'DiscountTest' with the class-scoped seed that the failure output printed, or replay with the printed commands.
   ```
 - String seeds are supported via `@RdgSeed(text = "checkout-flow")` and derive the numeric
-  seed with the same `fnv1a64-v1` algorithm as `GeneratorConfig.builder().seed(String)`.
+  seed with the same `fnv1a64-splitmix64-v1` algorithm as `GeneratorConfig.builder().seed(String)`.
 - Setting both `value` and `text` (or neither) is a configuration error and fails the test.
 
 ## Injectable parameters

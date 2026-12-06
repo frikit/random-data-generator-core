@@ -35,30 +35,30 @@ class StreetAddressPinsTest {
     static final List<String> LOCALES = List.of("nl-NL", "en-US", "de", "de-DE", "de-AT", "de-CH");
 
     static final String PINNED_VALUES = """
-                nl-NL street 7389 Molenstraat pad | 9180 Dorpsstraat Plantsoen | 1014 Beatrixstraat erf, Reusel, GR 8649 ST, Nederland
-                nl-NL info 8680 Boslaan bn. | 8680 Boslaan bn., Helmond, DR 8649 ST, Nederland
-                nl-NL schema [{street=3876 Wilhelminastraat gr., info=AddressInfo[address=6924 Waterstraat str., Harderwijk, LI 4023 XQ, Nederland, street=6924 Waterstraat str., streetNumber=6924, streetName=Waterstraat, streetSuffix=str., streetPrefix=, streetUnit=, city=Harderwijk, state=Limburg, stateAbbr=LI, zip=4023 XQ, country=Nederland, countryAbbr=NL]}, {street=1951 Stationsstraat wg., info=AddressInfo[address=770 Lindelaan erf, Veghel, GE 9328 XQ, Nederland, street=770 Lindelaan erf, streetNumber=770, streetName=Lindelaan, streetSuffix=erf, streetPrefix=, streetUnit=, city=Veghel, state=Gelderland, stateAbbr=GE, zip=9328 XQ, country=Nederland, countryAbbr=NL]}]
-                nl-NL session 6848 Parallelweg pad | Vierakker | 4692 EG
-                en-US street 7389 River Park | 9180 Jefferson Grove | 1014 Willow Xing, Renton, WA 98056, United States
-                en-US info 8680 Lakeview Holw | 8680 Lakeview Holw, Fontana, CA 92335, United States
-                en-US schema [{street=3876 Elm Knl, info=AddressInfo[address=6924 Lincoln Ct, Jersey City, NJ 07310, United States, street=6924 Lincoln Ct, streetNumber=6924, streetName=Lincoln, streetSuffix=Ct, streetPrefix=, streetUnit=, city=Jersey City, state=New Jersey, stateAbbr=NJ, zip=07310, country=United States, countryAbbr=US]}, {street=1951 Cherry Mnr, info=AddressInfo[address=770 Liberty Lndg, Burlington, VT 05401, United States, street=770 Liberty Lndg, streetNumber=770, streetName=Liberty, streetSuffix=Lndg, streetPrefix=, streetUnit=, city=Burlington, state=Vermont, stateAbbr=VT, zip=05401, country=United States, countryAbbr=US]}]
-                en-US session 6848 Lincoln Park | Elk Grove | 57692
-                de street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Konstanz, Baden-Württemberg 78462, Deutschland
-                de info Tulpenpfad 8680 | Tulpenpfad 8680, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland
-                de schema [{street=Tannenhöhe 3876, info=AddressInfo[address=Lindensteig 6924, Würzburg, Bayern 97070, Deutschland, street=Lindensteig 6924, streetNumber=6924, streetName=Linden, streetSuffix=Steig, streetPrefix=, streetUnit=, city=Würzburg, state=Bayern, stateAbbr=, zip=97070, country=Deutschland, countryAbbr=DE]}, {street=Parkberg 1951, info=AddressInfo[address=Lindenufer 770, Oberhausen, Nordrhein-Westfalen 46045, Deutschland, street=Lindenufer 770, streetNumber=770, streetName=Linden, streetSuffix=Ufer, streetPrefix=, streetUnit=, city=Oberhausen, state=Nordrhein-Westfalen, stateAbbr=, zip=46045, country=Deutschland, countryAbbr=DE]}]
-                de session Schilleranger 6848 | Worms | 85201
-                de-DE street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Konstanz, Baden-Württemberg 78462, Deutschland
-                de-DE info Tulpenpfad 8680 | Tulpenpfad 8680, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland
-                de-DE schema [{street=Tannenhöhe 3876, info=AddressInfo[address=Lindensteig 6924, Würzburg, Bayern 97070, Deutschland, street=Lindensteig 6924, streetNumber=6924, streetName=Linden, streetSuffix=Steig, streetPrefix=, streetUnit=, city=Würzburg, state=Bayern, stateAbbr=, zip=97070, country=Deutschland, countryAbbr=DE]}, {street=Parkberg 1951, info=AddressInfo[address=Lindenufer 770, Oberhausen, Nordrhein-Westfalen 46045, Deutschland, street=Lindenufer 770, streetNumber=770, streetName=Linden, streetSuffix=Ufer, streetPrefix=, streetUnit=, city=Oberhausen, state=Nordrhein-Westfalen, stateAbbr=, zip=46045, country=Deutschland, countryAbbr=DE]}]
-                de-DE session Schilleranger 6848 | Worms | 85201
-                de-AT street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Rostock, Baden-Württemberg 9342, Österreich
-                de-AT info Tulpenpfad 8680 | Tulpenpfad 8680, Oldenburg, Rheinland-Pfalz 9342, Österreich
-                de-AT schema [{street=Tannenhöhe 3876, info=AddressInfo[address=Lindensteig 6924, Stralsund, Saarland 9719, Österreich, street=Lindensteig 6924, streetNumber=6924, streetName=Linden, streetSuffix=Steig, streetPrefix=, streetUnit=, city=Stralsund, state=Saarland, stateAbbr=, zip=9719, country=Österreich, countryAbbr=AT]}, {street=Parkberg 1951, info=AddressInfo[address=Lindenufer 770, Regensburg, Berlin 4714, Österreich, street=Lindenufer 770, streetNumber=770, streetName=Linden, streetSuffix=Ufer, streetPrefix=, streetUnit=, city=Regensburg, state=Berlin, stateAbbr=, zip=4714, country=Österreich, countryAbbr=AT]}]
-                de-AT session Schilleranger 6848 | Worms | 3358
-                de-CH street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Rostock, Baden-Württemberg 9342, Schweiz
-                de-CH info Tulpenpfad 8680 | Tulpenpfad 8680, Oldenburg, Rheinland-Pfalz 9342, Schweiz
-                de-CH schema [{street=Tannenhöhe 3876, info=AddressInfo[address=Lindensteig 6924, Stralsund, Saarland 9719, Schweiz, street=Lindensteig 6924, streetNumber=6924, streetName=Linden, streetSuffix=Steig, streetPrefix=, streetUnit=, city=Stralsund, state=Saarland, stateAbbr=, zip=9719, country=Schweiz, countryAbbr=CH]}, {street=Parkberg 1951, info=AddressInfo[address=Lindenufer 770, Regensburg, Berlin 4714, Schweiz, street=Lindenufer 770, streetNumber=770, streetName=Linden, streetSuffix=Ufer, streetPrefix=, streetUnit=, city=Regensburg, state=Berlin, stateAbbr=, zip=4714, country=Schweiz, countryAbbr=CH]}]
-                de-CH session Schilleranger 6848 | Worms | 3358
+                nl-NL street 7389 Molenstraat pad | 9180 Dorpsstraat Plantsoen | 1014 Beatrixstraat erf, Doetinchem, ZH 9596 HQ, Nederland
+                nl-NL info 8101 Julianastraat rng. | 8101 Julianastraat rng., Helmond, DR 9596 HQ, Nederland
+                nl-NL schema [{street=9105 Beatrixstraat dr., info=AddressInfo[address=3893 Dorpsweg stg., Brielle, LI 9259 QY, Nederland, street=3893 Dorpsweg stg., streetNumber=3893, streetName=Dorpsweg, streetSuffix=stg., streetPrefix=, streetUnit=, city=Brielle, state=Limburg, stateAbbr=LI, zip=9259 QY, country=Nederland, countryAbbr=NL]}, {street=3778 Waterstraat gr., info=AddressInfo[address=5320 Dorpsstraat sgl., Zwijndrecht, DR 3876 JQ, Nederland, street=5320 Dorpsstraat sgl., streetNumber=5320, streetName=Dorpsstraat, streetSuffix=sgl., streetPrefix=, streetUnit=, city=Zwijndrecht, state=Drenthe, stateAbbr=DR, zip=3876 JQ, country=Nederland, countryAbbr=NL]}]
+                nl-NL session 2179 Havenstraat brk. | 's-Hertogenbosch | 8411 RE
+                en-US street 7389 River Park | 9180 Jefferson Grove | 1014 Willow Xing, Reno, NV 89512, United States
+                en-US info 8101 Broadway Grv | 8101 Broadway Grv, Fontana, CA 92335, United States
+                en-US schema [{street=9105 Union Run, info=AddressInfo[address=3893 Cherry Fwy, West Valley City, UT 84118, United States, street=3893 Cherry Fwy, streetNumber=3893, streetName=Cherry, streetSuffix=Fwy, streetPrefix=, streetUnit=, city=West Valley City, state=Utah, stateAbbr=UT, zip=84118, country=United States, countryAbbr=US]}, {street=3778 Grove Pkwy, info=AddressInfo[address=5320 Main Knl, Carlsbad, CA 92010, United States, street=5320 Main Knl, streetNumber=5320, streetName=Main, streetSuffix=Knl, streetPrefix=, streetUnit=, city=Carlsbad, state=California, stateAbbr=CA, zip=92010, country=United States, countryAbbr=US]}]
+                en-US session 2179 Sycamore Pass | New Haven | 38411
+                de street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Halle (Saale), Sachsen-Anhalt 06108, Deutschland
+                de info Blumenstr. 8101 | Blumenstr. 8101, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland
+                de schema [{street=Kanthöhe 9105, info=AddressInfo[address=Kirchch. 3893, Salzgitter, Niedersachsen 38226, Deutschland, street=Kirchch. 3893, streetNumber=3893, streetName=Kirch, streetSuffix=Ch., streetPrefix=, streetUnit=, city=Salzgitter, state=Niedersachsen, stateAbbr=, zip=38226, country=Deutschland, countryAbbr=DE]}, {street=Schillerprom. 3778, info=AddressInfo[address=Haupthöhe 5320, Siegen, Nordrhein-Westfalen 57072, Deutschland, street=Haupthöhe 5320, streetNumber=5320, streetName=Haupt, streetSuffix=Höhe, streetPrefix=, streetUnit=, city=Siegen, state=Nordrhein-Westfalen, stateAbbr=, zip=57072, country=Deutschland, countryAbbr=DE]}]
+                de session Eichenstieg 2179 | Landshut | 54725
+                de-DE street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Halle (Saale), Sachsen-Anhalt 06108, Deutschland
+                de-DE info Blumenstr. 8101 | Blumenstr. 8101, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland
+                de-DE schema [{street=Kanthöhe 9105, info=AddressInfo[address=Kirchch. 3893, Salzgitter, Niedersachsen 38226, Deutschland, street=Kirchch. 3893, streetNumber=3893, streetName=Kirch, streetSuffix=Ch., streetPrefix=, streetUnit=, city=Salzgitter, state=Niedersachsen, stateAbbr=, zip=38226, country=Deutschland, countryAbbr=DE]}, {street=Schillerprom. 3778, info=AddressInfo[address=Haupthöhe 5320, Siegen, Nordrhein-Westfalen 57072, Deutschland, street=Haupthöhe 5320, streetNumber=5320, streetName=Haupt, streetSuffix=Höhe, streetPrefix=, streetUnit=, city=Siegen, state=Nordrhein-Westfalen, stateAbbr=, zip=57072, country=Deutschland, countryAbbr=DE]}]
+                de-DE session Eichenstieg 2179 | Landshut | 54725
+                de-AT street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Wuppertal, Hamburg 2617, Österreich
+                de-AT info Blumenstr. 8101 | Blumenstr. 8101, Oldenburg, Rheinland-Pfalz 2617, Österreich
+                de-AT schema [{street=Kanthöhe 9105, info=AddressInfo[address=Kirchch. 3893, Wolfsburg, Brandenburg 7180, Österreich, street=Kirchch. 3893, streetNumber=3893, streetName=Kirch, streetSuffix=Ch., streetPrefix=, streetUnit=, city=Wolfsburg, state=Brandenburg, stateAbbr=, zip=7180, country=Österreich, countryAbbr=AT]}, {street=Schillerprom. 3778, info=AddressInfo[address=Haupthöhe 5320, Zwickau, Niedersachsen 6711, Österreich, street=Haupthöhe 5320, streetNumber=5320, streetName=Haupt, streetSuffix=Höhe, streetPrefix=, streetUnit=, city=Zwickau, state=Niedersachsen, stateAbbr=, zip=6711, country=Österreich, countryAbbr=AT]}]
+                de-AT session Eichenstieg 2179 | Landshut | 5236
+                de-CH street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Wuppertal, Hamburg 2617, Schweiz
+                de-CH info Blumenstr. 8101 | Blumenstr. 8101, Oldenburg, Rheinland-Pfalz 2617, Schweiz
+                de-CH schema [{street=Kanthöhe 9105, info=AddressInfo[address=Kirchch. 3893, Wolfsburg, Brandenburg 7180, Schweiz, street=Kirchch. 3893, streetNumber=3893, streetName=Kirch, streetSuffix=Ch., streetPrefix=, streetUnit=, city=Wolfsburg, state=Brandenburg, stateAbbr=, zip=7180, country=Schweiz, countryAbbr=CH]}, {street=Schillerprom. 3778, info=AddressInfo[address=Haupthöhe 5320, Zwickau, Niedersachsen 6711, Schweiz, street=Haupthöhe 5320, streetNumber=5320, streetName=Haupt, streetSuffix=Höhe, streetPrefix=, streetUnit=, city=Zwickau, state=Niedersachsen, stateAbbr=, zip=6711, country=Schweiz, countryAbbr=CH]}]
+                de-CH session Eichenstieg 2179 | Landshut | 5236
                 """;
 
     @Test
@@ -73,7 +73,7 @@ class StreetAddressPinsTest {
         assertEquals(
                 """
                 format=rdg-recipe
-                recipe-version=v3
+                recipe-version=v4
                 library-version=development
                 algorithm=java.util.Random-v1
                 seed=42

@@ -114,41 +114,40 @@ class NetworkSafetyPolicyTest {
      * {@code http} or {@code https} URL, with its scheme from a stream of its own; its domains stayed.
      */
     private static final Map<String, List<String>> REALISTIC_COMPOSITE_GOLDEN = Map.ofEntries(
-            Map.entry("hostname", List.of("m.wave.us", "www.quick.com", "m.fastsolutions.site", "www.cloudflow.us")),
+            Map.entry("hostname", List.of("m.worlddata.com", "www.solutions.us", "m.quick.org", "www.central.us")),
             Map.entry(
-                    "url",
-                    List.of("http://wave.us", "ws://quick.com", "ws://fastsolutions.site", "wss://cloudflow.us")),
+                    "url", List.of("http://worlddata.com", "ws://solutions.us", "ws://quick.org", "wss://central.us")),
             Map.entry(
                     "url path query",
                     List.of(
-                            "http://wave.us/files?id=525&id=918&offset=93",
-                            "ftp://quick.com/list/contact/list?type=170&status=209&page=863",
-                            "https://fastsolutions.site/admin?format=458",
-                            "ftp://cloudflow.us/docs?order=85")),
+                            "http://worlddata.com/files?id=525&id=918&offset=93",
+                            "ftp://solutions.us/list/contact/list?type=170&status=209&page=863",
+                            "https://quick.org/admin?format=458",
+                            "ftp://central.us/docs?order=85")),
             Map.entry(
                     "uri",
                     List.of(
-                            "wss://easylabs.com/posts?order=86",
-                            "http://tech.us/services/list/items",
-                            "https://info.tech/v1/contact?sort=819&status=559&limit=631",
-                            "ftp://worldtech.us/data")),
+                            "wss://wavesync.co/products?sort=799",
+                            "ftp://webworld.io/v2",
+                            "https://labs.tech/posts?format=819&page=3",
+                            "http://link.us/about")),
             Map.entry(
                     "avatar",
                     List.of(
-                            "https://ui-avatars.com/api/?name=sandramartin486&size=256",
-                            "https://api.dicebear.com/8.x/identicon/svg?seed=kylie.jackson",
-                            "https://api.dicebear.com/8.x/identicon/svg?seed=kayleemorris601",
-                            "https://ui-avatars.com/api/?name=hperez22&size=256")),
+                            "https://ui-avatars.com/api/?name=lisa_cruz&size=256",
+                            "https://api.dicebear.com/8.x/identicon/svg?seed=dorothy.rodriguez",
+                            "https://api.dicebear.com/8.x/identicon/svg?seed=amurray27",
+                            "https://ui-avatars.com/api/?name=sallen481&size=256")),
             Map.entry(
                     "social link",
                     List.of(
-                            "https://github.com/evahall620",
-                            "https://linkedin.com/vflores153",
-                            "https://x.com/alexandra_cook",
-                            "https://github.com/megan-torres")),
+                            "https://github.com/michael-sullivan",
+                            "https://linkedin.com/cora-harris",
+                            "https://x.com/jordan_martinez",
+                            "https://github.com/asher-anderson")),
             Map.entry(
                     "profile website",
-                    List.of("http://easylabs.com", "https://tech.us", "http://info.tech", "https://worldtech.us")));
+                    List.of("http://wavesync.co", "https://webworld.io", "http://labs.tech", "http://link.us")));
 
     private static GeneratorConfig reserved(long seed) {
         return GeneratorConfig.builder()

@@ -17,9 +17,10 @@ The public API is:
 
 - the public types and members in the packages that `random-data-generator-core` exports from its
   `module-info.java`;
-- the recipe format, `rdg-recipe/v3`, so a release replays a recipe that an earlier release of its major line
+- the recipe format, `rdg-recipe/v4`, so a release replays a recipe that an earlier release of its major line
   wrote;
-- the `fnv1a64-v1` string-seed derivation.
+- the `fnv1a64-splitmix64-v1` string-seed derivation, and the derivation of named child streams that recipe
+  version `v4` fixes.
 
 Packages that `random-data-generator-core` does not export are internal and can change in any release.
 
@@ -38,8 +39,8 @@ The repository development line is `1.0.0-SNAPSHOT`.
 
 ## Determinism
 
-Within a release, the same seed and configuration always produce the same output (see the `fnv1a64-v1` string-seed
-derivation contract). A configuration with a caller-owned `Random` (`GeneratorConfig.Builder.random`), or with a
+Within a release, the same seed and configuration always produce the same output (see the `fnv1a64-splitmix64-v1`
+string-seed derivation contract). A configuration with a caller-owned `Random` (`GeneratorConfig.Builder.random`), or with a
 `randomFactory` whose sources repeat, is covered too: the same caller sequence and configuration give the same
 values, including the `@Randomizer` members of generated objects whose generator a seed reseeds (see the
 `Randomizer` Javadoc). A randomizer that controls its own randomness, such as a custom one that is not `Seedable`,
@@ -57,10 +58,14 @@ binary name of the class that declares it, package included, and by the member's
 member, or moving a class to another package, therefore changes the seeded values of its members, in the same
 release and with the same seed.
 
-The core starts from kRandom 4.1.0. A seed gives generators and `RandomDataGenerator` methods the same values as
-there, but not generated objects: object generation derives every member's stream and every semantic provider's
-seed by name, so seeded objects can take other values than in kRandom 4.1.0. The [changelog](CHANGELOG.md) lists the
-change.
+The core starts from kRandom 4.1.0, but a seed does not give kRandom 4.1.0's values wherever a stream is derived
+from a name. Every derived seed passes through a 64-bit finalizer, so that two streams whose names differ only in
+their last character draw independent values: the seed of a child stream (`GeneratorConfig.forChildStream`), and
+so every value that a composite generator takes from a child generator, the seed of a text
+(`GeneratorConfig.Builder.seed(String)`), every `RandomDataGenerator` method and stream, every column and nested
+member of a seeded `Schema`, and every member of a generated object, which object generation also derives by name.
+A generator that draws only from its own seeded `Random`, such as `IntGenerator` or `CityGenerator` with a
+numeric seed, keeps kRandom 4.1.0's values. The [changelog](CHANGELOG.md) lists the change.
 
 A seed fixes random-data-generator's own draws, not the Java runtime under them:
 

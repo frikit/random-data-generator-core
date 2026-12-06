@@ -80,7 +80,7 @@ class ObjectFakerRecipeKeepingRuleTest {
                 .generate();
 
         assertEquals(
-                List.of(Optional.of("rdg-recipe/v3")),
+                List.of(Optional.of("rdg-recipe/v4")),
                 entries.stream()
                         .map(GenerationReportEntry::recipeFormat)
                         .distinct()
@@ -176,7 +176,7 @@ class ObjectFakerRecipeKeepingRuleTest {
         GeneratorConfig config = seeded().build();
         List<String> plainRule = twice(config, faker -> faker.ruleFor("nickname", () -> "X"));
         List<String> keeping = twice(config, faker -> faker.ruleForKeepingRecipe("nickname", () -> "X"));
-        Optional<String> kept = Optional.of("rdg-recipe/v3");
+        Optional<String> kept = Optional.of("rdg-recipe/v4");
         Function<Member, String> dependent = member -> "X";
 
         // Both leave the other members on their named streams; only the recipe tells them apart.

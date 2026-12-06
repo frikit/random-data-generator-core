@@ -116,9 +116,15 @@ Composite value generators such as `PaymentInfoGenerator`, `OrderInfoGenerator`,
 `config.forChildStream(name)`. With a numeric or textual seed, that is a copy whose seed is
 `GenerationRecipe.deriveChildSeed(seed, name)` for a stable per-child stream name, so siblings draw
 from independent streams and the seed still reproduces them: the payment, invoice, and order
-identifiers of one seeded `PaymentInfo` are unrelated, such as `PAY-7DC1F9C37F29`,
-`INV-F852387C7D39`, and `ORD-B9D4F25FCB19` for seed 42. Custom composites follow the same contract by
+identifiers of one seeded `PaymentInfo` are unrelated, such as `PAY-73BC8B6E0CBC`,
+`INV-CB5B20EA2B3F`, and `ORD-826C9A520C89` for seed 42. Custom composites follow the same contract by
 passing `config.forChildStream("childName")` to each child they construct.
+
+The child seed is an FNV-1a 64 hash of the parent seed and the name, passed through the SplitMix64
+finalizer, which spreads every bit of the name over the whole seed. Names that differ only in their last
+character, such as `item1` and `item2` or `x` and `y`, therefore draw values that do not correlate. A
+child's own children derive from the child's seed in the same way, and a textual seed is derived from its
+text the same way, with no parent seed.
 
 An order is placed in the two years before the configured clock's day, and the shipment, invoice and payment
 dates count from the order date, so these records follow the clock as `past(n)` does: fix the clock when a seed
@@ -154,7 +160,7 @@ method's name.
 - **Convenience methods advance their child stream.** `EmailGenerator.generateCompanyEmail()`, the
   `FullNameGenerator` methods with a middle name or initial, and `CurrencyGenerator.generatePriceTag`
   keep one child generator, so each call gives the next value: seed 42 gives
-  `aharris@advancedassociatesco.test`, then `juliagarcia@advancedresourcesltd.test`, from
+  `hpeterson@advancedmanagementcorp.test`, then `aramirez@innovativeresourcesenterprises.test`, from
   `generateCompanyEmail()`. A reseed starts the child again.
 - **Gaussian draws use `StrictMath`.** `NormalDistributionGenerator` draws with the `StrictMath` forms
   of `log`, `sin` and `cos`, which give the same bits everywhere, so a seed gives the same Gaussian
@@ -171,7 +177,7 @@ method's name.
   and your own generators that are not `Seedable`, keep their own source. A caller-owned `Random` or a
   random factory reseeds the same generators, from the sequence the object's members draw from.
 
-A recipe is `rdg-recipe/v3`. It records none of these, because none of them can be turned off. A
+A recipe is `rdg-recipe/v4`. It records none of these, because none of them can be turned off. A
 recipe that carries a setting this release does not read, such as `setting.child-stream-policy`, is
 rejected at replay with `Unsupported recipe setting: child-stream-policy`, rather than replayed with
 other values. `GenerationRecipe.parse` reads lines that end with a line feed or with a carriage return and

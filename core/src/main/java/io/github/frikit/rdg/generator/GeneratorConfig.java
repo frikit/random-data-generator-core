@@ -21,6 +21,7 @@ import io.github.frikit.rdg.generator.user.IdentityDocumentSafetyPolicy;
 import io.github.frikit.rdg.generator.user.nationalid.NationalIdSafetyPolicy;
 import io.github.frikit.rdg.internal.ConfigAccess;
 import io.github.frikit.rdg.internal.ExtensionRegistry;
+import io.github.frikit.rdg.internal.StreamSeeds;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.nio.charset.Charset;
@@ -74,15 +75,14 @@ import org.jspecify.annotations.Nullable;
 public final class GeneratorConfig {
 
     /**
-     * Stable algorithm ID used to derive {@code long} seeds from string seeds.
+     * Stable algorithm ID used to derive {@code long} seeds from string seeds: FNV-1a 64 over the text's UTF-8
+     * bytes, finished by the SplitMix64 finalizer.
      */
-    public static final String STRING_SEED_DERIVATION = "fnv1a64-v1";
+    public static final String STRING_SEED_DERIVATION = "fnv1a64-splitmix64-v1";
 
     public static final int DEFAULT_OBJECT_MAX_DEPTH = 5;
     private static final int DEFAULT_OBJECT_UNIQUENESS_ATTEMPTS = 256;
 
-    private static final long FNV1A_64_OFFSET_BASIS = 0xcbf29ce484222325L;
-    private static final long FNV1A_64_PRIME = 0x100000001b3L;
     private static final GenerationFailureListener NO_FAILURE_LISTENER = diagnostic -> {};
 
     static {
@@ -376,8 +376,10 @@ public final class GeneratorConfig {
      *
      * <p>A configuration with a numeric or textual seed returns a copy whose numeric seed is
      * {@link GenerationRecipe#deriveChildSeed(long, String)} of this seed and {@code streamName}, so
-     * sibling children draw from independent streams that the seed reproduces. Nested composites
-     * derive their own children from the copy in the same way. Without a seed there is
+     * sibling children draw from independent streams that the seed reproduces, even when their names differ
+     * only in their last character. Nested composites derive their own children from the copy, whose seed is
+     * that derived seed, in the same way. The seed this configuration reports, as given to
+     * {@link Builder#seed(long)}, is itself never changed. Without a seed there is
      * nothing to derive from, and this configuration is returned unchanged: each child then takes
      * its own source from {@link #createRandom()}, which is a fresh unseeded {@link Random}, or a
      * fresh {@link SecureRandom} in secure mode, so siblings still draw from independent streams. A
@@ -1097,7 +1099,9 @@ public final class GeneratorConfig {
     }
 
     /**
-     * Derives a stable 64-bit seed from a non-blank string using FNV-1a.
+     * Derives a stable 64-bit seed from a non-blank string: the FNV-1a 64 hash of its UTF-8 bytes, passed once
+     * through the SplitMix64 finalizer, so texts that differ only in their last character, such as {@code run-1}
+     * and {@code run-2}, give seeds whose sequences do not correlate.
      *
      * <p>The algorithm contract is versioned by {@link #STRING_SEED_DERIVATION}
      * and must remain stable for deterministic replay.
@@ -1110,13 +1114,7 @@ public final class GeneratorConfig {
         if (seedText.isBlank()) {
             throw new IllegalArgumentException("seedText must not be blank");
         }
-        long hash = FNV1A_64_OFFSET_BASIS;
-        byte[] bytes = seedText.getBytes(StandardCharsets.UTF_8);
-        for (byte b : bytes) {
-            hash ^= (b & 0xffL);
-            hash *= FNV1A_64_PRIME;
-        }
-        return hash;
+        return StreamSeeds.textSeed(seedText.getBytes(StandardCharsets.UTF_8));
     }
 
     private static OptionalLong effectiveSeed(OptionalLong numericSeed, Optional<String> stringSeed) {

@@ -46,10 +46,17 @@ the [Java]({{ '/java/' | relative_url }}), [Kotlin]({{ '/kotlin/' | relative_url
 
 ## Values and recipes
 
-- Core's generators keep kRandom 4.1.0's values for the same seed and configuration, and so do the JUnit extension,
-  the starter and the Kotest `Arb`s over a generator. Generated objects follow core, which changed some before
-  `1.0.0`; its changelog lists where they differ.
-- A recipe is `rdg-recipe/v3`. A kRandom recipe (`krandom-recipe`) is rejected with a message that says it replays
+- A seed does not give kRandom 4.1.0's values wherever a stream is derived from a name. Every derived seed now
+  passes through a finalizer, so that streams whose names differ only in their last character draw independent
+  values. That moves, for the same seed: every value of a textual seed (`seed(String)`, `@RdgSeed("...")`), every
+  `RandomDataGenerator` method and `streamConfig` stream, every value a composite generator takes from a child
+  generator (names in `FullNameGenerator`, emails, addresses, payment and order records, words and sentences),
+  every column of a seeded `Schema` and every member of a generated object. A generator that draws only from its
+  own numeric seed, such as `IntGenerator` or `CityGenerator`, keeps kRandom 4.1.0's values.
+- Re-pin every test that asserts exact values from one of those: take the new values from a run of the test, as
+  core's changelog describes. Tests that assert properties of the values (a range, a format, uniqueness) need no
+  change.
+- A recipe is `rdg-recipe/v4`. A kRandom recipe (`krandom-recipe`) is rejected with a message that says it replays
   only with the kRandom release that wrote it.
 
 ## The full list

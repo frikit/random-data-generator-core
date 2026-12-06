@@ -6,7 +6,7 @@ unchecked docs/migration/*
 unchecked docs/benchmarks/2.3.0/*
 
 # A recipe format and its version, not a path.
-name rdg-recipe/v3
+name rdg-recipe/v4
 # The pattern of a data provider's class name, with X for the vocabulary.
 name BuiltInXDataProvider
 # The reserved top-level domain that generated domains use by default, in the architecture guide.
