@@ -123,10 +123,10 @@ class RandomDataGeneratorTest {
     @DisplayName("each country-code method draws from its own stream, and countryCodes keeps one country's codes")
     void countryCodesInEachFormat() {
         RandomDataGenerator fake = uk("fixtures");
-        CountryGenerator alpha2 = Generators.ofCountry(fake.streamConfig("krandom.countryCode"));
-        CountryGenerator alpha3 = Generators.ofCountry(fake.streamConfig("krandom.countryCodeAlpha3"));
-        CountryGenerator numeric = Generators.ofCountry(fake.streamConfig("krandom.countryCodeNumeric"));
-        CountryGenerator codes = Generators.ofCountry(fake.streamConfig("krandom.countryCodes"));
+        CountryGenerator alpha2 = Generators.ofCountry(fake.streamConfig("rdg.countryCode"));
+        CountryGenerator alpha3 = Generators.ofCountry(fake.streamConfig("rdg.countryCodeAlpha3"));
+        CountryGenerator numeric = Generators.ofCountry(fake.streamConfig("rdg.countryCodeNumeric"));
+        CountryGenerator codes = Generators.ofCountry(fake.streamConfig("rdg.countryCodes"));
 
         // Interleaved, so a generator shared between two methods would shift the other method's values.
         for (int i = 0; i < 5; i++) {
@@ -144,8 +144,8 @@ class RandomDataGeneratorTest {
     @DisplayName("address types and purposes draw from their own streams, in the session locale")
     void addressTypesAndPurposesFollowTheLocale() {
         RandomDataGenerator fake = RandomDataGenerator.seeded("fixtures", Locale.GERMANY);
-        Generator<String> types = Generators.ofAddressType(fake.streamConfig("krandom.addressType"));
-        Generator<String> purposes = Generators.ofAddressPurpose(fake.streamConfig("krandom.addressPurpose"));
+        Generator<String> types = Generators.ofAddressType(fake.streamConfig("rdg.addressType"));
+        Generator<String> purposes = Generators.ofAddressPurpose(fake.streamConfig("rdg.addressPurpose"));
 
         for (int i = 0; i < 10; i++) {
             assertEquals(types.generate(), fake.addressType());
@@ -157,7 +157,7 @@ class RandomDataGeneratorTest {
     @DisplayName("maritalStatus draws from its own stream, in the session locale")
     void maritalStatusFollowsTheLocale() {
         RandomDataGenerator fake = RandomDataGenerator.seeded("fixtures", Locale.GERMANY);
-        Generator<String> statuses = Generators.ofMaritalStatus(fake.streamConfig("krandom.maritalStatus"));
+        Generator<String> statuses = Generators.ofMaritalStatus(fake.streamConfig("rdg.maritalStatus"));
 
         for (int i = 0; i < 10; i++) {
             assertEquals(statuses.generate(), fake.maritalStatus());
@@ -168,8 +168,8 @@ class RandomDataGeneratorTest {
     @DisplayName("gendered first and middle names share their method's stream and reject a null gender")
     void genderedNamesShareTheirMethodsStream() {
         RandomDataGenerator fake = uk("fixtures");
-        FirstNameGenerator firstNames = Generators.ofFirstName(fake.streamConfig("krandom.firstName"));
-        MiddleNameGenerator middleNames = Generators.ofMiddleName(fake.streamConfig("krandom.middleName"));
+        FirstNameGenerator firstNames = Generators.ofFirstName(fake.streamConfig("rdg.firstName"));
+        MiddleNameGenerator middleNames = Generators.ofMiddleName(fake.streamConfig("rdg.middleName"));
 
         for (int i = 0; i < 5; i++) {
             assertEquals(firstNames.generate(Gender.FEMALE), fake.firstName(Gender.FEMALE));

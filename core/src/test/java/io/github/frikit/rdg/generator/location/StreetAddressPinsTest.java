@@ -38,27 +38,27 @@ class StreetAddressPinsTest {
                 nl-NL street 7389 Molenstraat pad | 9180 Dorpsstraat Plantsoen | 1014 Beatrixstraat erf, Doetinchem, ZH 9596 HQ, Nederland
                 nl-NL info 8101 Julianastraat rng. | 8101 Julianastraat rng., Helmond, DR 9596 HQ, Nederland
                 nl-NL schema [{street=9105 Beatrixstraat dr., info=AddressInfo[address=3893 Dorpsweg stg., Brielle, LI 9259 QY, Nederland, street=3893 Dorpsweg stg., streetNumber=3893, streetName=Dorpsweg, streetSuffix=stg., streetPrefix=, streetUnit=, city=Brielle, state=Limburg, stateAbbr=LI, zip=9259 QY, country=Nederland, countryAbbr=NL]}, {street=3778 Waterstraat gr., info=AddressInfo[address=5320 Dorpsstraat sgl., Zwijndrecht, DR 3876 JQ, Nederland, street=5320 Dorpsstraat sgl., streetNumber=5320, streetName=Dorpsstraat, streetSuffix=sgl., streetPrefix=, streetUnit=, city=Zwijndrecht, state=Drenthe, stateAbbr=DR, zip=3876 JQ, country=Nederland, countryAbbr=NL]}]
-                nl-NL session 2179 Havenstraat brk. | 's-Hertogenbosch | 8411 RE
+                nl-NL session 1415 Molenstraat ln. | Woerden | 7406 YT
                 en-US street 7389 River Park | 9180 Jefferson Grove | 1014 Willow Xing, Reno, NV 89512, United States
                 en-US info 8101 Broadway Grv | 8101 Broadway Grv, Fontana, CA 92335, United States
                 en-US schema [{street=9105 Union Run, info=AddressInfo[address=3893 Cherry Fwy, West Valley City, UT 84118, United States, street=3893 Cherry Fwy, streetNumber=3893, streetName=Cherry, streetSuffix=Fwy, streetPrefix=, streetUnit=, city=West Valley City, state=Utah, stateAbbr=UT, zip=84118, country=United States, countryAbbr=US]}, {street=3778 Grove Pkwy, info=AddressInfo[address=5320 Main Knl, Carlsbad, CA 92010, United States, street=5320 Main Knl, streetNumber=5320, streetName=Main, streetSuffix=Knl, streetPrefix=, streetUnit=, city=Carlsbad, state=California, stateAbbr=CA, zip=92010, country=United States, countryAbbr=US]}]
-                en-US session 2179 Sycamore Pass | New Haven | 38411
+                en-US session 1415 Cedar Spur | Warren | 22406
                 de street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Halle (Saale), Sachsen-Anhalt 06108, Deutschland
                 de info Blumenstr. 8101 | Blumenstr. 8101, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland
                 de schema [{street=Kanthöhe 9105, info=AddressInfo[address=Kirchch. 3893, Salzgitter, Niedersachsen 38226, Deutschland, street=Kirchch. 3893, streetNumber=3893, streetName=Kirch, streetSuffix=Ch., streetPrefix=, streetUnit=, city=Salzgitter, state=Niedersachsen, stateAbbr=, zip=38226, country=Deutschland, countryAbbr=DE]}, {street=Schillerprom. 3778, info=AddressInfo[address=Haupthöhe 5320, Siegen, Nordrhein-Westfalen 57072, Deutschland, street=Haupthöhe 5320, streetNumber=5320, streetName=Haupt, streetSuffix=Höhe, streetPrefix=, streetUnit=, city=Siegen, state=Nordrhein-Westfalen, stateAbbr=, zip=57072, country=Deutschland, countryAbbr=DE]}]
-                de session Eichenstieg 2179 | Landshut | 54725
+                de session Eichengr. 1415 | Marburg | 55826
                 de-DE street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Halle (Saale), Sachsen-Anhalt 06108, Deutschland
                 de-DE info Blumenstr. 8101 | Blumenstr. 8101, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland
                 de-DE schema [{street=Kanthöhe 9105, info=AddressInfo[address=Kirchch. 3893, Salzgitter, Niedersachsen 38226, Deutschland, street=Kirchch. 3893, streetNumber=3893, streetName=Kirch, streetSuffix=Ch., streetPrefix=, streetUnit=, city=Salzgitter, state=Niedersachsen, stateAbbr=, zip=38226, country=Deutschland, countryAbbr=DE]}, {street=Schillerprom. 3778, info=AddressInfo[address=Haupthöhe 5320, Siegen, Nordrhein-Westfalen 57072, Deutschland, street=Haupthöhe 5320, streetNumber=5320, streetName=Haupt, streetSuffix=Höhe, streetPrefix=, streetUnit=, city=Siegen, state=Nordrhein-Westfalen, stateAbbr=, zip=57072, country=Deutschland, countryAbbr=DE]}]
-                de-DE session Eichenstieg 2179 | Landshut | 54725
+                de-DE session Eichengr. 1415 | Marburg | 55826
                 de-AT street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Wuppertal, Hamburg 2617, Österreich
                 de-AT info Blumenstr. 8101 | Blumenstr. 8101, Oldenburg, Rheinland-Pfalz 2617, Österreich
                 de-AT schema [{street=Kanthöhe 9105, info=AddressInfo[address=Kirchch. 3893, Wolfsburg, Brandenburg 7180, Österreich, street=Kirchch. 3893, streetNumber=3893, streetName=Kirch, streetSuffix=Ch., streetPrefix=, streetUnit=, city=Wolfsburg, state=Brandenburg, stateAbbr=, zip=7180, country=Österreich, countryAbbr=AT]}, {street=Schillerprom. 3778, info=AddressInfo[address=Haupthöhe 5320, Zwickau, Niedersachsen 6711, Österreich, street=Haupthöhe 5320, streetNumber=5320, streetName=Haupt, streetSuffix=Höhe, streetPrefix=, streetUnit=, city=Zwickau, state=Niedersachsen, stateAbbr=, zip=6711, country=Österreich, countryAbbr=AT]}]
-                de-AT session Eichenstieg 2179 | Landshut | 5236
+                de-AT session Eichengr. 1415 | Marburg | 8846
                 de-CH street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Wuppertal, Hamburg 2617, Schweiz
                 de-CH info Blumenstr. 8101 | Blumenstr. 8101, Oldenburg, Rheinland-Pfalz 2617, Schweiz
                 de-CH schema [{street=Kanthöhe 9105, info=AddressInfo[address=Kirchch. 3893, Wolfsburg, Brandenburg 7180, Schweiz, street=Kirchch. 3893, streetNumber=3893, streetName=Kirch, streetSuffix=Ch., streetPrefix=, streetUnit=, city=Wolfsburg, state=Brandenburg, stateAbbr=, zip=7180, country=Schweiz, countryAbbr=CH]}, {street=Schillerprom. 3778, info=AddressInfo[address=Haupthöhe 5320, Zwickau, Niedersachsen 6711, Schweiz, street=Haupthöhe 5320, streetNumber=5320, streetName=Haupt, streetSuffix=Höhe, streetPrefix=, streetUnit=, city=Zwickau, state=Niedersachsen, stateAbbr=, zip=6711, country=Schweiz, countryAbbr=CH]}]
-                de-CH session Eichenstieg 2179 | Landshut | 5236
+                de-CH session Eichengr. 1415 | Marburg | 8846
                 """;
 
     @Test

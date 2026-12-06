@@ -61,6 +61,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     `aharris@advancedassociatesco.test` before, `hpeterson@advancedmanagementcorp.test` now.
   - `new ProductInfoGenerator(GeneratorConfig.builder().locale(Locale.US).seed(42L).build()).generate().name()`:
     `Premium Cotton Shoes` before, `Sleek Steel Table` now.
+- **Breaking, before 1.0.0, changes every seeded value of `RandomDataGenerator`:** each method draws from a stream
+  named `rdg.` and its kind of value, such as `rdg.firstName`, instead of `krandom.firstName`, and
+  `RandomDataGenerator.streamConfig` reserves names that start with `rdg.` for the session's own streams. A stream of
+  your own named `krandom.<kind>` no longer repeats a method's values. For example,
+  `RandomDataGenerator.seeded("pins", Locale.US).postalLocality()` gives Richardson, Texas 75081 with the
+  `krandom.` prefix and Virginia Beach, Virginia 23452 now (it gave Pasadena, Texas 77505 before every derived seed
+  was finalized).
 - **Breaking, before 1.0.0:** a recipe is `rdg-recipe/v4`, because the same `v3` recipe would replay with other
   values. A `v3` recipe is rejected with `Unsupported recipe version: v3. This release replays rdg-recipe/v4 recipes
   only`, before its `seed-text`, whose seed has changed, is checked. Record it again with this release.

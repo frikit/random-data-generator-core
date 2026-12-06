@@ -60,36 +60,36 @@ class SeededDefaultsPinsTest {
     static final String VALUES = """
             company emails [hpeterson@advancedmanagementcorp.test, aramirez@innovativeresourcesenterprises.test, stephanie.hill@digitalgroupco.test]
             middle names [Walter Juan Roberts, Brian Eric Hayes, Nancy Ava Jenkins, Daniel S. Garcia, Stella H. Johnson, Noah T. Green]
-            session sebastianthompson@example.org | Dylan Gomez
+            session michael_ross@example.org | Nathan Lee
             de street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Halle (Saale), Sachsen-Anhalt 06108, Deutschland
             de info Blumenstr. 8101 | Blumenstr. 8101, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland
             de schema [{street=Kanthöhe 9105, email=pmartin@example.net}, {street=Schillerprom. 3778, email=svoigt@example.com}]
-            de session Beethovenstieg 9521
+            de session Heideg. 6857
             de object Clara, Tannenring 1882, Goetheanger 6520 | Felix, Tulpenmarkt 1887, Parkanger 2019
             de-DE street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Halle (Saale), Sachsen-Anhalt 06108, Deutschland
             de-DE info Blumenstr. 8101 | Blumenstr. 8101, Mönchengladbach, Nordrhein-Westfalen 41061, Deutschland
             de-DE schema [{street=Kanthöhe 9105, email=pmartin@example.net}, {street=Schillerprom. 3778, email=svoigt@example.com}]
-            de-DE session Beethovenstieg 9521
+            de-DE session Heideg. 6857
             de-DE object Clara, Blumenmarkt 217, Goetheanger 6520 | Felix, Kantufer 7138, Parkanger 2019
             de-AT street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Wuppertal, Hamburg 2617, Österreich
             de-AT info Blumenstr. 8101 | Blumenstr. 8101, Oldenburg, Rheinland-Pfalz 2617, Österreich
             de-AT schema [{street=Kanthöhe 9105, email=pmartin@example.net}, {street=Schillerprom. 3778, email=svoigt@example.com}]
-            de-AT session Beethovenstieg 9521
+            de-AT session Heideg. 6857
             de-AT object Clara, Blumenmarkt 217, Goetheanger 6520 | Felix, Kantufer 7138, Parkanger 2019
             de-CH street Schlossanger 7389 | Rosenstrasse 9180 | Kantgart. 1014, Wuppertal, Hamburg 2617, Schweiz
             de-CH info Blumenstr. 8101 | Blumenstr. 8101, Oldenburg, Rheinland-Pfalz 2617, Schweiz
             de-CH schema [{street=Kanthöhe 9105, email=pmartin@example.net}, {street=Schillerprom. 3778, email=svoigt@example.com}]
-            de-CH session Beethovenstieg 9521
+            de-CH session Heideg. 6857
             de-CH object Clara, Blumenmarkt 217, Goetheanger 6520 | Felix, Kantufer 7138, Parkanger 2019
             nl-NL street 7389 Molenstraat pad | 9180 Dorpsstraat Plantsoen | 1014 Beatrixstraat erf, Doetinchem, ZH 9596 HQ, Nederland
             nl-NL info 8101 Julianastraat rng. | 8101 Julianastraat rng., Helmond, DR 9596 HQ, Nederland
             nl-NL schema [{street=9105 Beatrixstraat dr., email=mheijmans@example.net}, {street=3778 Waterstraat gr., email=wkuiper@example.com}]
-            nl-NL session 9521 Hoofdstraat dr.
+            nl-NL session 6857 Acacialaan prk.
             nl-NL object Emma, 217 Kastanjelaan pad, 6520 Beatrixstraat bn. | Siem, 7138 Esdoornstraat pad, 2019 Dorpsweg pad
             en-US street 7389 River Park | 9180 Jefferson Grove | 1014 Willow Xing, Reno, NV 89512, United States
             en-US info 8101 Broadway Grv | 8101 Broadway Grv, Fontana, CA 92335, United States
             en-US schema [{street=9105 Union Run, email=jhernandez@example.net}, {street=3778 Grove Pkwy, email=ccox@example.com}]
-            en-US session 9521 Church Gln
+            en-US session 6857 Main Dr
             en-US object Rebecca, 217 Washington Pike, 6520 Lake Park | Victor, 7138 Chestnut Way, 2019 Brookside Park
             randomizers 119 643041830 oCDCjRTWrEBUEw
             randomizers -112 -1126867821 hVhubfB

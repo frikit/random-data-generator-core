@@ -65,17 +65,17 @@ class PostalLocalityGeneratorTest {
 
         assertEquals(
                 List.of(
-                        new PostalLocality("Richardson", "Texas", "TX", "75081"),
-                        new PostalLocality("St. Paul", "Minnesota", "MN", "55130"),
-                        new PostalLocality("Potsdam", "Brandenburg", "", "14469")),
+                        new PostalLocality("Virginia Beach", "Virginia", "VA", "23452"),
+                        new PostalLocality("Carlsbad", "California", "CA", "92010"),
+                        new PostalLocality("Regensburg", "Bayern", "", "93019")),
                 List.of(
                         fake.postalLocality(),
                         fake.postalLocality(),
                         RandomDataGenerator.seeded("pins", Locale.GERMANY).postalLocality()));
 
         PostalLocalityGenerator own = new PostalLocalityGenerator(
-                RandomDataGenerator.seeded("pins", Locale.US).streamConfig("krandom.postalLocality"));
-        assertEquals(new PostalLocality("Richardson", "Texas", "TX", "75081"), own.generate());
+                RandomDataGenerator.seeded("pins", Locale.US).streamConfig("rdg.postalLocality"));
+        assertEquals(new PostalLocality("Virginia Beach", "Virginia", "VA", "23452"), own.generate());
     }
 
     @Test

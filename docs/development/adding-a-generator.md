@@ -45,7 +45,7 @@ Brazil's CPF.
      `FACADE_ALIASES` in `FacadeNamespaceParityTest`, which checks each namespace method against the
      facade.
    - A `RandomDataGenerator` method is `kind("x", Generators::ofX)` plus its call. The kind name becomes the
-     generator's child stream name (`krandom.x`), so it must be new and must never change.
+     generator's child stream name (`rdg.x`), so it must be new and must never change.
 4. **Tests.** A `XGeneratorTest` next to the class: behaviour through public API, rejection of bad
    arguments, determinism (the same seed gives the same values, two seeds differ), and every branch,
    because core coverage must stay at 100%. The catalog sweeps (`GeneratorCatalogEnvironmentTest`,

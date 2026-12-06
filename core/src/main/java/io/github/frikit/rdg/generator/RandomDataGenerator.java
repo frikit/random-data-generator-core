@@ -57,7 +57,7 @@ public final class RandomDataGenerator {
 
     // The prefix of each method's stream key, from which its seed is derived. Changing it changes every seeded
     // value of these methods.
-    private static final String KIND_STREAM_PREFIX = "krandom.";
+    private static final String KIND_STREAM_PREFIX = "rdg.";
     private static final Pattern NATIONAL_ID_SEPARATORS = Pattern.compile("[^\\p{L}\\p{N}]");
 
     private final GeneratorConfig config;
@@ -125,8 +125,8 @@ public final class RandomDataGenerator {
      * each draw fresh randomness. Equal names give equal streams, so build each generator once and
      * keep it.
      *
-     * <p>Names that start with {@code krandom.} are the session's own: each method draws from a stream
-     * named {@code krandom.} and its kind of value, such as {@code krandom.firstName} for
+     * <p>Names that start with {@code rdg.} are the session's own: each method draws from a stream
+     * named {@code rdg.} and its kind of value, such as {@code rdg.firstName} for
      * {@link #firstName()}. A stream of your own under such a name repeats a method's values, so
      * pick another name.
      *
