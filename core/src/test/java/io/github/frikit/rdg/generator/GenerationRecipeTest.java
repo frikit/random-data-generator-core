@@ -21,6 +21,7 @@ import io.github.frikit.rdg.generator.network.NetworkSafetyPolicy;
 import io.github.frikit.rdg.generator.object.ObjectConstructionPolicy;
 import io.github.frikit.rdg.generator.user.IdentityDocumentSafetyPolicy;
 import io.github.frikit.rdg.generator.user.nationalid.NationalIdSafetyPolicy;
+import java.lang.module.ModuleDescriptor;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.DateTimeException;
@@ -505,14 +506,29 @@ class GenerationRecipeTest {
     }
 
     @Test
-    @DisplayName("uses manifest metadata when available and a property fallback otherwise")
+    @DisplayName("uses the module version, then manifest metadata, and a property fallback otherwise")
     void resolvesRuntimeLibraryVersion() {
+        ModuleDescriptor versioned = ModuleDescriptor.newModule("io.github.frikit.rdg")
+                .version("3.1.4")
+                .build();
+        ModuleDescriptor unversioned =
+                ModuleDescriptor.newModule("io.github.frikit.rdg").build();
         String original = System.getProperty("rdg.version");
         try {
             System.setProperty("rdg.version", "test-runtime");
-            assertEquals("test-runtime", GenerationRecipe.currentLibraryVersion(null));
-            assertEquals("2.0.0", GenerationRecipe.currentLibraryVersion("2.0.0"));
-            assertFalse(GenerationRecipe.currentLibraryVersion().isBlank());
+            // On the module path: the descriptor names the version and there is no manifest version.
+            assertEquals("3.1.4", GenerationRecipe.currentLibraryVersion(versioned, null));
+            assertEquals("3.1.4", GenerationRecipe.currentLibraryVersion(versioned, "2.0.0"));
+            // A module compiled without a version falls back like a class on the class path.
+            assertEquals("2.0.0", GenerationRecipe.currentLibraryVersion(unversioned, "2.0.0"));
+            assertEquals("test-runtime", GenerationRecipe.currentLibraryVersion(unversioned, null));
+            // On the class path: no module descriptor.
+            assertEquals("2.0.0", GenerationRecipe.currentLibraryVersion(null, "2.0.0"));
+            assertEquals("test-runtime", GenerationRecipe.currentLibraryVersion(null, null));
+            assertEquals("test-runtime", GenerationRecipe.currentLibraryVersion());
+            System.clearProperty("rdg.version");
+            assertEquals("development", GenerationRecipe.currentLibraryVersion(null, null));
+            assertEquals("development", GenerationRecipe.currentLibraryVersion());
         } finally {
             if (original == null) {
                 System.clearProperty("rdg.version");

@@ -10,7 +10,10 @@ verification rejects an artifact whose bytes do not match this reviewed baseline
 
 The main build resolves dependencies from Maven Central only. `mavenLocal()` is available solely
 when a maintainer explicitly supplies `-PuseLocalMaven`; local artifacts must never be used for a
-release. `RepositoriesMode.FAIL_ON_PROJECT_REPOS` prevents a project or plugin from silently adding
+release. `scripts/verify_api_compatibility_check.sh` supplies it, with `-Dmaven.repo.local` set to a
+temporary directory that holds only the baseline it has just published, and runs that one invocation with
+`--dependency-verification lenient`, because the baseline has no reviewed checksum; the script fails if
+any other artifact of the invocation lacks one. `RepositoriesMode.FAIL_ON_PROJECT_REPOS` prevents a project or plugin from silently adding
 another dependency repository. Plugin resolution is limited to the Gradle Plugin Portal and Maven
 Central, and `buildSrc` declares Maven Central explicitly.
 
@@ -21,7 +24,9 @@ because project dependencies do not download a changing external module.
 
 The standalone builds under `examples/` intentionally retain only `mavenLocal()` followed by Maven
 Central: they are consumer simulations that verify the locally published random-data-generator snapshot. They do
-not participate in a release publication.
+not participate in a release publication. The Gradle examples leave `mavenLocal()` out with
+`-PrdgRepository=central`, and the Maven example takes a repository of its own, which is how
+`scripts/verify_examples_central.sh` checks a release against Maven Central alone.
 
 ## Updating verification metadata
 

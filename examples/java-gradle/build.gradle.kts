@@ -25,6 +25,9 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // JavaGradleUsageTest checks that the library reports the version this build resolved. The property is not
+    // rdg.version, which the library itself reads when a jar carries no version.
+    systemProperty("rdg.example.resolvedVersion", rdgVersion.get())
 }
 
 java {

@@ -701,5 +701,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `CreditCardGenerator.isValidLuhn(String)` returned `true` for any digit string whose Luhn sum is a multiple of
   10, such as `"0"` or `"18"`. It now also requires the 12 to 19 digits a card number has, spaces aside, so shorter
   and longer strings are `false`. Every number the generator gives has 13 to 16 digits and still passes.
+- A recipe written by a named-module consumer names the release that wrote it. On the module path
+  `GenerationRecipe.currentLibraryVersion()`, and so the `library-version` line of every recipe, was `development`,
+  because a class of a named module has no manifest version. The module descriptor of the jar now carries the
+  version (`io.github.frikit.rdg@<version>`), and the library reads it there first. On the class path the version
+  comes from the manifest, as before.
+- A named module that requires only `io.github.frikit.rdg` can use the values of `SqlDateGenerator`,
+  `SqlTimeGenerator` and `SqlTimestampGenerator`: the module now declares `requires transitive java.sql`. Calling
+  a method of the returned `java.sql.Date`, `Time` or `Timestamp` did not compile, with "package java.sql is
+  declared in module java.sql, but module … does not read it", unless the consumer required `java.sql` itself.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main

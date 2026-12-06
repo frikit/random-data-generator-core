@@ -70,8 +70,10 @@ and skips itself on an older test Java.
 - **Public API compatibility**: a minor or patch release keeps the public API that
   [VERSIONING.md](VERSIONING.md) defines. `./gradlew checkApiCompatibility` compares the Java jars
   with the `apiBaselineVersion` release on Maven Central using japicmp. Additions pass; a removed or
-  incompatibly changed declaration fails, one line per declaration. `check` and the pre-commit gate
-  run it. To retire API, deprecate it; see
+  incompatibly changed declaration fails, one line per declaration, and so does an export or a
+  `requires transitive` dropped from the module descriptor. `check` and the pre-commit gate
+  run it, and the gate also runs `scripts/verify_api_compatibility_check.sh`, which shows on a baseline
+  of its own that the check reports a break. To retire API, deprecate it; see
   [Public API compatibility](docs/release-runbook.md#public-api-compatibility). While the development
   line is a major `N.0.0-SNAPSHOT`, a break that the major release's plan names is listed, exactly as
   the check prints it, in `<module>/api/accepted-breaks-N.0.txt` in the same pull request, and review

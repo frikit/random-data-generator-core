@@ -9,7 +9,9 @@
 module io.github.frikit.rdg {
     // Optional: constraint-aware generation activates only when the consumer provides the API.
     requires static jakarta.validation;
-    requires java.sql;
+    // Transitive: the SQL date and time generators return java.sql types, which a module that requires
+    // only this one must be able to read.
+    requires transitive java.sql;
     requires org.objenesis;
     requires org.slf4j;
     requires static transitive org.jspecify;

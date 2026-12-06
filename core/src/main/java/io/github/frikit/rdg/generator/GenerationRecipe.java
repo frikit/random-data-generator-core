@@ -14,6 +14,7 @@ import io.github.frikit.rdg.generator.network.NetworkSafetyPolicy;
 import io.github.frikit.rdg.generator.object.ObjectConstructionPolicy;
 import io.github.frikit.rdg.generator.user.IdentityDocumentSafetyPolicy;
 import io.github.frikit.rdg.generator.user.nationalid.NationalIdSafetyPolicy;
+import java.lang.module.ModuleDescriptor;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.Charset;
@@ -231,18 +232,25 @@ public final class GenerationRecipe {
     /**
      * Returns the current runtime library version when it is known.
      *
-     * <p>Published jars expose their version through the manifest. Test and IDE classpaths may
-     * supply {@code rdg.version}; the final fallback deliberately identifies that development
-     * metadata is unavailable rather than claiming a release version.
+     * <p>A published jar carries its version twice: in its module descriptor, which is read when the
+     * library runs as the named module {@code io.github.frikit.rdg}, and in its manifest, which is read
+     * when it runs on the class path. Test and IDE classpaths may supply {@code rdg.version}; the final
+     * fallback deliberately identifies that development metadata is unavailable rather than claiming a
+     * release version.
      *
      * @return runtime library version label
      */
     public static String currentLibraryVersion() {
-        Package packageInfo = GenerationRecipe.class.getPackage();
-        return currentLibraryVersion(packageInfo.getImplementationVersion());
+        return currentLibraryVersion(
+                GenerationRecipe.class.getModule().getDescriptor(),
+                GenerationRecipe.class.getPackage().getImplementationVersion());
     }
 
-    static String currentLibraryVersion(String manifestVersion) {
+    // A class of a named module has no manifest version, and one on the class path has no module descriptor.
+    static String currentLibraryVersion(@Nullable ModuleDescriptor module, @Nullable String manifestVersion) {
+        if (module != null && module.rawVersion().isPresent()) {
+            return module.rawVersion().get();
+        }
         return manifestVersion != null ? manifestVersion : System.getProperty("rdg.version", "development");
     }
 

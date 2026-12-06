@@ -30,7 +30,7 @@ DEVELOPMENT_VERSION="$(awk -F= '$1 == "developmentVersion" { print substr($0, in
 "${REPO_ROOT}/gradlew" :core:jar --quiet
 
 # Select the jar for the current development version; build/libs can hold stale release jars.
-CORE_JAR="${REPO_ROOT}/core/build/libs/core-${DEVELOPMENT_VERSION}.jar"
+CORE_JAR="${REPO_ROOT}/core/build/libs/random-data-generator-core-${DEVELOPMENT_VERSION}.jar"
 if [[ -z "${DEVELOPMENT_VERSION}" || ! -f "${CORE_JAR}" ]]; then
     echo "Native-image smoke check failed: core jar was not produced at ${CORE_JAR}." >&2
     exit 1

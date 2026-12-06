@@ -9,7 +9,11 @@ val rdgVersion =
         .orElse("1.0.0-SNAPSHOT")
 
 repositories {
-    mavenLocal()
+    // -PrdgRepository=central leaves Maven local out, so a released version comes from Maven Central only
+    // (scripts/verify_examples_central.sh).
+    if (providers.gradleProperty("rdgRepository").orNull != "central") {
+        mavenLocal()
+    }
     mavenCentral()
 }
 
@@ -27,4 +31,9 @@ java {
 application {
     mainModule.set("io.github.frikit.rdg.examples.jpms.open")
     mainClass.set("io.github.frikit.rdg.examples.jpms.openconsumer.OpenConsumer")
+}
+
+// The consumer checks that the module reports the version this build resolved.
+tasks.named<JavaExec>("run") {
+    args(rdgVersion.get())
 }
