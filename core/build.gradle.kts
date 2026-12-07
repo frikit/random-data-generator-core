@@ -192,6 +192,9 @@ pitest {
     outputFormats.set(setOf("HTML", "XML"))
     timestampedReports.set(false)
     threads.set(1)
+    // Each minion JVM gets a fixed heap, as the tests do, rather than a quarter of the machine's memory: a mutant
+    // that allocates without end then stops at the cap instead of filling the machine's memory and swap.
+    jvmArgs.set(listOf("-Xmx1g"))
     // The measured score is 92% (November 2026); the floor stays a little under it.
     mutationThreshold.set(90)
     coverageThreshold.set(98)
