@@ -160,12 +160,14 @@ everything:
 
 1. In a minor release, deprecate it with `@Deprecated` and Javadoc that names the replacement, and list
    the deprecation in the changelog.
-2. Remove it only in a major release. While `developmentVersion` is a major `N.0.0-SNAPSHOT`, every
-   break that the release plan names goes into `<module>/api/accepted-breaks-N.0.txt`, exactly as the
-   check prints it, in the same pull request. An unlisted break fails, and so does a listed break that
-   no longer occurs. The [release runbook](../release-runbook.md#accepted-breaks) describes the files and
-   how they are deleted after the release.
-3. List the removal under `### Removed` in the changelog, and update the migration guide for that major
+2. Remove it only in a major release, or before 1.0.0 in a `0.N` minor release. While `developmentVersion`
+   is a major `N.0.0-SNAPSHOT`, every break that the release plan names goes into
+   `<module>/api/accepted-breaks-N.0.txt`, and while it is a `0.N.0-SNAPSHOT`, into
+   `<module>/api/accepted-breaks-0.N.txt`, exactly as the check prints it, in the same pull request. An
+   unlisted break fails, and so does a listed break that no longer occurs. The
+   [release runbook](../release-runbook.md#accepted-breaks) describes the files and how they are deleted
+   after the release.
+3. List the removal under `### Removed` in the changelog, and update the migration guide for that
    release under `docs/migration/`.
 
 ## Changelog

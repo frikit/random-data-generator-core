@@ -181,13 +181,14 @@ fi
 
 # The check above compares nothing before the first release, and afterwards never meets a break. This runs it
 # against a baseline published to a temporary repository: once unchanged, once with a class and a
-# `requires transitive` that the build lacks.
+# `requires transitive` that the build lacks, and then with the accepted-breaks files of 0.N, major, patch and
+# minor development lines.
 if [ "${FAST}" = true ]; then
     skip "self-test of the public API check"
 else
     step "Verify that the public API check resolves a published baseline and reports a break"
     if bash "${REPO_ROOT}/scripts/verify_api_compatibility_check.sh"; then
-        ok "The public API check accepts an unchanged API and reports a removed class and a lost 'requires transitive'"
+        ok "The public API check accepts an unchanged API, reports a removed class and a lost 'requires transitive', and accepts only the listed breaks of a 0.N or major line"
     else
         fail "The public API check does not work against a published baseline — see the output above"
         exit 1

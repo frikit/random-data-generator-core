@@ -75,9 +75,10 @@ and skips itself on an older test Java.
   run it, and the gate also runs `scripts/verify_api_compatibility_check.sh`, which shows on a baseline
   of its own that the check reports a break. To retire API, deprecate it; see
   [Public API compatibility](docs/release-runbook.md#public-api-compatibility). While the development
-  line is a major `N.0.0-SNAPSHOT`, a break that the major release's plan names is listed, exactly as
-  the check prints it, in `<module>/api/accepted-breaks-N.0.txt` in the same pull request, and review
-  approves each entry; see [Accepted breaks](docs/release-runbook.md#accepted-breaks).
+  line is a major `N.0.0-SNAPSHOT`, or before 1.0.0 a `0.N.0-SNAPSHOT`, a break that the release's plan
+  names is listed, exactly as the check prints it, in `<module>/api/accepted-breaks-N.0.txt` or
+  `<module>/api/accepted-breaks-0.N.txt` in the same pull request, and review approves each entry; see
+  [Accepted breaks](docs/release-runbook.md#accepted-breaks).
 - **Module boundaries**: `scripts/verify_module_boundaries.sh` requires a unique JPMS module name
   for every published jar and rejects packages split across published jars.
 - **Release SBOMs**: `./gradlew verifyReleaseSboms` generates and validates the CycloneDX JSON and XML
