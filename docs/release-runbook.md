@@ -34,11 +34,14 @@ workflow can deploy `docs-site/`. Open the site before the first release.
 
 ## Cutting a release
 
-1. **Decide the version.** SemVer, as [VERSIONING.md](../VERSIONING.md) defines it: a major release
-   for removed or incompatibly changed public API, a minor release for compatible additions, and a
-   patch release for fixes only; for example `1.1.0`. Confirm the `[Unreleased]` section in
-   `CHANGELOG.md` is final. A minor or patch release needs a passing
-   `./gradlew checkApiCompatibility`; see [Public API compatibility](#public-api-compatibility).
+1. **Decide the version,** as [VERSIONING.md](../VERSIONING.md) defines it. The first release is `0.1.0`.
+   Before 1.0.0, a minor release, such as `0.2.0`, for new features and for removed or incompatibly changed
+   public API or changed seeded output, and a patch release, such as `0.1.1`, for fixes only. From 1.0.0,
+   SemVer: a major release for removed or incompatibly changed public API, a minor release for compatible
+   additions, and a patch release for fixes only; for example `1.1.0`. Confirm the `[Unreleased]` section in
+   `CHANGELOG.md` is final. Every release needs a passing `./gradlew checkApiCompatibility`, which lets a
+   major release, or before 1.0.0 a minor one, break only what its accepted-breaks file lists; see
+   [Public API compatibility](#public-api-compatibility).
 2. **Land any last commits on `main`.** Run `./scripts/pre_commit_check.sh`
    and `./scripts/verify_examples_local.sh` locally; both must pass. The pre-commit report must show
    zero missed instructions, lines, branches, complexity points, methods, and classes under the
@@ -101,8 +104,8 @@ workflow can deploy `docs-site/`. Open the site before the first release.
 
 ## Public API compatibility
 
-[VERSIONING.md](../VERSIONING.md) defines the public API, and a minor or patch release keeps all of
-it. `./gradlew checkApiCompatibility --continue` compares every published jar with the release that
+[VERSIONING.md](../VERSIONING.md) defines the public API, and a patch release, and from 1.0.0 a minor
+release, keeps all of it. `./gradlew checkApiCompatibility --continue` compares every published jar with the release that
 `apiBaselineVersion` in `gradle.properties` names. `check`, the pre-commit gate, the CI job
 **Public API Compatibility**, the release rehearsal, and the release workflow run it. During a major
 line, or a `0.N` line before 1.0.0, each module's reviewed list of the release's intended breaks is
@@ -137,21 +140,22 @@ compared with itself makes none of them.
 A failure names each broken declaration on its own line:
 
 ```text
-random-data-generator-core breaks the 1.0.0 public API (3 incompatible changes):
+random-data-generator-core breaks the 0.1.0 public API (3 incompatible changes):
   java.sql: no longer required transitively by module io.github.frikit.rdg
   io.github.frikit.rdg.generator.color.ColorGenerator#generateColorName(): METHOD_RETURN_TYPE_CHANGED (breaks binary and source)
   io.github.frikit.rdg.generator.color.ColorGenerator#generateSafeColorName(): METHOD_REMOVED (breaks binary and source)
 ```
 
 During a major line or a `0.N` line, the first line of a failure also names the module's accepted-breaks file, as in
-`random-data-generator-core breaks the 1.2.0 public API (1 incompatible change not listed in core/api/accepted-breaks-2.0.txt):`,
+`random-data-generator-core breaks the 0.1.2 public API (1 incompatible change not listed in core/api/accepted-breaks-0.2.txt):`,
 and the failure ends with how to list a break that the plan names.
 
 What to do:
 
 - **An addition** passes; list it under Added in the changelog. A method added to an interface or
   abstract class that users implement needs a default implementation, or the check reports it.
-- **A deprecation** is how a minor release retires API. Keep the declaration, mark it `@Deprecated`
+- **A deprecation** is how a minor release retires API from 1.0.0 on; before 1.0.0 a `0.N` minor release
+  may also remove it outright, as the next item describes. Keep the declaration, mark it `@Deprecated`
   with a `@deprecated` Javadoc tag that names the replacement, add the replacement, and list
   the deprecation under Deprecated in the changelog. The check passes, because deprecating changes no
   signature.
@@ -167,7 +171,8 @@ The check does not cover:
 - JSpecify nullness, such as a `@Nullable` added to a return type or a type
   parameter bound widened from `Object` to `@Nullable Object`. japicmp does not see a type-use
   annotation, yet Kotlin and NullAway read them, and [VERSIONING.md](../VERSIONING.md) makes a widened
-  class type-parameter bound a major-only change. The tests in `core/src/nullnessTest/java` cover some
+  class type-parameter bound a change that only a major release, or before 1.0.0 a `0.N` minor release,
+  makes. The tests in `core/src/nullnessTest/java` cover some
   of them; review such changes by hand, with a Kotlin compile probe for what Kotlin callers see.
 - Behavior: seeded output, the recipe format (`rdg-recipe/v4`), and the `fnv1a64-splitmix64-v1`
   derivation stay with
@@ -206,7 +211,7 @@ that the file lists:
 A pass names the accepted breaks:
 
 ```text
-random-data-generator-core: compatible with the 1.2.0 public API (0 additions; 1 accepted break in core/api/accepted-breaks-2.0.txt).
+random-data-generator-core: compatible with the 0.1.2 public API (0 additions; 1 accepted break in core/api/accepted-breaks-0.2.txt).
 ```
 
 To add an entry:
@@ -325,7 +330,7 @@ and names the sentence or the file that is still missing.
    | File | Before the first release | From the first release on |
    | --- | --- | --- |
    | `README.md` | No version is released yet; the first release will be `<version>`. | The latest released version is `<version>`. |
-   | `VERSIONING.md` | No stable release exists yet; the first will be `<version>`. | The latest stable release is `<version>`. |
+   | `VERSIONING.md` | No version is released yet; the first release will be `<version>`. | The latest release is `<version>`. |
    | `docs-site/getting-started.md` | The first version will be `<version>`. | The current version is `<version>`. |
    | `docs-site/index.md` | No version is released yet; the first will be `<version>` | The latest release is `<version>` |
 

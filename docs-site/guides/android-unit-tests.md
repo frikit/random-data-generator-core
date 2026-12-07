@@ -58,7 +58,7 @@ kotlin {
 }
 
 dependencies {
-    testImplementation("io.github.frikit:random-data-generator-core:1.0.0")
+    testImplementation("io.github.frikit:random-data-generator-core:0.1.0")
     testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:$rdgKotlinVersion")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.mockito:mockito-core:5.24.0")

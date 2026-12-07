@@ -67,7 +67,7 @@ and skips itself on an older test Java.
   call the public API as null-marked consumer code does, so a test there fails to compile when the API
   stops accepting what such code passes it, such as a nullable type argument. The other test sources
   are not checked.
-- **Public API compatibility**: a minor or patch release keeps the public API that
+- **Public API compatibility**: a patch release, and from 1.0.0 a minor release, keeps the public API that
   [VERSIONING.md](VERSIONING.md) defines. `./gradlew checkApiCompatibility` compares the Java jars
   with the `apiBaselineVersion` release on Maven Central using japicmp. Additions pass; a removed or
   incompatibly changed declaration fails, one line per declaration, and so does an export or a
