@@ -43,6 +43,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   is in the [kRandom changelog](https://github.com/frikit/krandom/blob/main/CHANGELOG.md). It is published as
   `io.github.frikit:random-data-generator-core` and `io.github.frikit:random-data-generator-bom`, and its Java
   package and JPMS module are `io.github.frikit.rdg` instead of `io.github.frikit.krandom`.
+- The first release is 0.1.0, not 1.0.0: [VERSIONING.md](VERSIONING.md) describes what a 0.x release promises. A
+  minor release before 1.0.0, such as 0.2.0, may remove or change public API incompatibly and may change seeded
+  output, and this changelog lists each such change; a patch release, such as 0.1.1, only fixes bugs. Semantic
+  Versioning applies from 1.0.0.
 - Renamed types: `Krandom` is `RandomDataGenerator`, and the extension types `KRandomModule` and
   `KRandomModuleContext` are `ExtensionModule` and `ExtensionModuleContext`. `KRandomExtensionRegistry` has no
   public counterpart (see `GeneratorConfig.getExtensionRegistry` under Removed).

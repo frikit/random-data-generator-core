@@ -36,8 +36,8 @@ from the kRandom 4.1.0 code under new coordinates and a new package, `io.github.
 
 ## Current status
 
-- No version is released yet; the first release will be `1.0.0`. Until then the API and seeded output may change;
-  current repository development line: `1.0.0-SNAPSHOT`.
+- No version is released yet; the first release will be `0.1.0`. Until then the API and seeded output may change;
+  current repository development line: `0.1.0-SNAPSHOT`.
 - Every published module runs on Java 17 or later; building the repository needs JDK 21 or later.
 - CI runs the tests on Java 17, Java 21 and Java 25, with separate GraalVM native-image and critical-path mutation
   jobs.
@@ -197,7 +197,7 @@ publish locally with `./gradlew publishToMavenLocal -PreleaseVersion=<version>`.
 
 ```kotlin
 dependencies {
-    implementation("io.github.frikit:random-data-generator-core:1.0.0")
+    implementation("io.github.frikit:random-data-generator-core:0.1.0")
 }
 ```
 
@@ -205,7 +205,7 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation 'io.github.frikit:random-data-generator-core:1.0.0'
+    implementation 'io.github.frikit:random-data-generator-core:0.1.0'
 }
 ```
 
@@ -213,7 +213,7 @@ dependencies {
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.frikit:random-data-generator-bom:1.0.0"))
+    implementation(platform("io.github.frikit:random-data-generator-bom:0.1.0"))
     implementation("io.github.frikit:random-data-generator-core")
 }
 ```
@@ -224,7 +224,7 @@ dependencies {
 <dependency>
   <groupId>io.github.frikit</groupId>
   <artifactId>random-data-generator-core</artifactId>
-  <version>1.0.0</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -246,8 +246,11 @@ Three more repositories hold showcases, small projects that use the library the 
 
 ## Versioning
 
-random-data-generator follows Semantic Versioning from its first release: only a major release removes or breaks
-public API, and minor and patch releases keep seeded output the same unless a fix restores a documented contract.
+The first release is 0.1.0. Before 1.0.0, a minor release, such as 0.2.0, may remove or change public API
+incompatibly and may change seeded output, and the changelog lists each such change; a patch release, such as
+0.1.1, only fixes bugs. From 1.0.0, random-data-generator follows Semantic Versioning: only a major release removes
+or breaks public API, and minor and patch releases keep seeded output the same unless a fix restores a documented
+contract.
 [VERSIONING.md](VERSIONING.md) defines the public API, the deprecation rule, the determinism contract, and the
 platform requirements; check the [changelog](CHANGELOG.md) before upgrading.
 

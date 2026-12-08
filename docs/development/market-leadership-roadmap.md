@@ -2,7 +2,7 @@
 
 **Reviewed:** 2026-09-24
 **Status:** Active
-**Stable release:** none yet; the first is `1.0.0`
+**Release:** none yet; the first is `0.1.0`, and the stable line starts at `1.0.0`
 **Development line:** read `developmentVersion` in `gradle.properties`
 
 random-data-generator should compete on trustworthy fixture generation, not on raw provider count. The durable
@@ -44,9 +44,10 @@ with current random-data-generator guidance.
 
 ## Ordered priorities
 
-random-data-generator follows Semantic Versioning ([VERSIONING.md](../../VERSIONING.md)). From 1.0.0, a priority
-that removes API, changes it incompatibly, or changes existing seeded output beyond a contract fix
-waits for a major release, and deprecates the API it replaces first.
+random-data-generator follows Semantic Versioning from 1.0.0, and before it releases 0.x versions
+([VERSIONING.md](../../VERSIONING.md)). A priority that removes API, changes it incompatibly, or changes existing
+seeded output beyond a contract fix waits for a minor release before 1.0.0, such as 0.2.0, and the changelog lists
+the change; from 1.0.0 it waits for a major release, and deprecates the API it replaces first.
 
 ### P1 — Fixture control and diagnosis
 

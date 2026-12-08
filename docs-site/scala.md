@@ -11,7 +11,7 @@ Scala code can call `random-data-generator-core` directly. The
 which also lets object generation build case classes, and ScalaTest and MUnit integrations that give each test a seed
 and report it on failure.
 
-No version is released yet; the first of each module will be `1.0.0`. Every module is compiled with Scala 3.3, the LTS
+No version is released yet; the first of each module will be `0.1.0`. Every module is compiled with Scala 3.3, the LTS
 line that newer Scala 3 compilers read, for Java 17, and runs on Java 17 or later.
 
 ## Modules
@@ -22,24 +22,24 @@ line that newer Scala 3 compilers read, for Java 17, and runs on Java 17 or late
 | `random-data-generator-scalatest_3` | `RdgSuite`, a session per test of a synchronous ScalaTest suite, with the seed and replay commands printed on failure |
 | `random-data-generator-munit_3` | `RdgSuite` for MUnit's `FunSuite`, with the same contract |
 
-These modules version on their own; this page names their version. Each brings `random-data-generator-core`; the 1.x
-line depends on core 1.x. The ScalaTest module brings `scalatest-core` and the MUnit module `munit`, at the versions
+These modules version on their own; this page names their version. Each brings `random-data-generator-core`; the 0.1.x
+line depends on core 0.1.x. The ScalaTest module brings `scalatest-core` and the MUnit module `munit`, at the versions
 they are built and tested with. No bill of materials covers these modules, so declare each module's version.
 
 sbt:
 
 ```scala
 libraryDependencies ++= Seq(
-  "io.github.frikit" %% "random-data-generator-scala" % "1.0.0" % Test,
-  "io.github.frikit" %% "random-data-generator-scalatest" % "1.0.0" % Test, // or:
-  "io.github.frikit" %% "random-data-generator-munit" % "1.0.0" % Test
+  "io.github.frikit" %% "random-data-generator-scala" % "0.1.0" % Test,
+  "io.github.frikit" %% "random-data-generator-scalatest" % "0.1.0" % Test, // or:
+  "io.github.frikit" %% "random-data-generator-munit" % "0.1.0" % Test
 )
 ```
 
 Mill:
 
 ```scala
-def mvnDeps = Seq(mvn"io.github.frikit::random-data-generator-scala:1.0.0")
+def mvnDeps = Seq(mvn"io.github.frikit::random-data-generator-scala:0.1.0")
 ```
 
 Releases: [random-data-generator-scala releases](https://github.com/frikit/random-data-generator-scala/releases).

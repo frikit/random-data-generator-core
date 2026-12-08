@@ -10,10 +10,11 @@ random-data-generator continues kRandom (`io.github.frikit:krandom-*`), which is
 Maven Central and on [GitHub](https://github.com/frikit/krandom). This page is for its users. For k-random
 (`io.github.k-random`), another library, see [Migration from k-random]({{ '/guides/k-random-migration/' | relative_url }}).
 
-The code starts from kRandom 4.1.0, under new coordinates, a new package and new names. Until each repository's
-`1.0.0`, its API and seeded output may change; from `1.0.0` the same seed and configuration give the same values
-within a major line, but for a fix of output that breaks a documented contract, which the changelog lists, and the
-public API stays compatible within it, as kRandom promised.
+The code starts from kRandom 4.1.0, under new coordinates, a new package and new names. Each repository's first
+release is `0.1.0`. Before `1.0.0`, a minor release may change its API and seeded output, and the changelog lists
+each such change; a patch release only fixes bugs. From `1.0.0` the same seed and configuration
+give the same values within a major line, but for a fix of output that breaks a documented contract, which the
+changelog lists, and the public API stays compatible within it, as kRandom promised.
 
 ## Artifacts
 
