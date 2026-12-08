@@ -30,7 +30,9 @@ test of the core is a plain JUnit test that loops over cases from a fixed-seed `
 - **PIT** runs on a list of critical classes and tests (`pitest { targetClasses / targetTests }` in
   `core/build.gradle.kts`) with mutation-score and line-coverage thresholds. A new class on a
   deterministic, safety or schema path belongs in `targetClasses`, and a new test class that should kill
-  its mutants belongs in `targetTests`; otherwise PIT does not run it.
+  its mutants belongs in `targetTests`; otherwise PIT does not run it. Each PIT minion runs with a 1 GB heap
+  (`jvmArgs`), so a mutant that allocates without end fails with a memory error, which PIT counts as killed, as it
+  counts a mutant that times out.
 
 ## Test patterns to reuse
 
