@@ -51,7 +51,7 @@ afterEvaluate {
 
     if (componentName != "javaPlatform") {
         // build/libs holds the jars under the file names Maven Central serves, since a GitHub release
-        // attaches them from there; Gradle's default would name them after the project ("core-1.0.0.jar").
+        // attaches them from there; Gradle's default would name them after the project ("core-0.1.0.jar").
         extensions.configure<BasePluginExtension> {
             archivesName.set("random-data-generator-${project.name}")
         }

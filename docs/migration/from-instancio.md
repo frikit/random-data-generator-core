@@ -18,7 +18,7 @@ are tracked in the [`product roadmap`](../development/market-leadership-roadmap.
 
 ```kotlin
 dependencies {
-    testImplementation("io.github.frikit:random-data-generator-core:1.0.0")
+    testImplementation("io.github.frikit:random-data-generator-core:0.1.0")
     // optional, from random-data-generator-java, which versions on its own; the Java page of the docs site
     // (docs-site/java.md) names the version that rdgJavaVersion stands for:
     // testImplementation("io.github.frikit:random-data-generator-junit:$rdgJavaVersion")

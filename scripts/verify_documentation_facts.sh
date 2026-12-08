@@ -180,7 +180,7 @@ grep -Fq '98% mutated-class line coverage' "${REPO_ROOT}/CONTRIBUTING.md" || fai
 # the post-release commit, which is the one that changes them.
 if [[ -n "${LATEST_GA_VERSION}" ]]; then
     require_sentence README.md "The latest released version is \`${LATEST_GA_VERSION}\`"
-    require_sentence VERSIONING.md "The latest stable release is \`${LATEST_GA_VERSION}\`"
+    require_sentence VERSIONING.md "The latest release is \`${LATEST_GA_VERSION}\`"
     require_sentence docs-site/getting-started.md "The current version is \`${LATEST_GA_VERSION}\`"
     require_sentence docs-site/index.md "The latest release is \`${LATEST_GA_VERSION}\`"
     # What the same files say before the first release is false once a version is released.
@@ -191,14 +191,14 @@ if [[ -n "${LATEST_GA_VERSION}" ]]; then
 README.md|No version is released yet
 README.md|Will be published to Maven Central
 README.md|coming first release
-VERSIONING.md|No stable release exists yet
+VERSIONING.md|No version is released yet
 docs-site/getting-started.md|The first version will be
 docs-site/index.md|No version is released yet
 docs-site/index.md|with the first release
 PHRASES
 else
     require_sentence README.md "No version is released yet; the first release will be \`${DOCUMENTED_VERSION}\`"
-    require_sentence VERSIONING.md "No stable release exists yet; the first will be \`${DOCUMENTED_VERSION}\`"
+    require_sentence VERSIONING.md "No version is released yet; the first release will be \`${DOCUMENTED_VERSION}\`"
     require_sentence docs-site/getting-started.md "The first version will be \`${DOCUMENTED_VERSION}\`"
     require_sentence docs-site/index.md "No version is released yet; the first will be \`${DOCUMENTED_VERSION}\`"
 fi
@@ -250,16 +250,19 @@ PYTHON
 )"
 [[ -z "${STALE_COORDINATES}" ]] || fail "documentation names coordinates other than ${DOCUMENTED_VERSION}: ${STALE_COORDINATES}"
 
-# The site documents random-data-generator, whose first release is 1.0.0; kRandom's history, whose versions run from
+# The site documents random-data-generator, whose first release is 0.1.0; kRandom's history, whose versions run from
 # 1.x to 4.1.0, would read as releases of this library. So every version on a site page fails unless it is allowed:
 # a version-like token (N.N.N, N.N.x, N.x, N.N+), and N.N after a word that dates a change ("From 3.2", "in 3.x"),
-# anywhere and across line ends, unless it is the documented version or a released one (at most latestGaVersion),
-# part of a coordinate, URL, timestamp or tag (after ':', '/' or '>'), or follows a third-party name or "kRandom"
-# that starts a word (not the end of an artifact name), as on from-krandom.md, which names kRandom's versions.
+# anywhere and across line ends, unless it is the documented version or its release line, a released one (at most
+# latestGaVersion), part of a coordinate, URL, timestamp or tag (after ':', '/' or '>'), or follows a third-party
+# name or "kRandom" that starts a word (not the end of an artifact name), as on from-krandom.md, which names
+# kRandom's versions. Before 1.0.0 is released, 1.0.0 itself is allowed too: VERSIONING.md names it as the version
+# from which Semantic Versioning applies, and the site says so ("from `1.0.0`"). A release line is N.x from 1.0.0
+# and 0.N.x before it ("the 0.1.x line depends on core 0.1.x").
 #
 # The modules of the java, kotlin and scala repositories version on their own, so a language page (java.md,
-# kotlin.md, scala.md) may also name the version of its own modules and that version's major line, whether core has
-# released that number or not. That version is the one the page declares for its modules: in the rdgJavaVersion,
+# kotlin.md, scala.md) may also name the version of its own modules and that version's release line, whether core
+# has released that number or not. That version is the one the page declares for its modules: in the rdgJavaVersion,
 # rdgKotlinVersion or rdgScalaVersion variable, a coordinate, a Maven <version> or an sbt dependency. This
 # repository cannot look the version up, so it checks that the page declares one version and not two.
 VERSION_NOTES="$(python3 -I - "${DOCUMENTED_VERSION}" "${LATEST_GA_VERSION}" "${REPO_ROOT}/docs-site" <<'PYTHON'
@@ -282,13 +285,20 @@ third_party = re.compile(
     r"(?i)(?<![\w-])(?:Kotlin(?: Gradle plugin)?|kotlin-stdlib\x60?|Android Gradle plugin|JDK|Java|JMH|Spring Boot|"
     r"Jackson|Jupiter|JUnit|JavaFaker|OpenAPI|XML|Mockito|Gradle|Scala|sbt|Mill|MUnit|ScalaTest|GraalVM|Kotest|kRandom)"
     r"\s+\x60?$")
+def release_line(version):
+    # A major line from 1.0.0 ("1.x"), a 0.N line before it ("0.1.x").
+    parts = version.split(".")
+    return ".".join(parts[:2]) + ".x" if parts[0] == "0" else parts[0] + ".x"
 def released(found, own):
     plain = found.rstrip("+")
-    # The documented version, and its major line ("the 1.x line depends on core 1.x"); on a language page also the
-    # version of its modules, without a pre-release suffix, and its major line.
+    # The documented version, and its release line ("the 0.1.x line depends on core 0.1.x"); on a language page also
+    # the version of its modules, without a pre-release suffix, and its release line.
     for version in filter(None, (documented, own.split("-")[0])):
-        if plain in (version, version.split(".")[0] + ".x"):
+        if plain in (version, release_line(version)):
             return True
+    # 1.0.0, from which Semantic Versioning applies, while no release has reached it.
+    if found == "1.0.0" and (not latest or latest.startswith("0.")):
+        return True
     if not latest or plain.endswith("x"):
         return False
     return tuple(map(int, plain.split("."))) <= tuple(map(int, latest.split(".")))

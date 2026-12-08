@@ -10,7 +10,7 @@ Kotlin code can call `random-data-generator-core` directly. The
 [random-data-generator-kotlin](https://github.com/frikit/random-data-generator-kotlin) repository adds a Kotlin DSL
 and Kotest extensions.
 
-No version is released yet; the first of each module will be `1.0.0`. Every module runs on Java 17 or later and is
+No version is released yet; the first of each module will be `0.1.0`. Every module runs on Java 17 or later and is
 compiled for JVM target 17 and Kotlin 2.2, so a Kotlin 2.1 or later compiler reads it.
 
 ## Modules
@@ -21,12 +21,12 @@ compiled for JVM target 17 and Kotlin 2.2, so a Kotlin 2.1 or later compiler rea
 | `random-data-generator-kotest-extensions` | `rdgArb`, `rdgReplayObjectArb` and range `Arb`s that replay from the Kotest seed, and `checkAllWithRecipe`, which adds the configuration's recipe to a failure |
 
 These modules version on their own; this page names their version, and the guides refer to it as
-`rdgKotlinVersion`. Each brings `random-data-generator-core`; the 1.x line depends on core 1.x. The Kotest module also
+`rdgKotlinVersion`. Each brings `random-data-generator-core`; the 0.1.x line depends on core 0.1.x. The Kotest module also
 brings `kotest-property` at the Kotest version it is built and tested with; keep your other Kotest modules on that
 version. No bill of materials covers these modules, so declare each module's version.
 
 ```kotlin
-val rdgKotlinVersion = "1.0.0"
+val rdgKotlinVersion = "0.1.0"
 
 dependencies {
     testImplementation("io.github.frikit:random-data-generator-kotlin-dsl:$rdgKotlinVersion")
@@ -38,7 +38,7 @@ dependencies {
 <dependency>
   <groupId>io.github.frikit</groupId>
   <artifactId>random-data-generator-kotlin-dsl</artifactId>
-  <version>1.0.0</version>
+  <version>0.1.0</version>
   <scope>test</scope>
 </dependency>
 ```

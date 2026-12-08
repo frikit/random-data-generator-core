@@ -8,7 +8,7 @@
     <version>0.1.0</version>
 
     <properties>
-        <rdg.version>1.0.0-SNAPSHOT</rdg.version>
+        <rdg.version>0.1.0-SNAPSHOT</rdg.version>
         <maven.compiler.release>21</maven.compiler.release>
     </properties>
 

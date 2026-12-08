@@ -22,7 +22,7 @@ stop hand-stitching "DataFaker for fields + Instancio/EasyRandom for structure."
 
 ```kotlin
 dependencies {
-    testImplementation("io.github.frikit:random-data-generator-core:1.0.0")
+    testImplementation("io.github.frikit:random-data-generator-core:0.1.0")
 }
 ```
 

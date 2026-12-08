@@ -26,7 +26,7 @@ Module coordinates (Maven Central group `io.github.frikit`):
 - `io.github.frikit:random-data-generator-scala_3`, `-scalatest_3` and `-munit_3`, from
   [random-data-generator-scala](https://github.com/frikit/random-data-generator-scala)
 
-The first version will be `1.0.0`. Each repository lists its releases on GitHub:
+The first version will be `0.1.0`. Each repository lists its releases on GitHub:
 [core](https://github.com/frikit/random-data-generator-core/releases),
 [java](https://github.com/frikit/random-data-generator-java/releases),
 [kotlin](https://github.com/frikit/random-data-generator-kotlin/releases) and
@@ -40,7 +40,7 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("io.github.frikit:random-data-generator-bom:1.0.0"))
+    implementation(platform("io.github.frikit:random-data-generator-bom:0.1.0"))
     implementation("io.github.frikit:random-data-generator-core")
 }
 ```
@@ -56,7 +56,7 @@ Maven:
     <dependency>
       <groupId>io.github.frikit</groupId>
       <artifactId>random-data-generator-bom</artifactId>
-      <version>1.0.0</version>
+      <version>0.1.0</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -72,7 +72,7 @@ Maven:
 ```
 
 Import `io.github.frikit:random-data-generator-bom` in Gradle or Maven to omit the version of
-`random-data-generator-core`, or give core its `1.0.0` without the BOM. The BOM lists core only until every
+`random-data-generator-core`, or give core its `0.1.0` without the BOM. The BOM lists core only until every
 repository of the family has released, so give each integration module its own version.
 
 ## First usage

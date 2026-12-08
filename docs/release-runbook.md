@@ -34,11 +34,14 @@ workflow can deploy `docs-site/`. Open the site before the first release.
 
 ## Cutting a release
 
-1. **Decide the version.** SemVer, as [VERSIONING.md](../VERSIONING.md) defines it: a major release
-   for removed or incompatibly changed public API, a minor release for compatible additions, and a
-   patch release for fixes only; for example `1.1.0`. Confirm the `[Unreleased]` section in
-   `CHANGELOG.md` is final. A minor or patch release needs a passing
-   `./gradlew checkApiCompatibility`; see [Public API compatibility](#public-api-compatibility).
+1. **Decide the version,** as [VERSIONING.md](../VERSIONING.md) defines it. The first release is `0.1.0`.
+   Before 1.0.0, a minor release, such as `0.2.0`, for new features and for removed or incompatibly changed
+   public API or changed seeded output, and a patch release, such as `0.1.1`, for fixes only. From 1.0.0,
+   SemVer: a major release for removed or incompatibly changed public API, a minor release for compatible
+   additions, and a patch release for fixes only; for example `1.1.0`. Confirm the `[Unreleased]` section in
+   `CHANGELOG.md` is final. Every release needs a passing `./gradlew checkApiCompatibility`, which lets a
+   major release, or before 1.0.0 a minor one, break only what its accepted-breaks file lists; see
+   [Public API compatibility](#public-api-compatibility).
 2. **Land any last commits on `main`.** Run `./scripts/pre_commit_check.sh`
    and `./scripts/verify_examples_local.sh` locally; both must pass. The pre-commit report must show
    zero missed instructions, lines, branches, complexity points, methods, and classes under the
@@ -101,12 +104,12 @@ workflow can deploy `docs-site/`. Open the site before the first release.
 
 ## Public API compatibility
 
-[VERSIONING.md](../VERSIONING.md) defines the public API, and a minor or patch release keeps all of
-it. `./gradlew checkApiCompatibility --continue` compares every published jar with the release that
+[VERSIONING.md](../VERSIONING.md) defines the public API, and a patch release, and from 1.0.0 a minor
+release, keeps all of it. `./gradlew checkApiCompatibility --continue` compares every published jar with the release that
 `apiBaselineVersion` in `gradle.properties` names. `check`, the pre-commit gate, the CI job
 **Public API Compatibility**, the release rehearsal, and the release workflow run it. During a major
-line, each module's reviewed list of the major release's intended breaks is subtracted; see
-[Accepted breaks](#accepted-breaks).
+line, or a `0.N` line before 1.0.0, each module's reviewed list of the release's intended breaks is
+subtracted; see [Accepted breaks](#accepted-breaks).
 
 japicmp compares the `random-data-generator-core` jar with the released jar from Maven Central and fails
 on any binary- or source-incompatible change to public or protected API in the packages that the released
@@ -122,9 +125,14 @@ project of this build is therefore named `random-data-generator-core-build` (`se
 project with the coordinates of the published jar would be selected in place of the release.
 
 `./scripts/verify_api_compatibility_check.sh` exercises the check without a release. It publishes the build to
-a Maven repository in a temporary directory as version `0.0.0-api-check` and runs the check against it twice:
+a Maven repository in a temporary directory as version `0.0.0-api-check` and runs the check against it:
 unchanged, which must pass with no additions, and after adding a public class and a `requires transitive` to
-that baseline, which must fail and name both. The full pre-commit gate and the CI job
+that baseline, which must fail and name both. Against that baseline it then writes
+`core/api/accepted-breaks-0.2.txt` or `core/api/accepted-breaks-2.0.txt` for one run each, with
+`developmentVersion` set on the command line, and deletes them afterwards: on a `0.2.0-SNAPSHOT` and a
+`2.0.0-SNAPSHOT` line the check passes only when the file of the line lists every break, and fails on an
+unlisted and on a stale entry; on `0.2.1-SNAPSHOT`, `2.1.0-SNAPSHOT`, `0.0.0-SNAPSHOT` and `0.3.0-SNAPSHOT`
+the file `core/api/accepted-breaks-0.2.txt` itself fails it. The full pre-commit gate and the CI job
 **Public API Compatibility** run it, so the check is known to work before the first release sets
 `apiBaselineVersion`. The script skips itself while an accepted-breaks file has entries, because a build
 compared with itself makes none of them.
@@ -132,28 +140,29 @@ compared with itself makes none of them.
 A failure names each broken declaration on its own line:
 
 ```text
-random-data-generator-core breaks the 1.0.0 public API (3 incompatible changes):
+random-data-generator-core breaks the 0.1.0 public API (3 incompatible changes):
   java.sql: no longer required transitively by module io.github.frikit.rdg
   io.github.frikit.rdg.generator.color.ColorGenerator#generateColorName(): METHOD_RETURN_TYPE_CHANGED (breaks binary and source)
   io.github.frikit.rdg.generator.color.ColorGenerator#generateSafeColorName(): METHOD_REMOVED (breaks binary and source)
 ```
 
-During a major line, the first line of a failure also names the module's accepted-breaks file, as in
-`random-data-generator-core breaks the 1.2.0 public API (1 incompatible change not listed in core/api/accepted-breaks-2.0.txt):`,
+During a major line or a `0.N` line, the first line of a failure also names the module's accepted-breaks file, as in
+`random-data-generator-core breaks the 0.1.2 public API (1 incompatible change not listed in core/api/accepted-breaks-0.2.txt):`,
 and the failure ends with how to list a break that the plan names.
 
 What to do:
 
 - **An addition** passes; list it under Added in the changelog. A method added to an interface or
   abstract class that users implement needs a default implementation, or the check reports it.
-- **A deprecation** is how a minor release retires API. Keep the declaration, mark it `@Deprecated`
+- **A deprecation** is how a minor release retires API from 1.0.0 on; before 1.0.0 a `0.N` minor release
+  may also remove it outright, as the next item describes. Keep the declaration, mark it `@Deprecated`
   with a `@deprecated` Javadoc tag that names the replacement, add the replacement, and list
   the deprecation under Deprecated in the changelog. The check passes, because deprecating changes no
   signature.
 - **A removal or an incompatible change** fails; restore the baseline declaration. Only a major
-  release removes or changes public API: during a major line, a break that the major release's plan
-  names is listed as [Accepted breaks](#accepted-breaks) describes, and the baseline stays at the last
-  release of the previous major line until the major release ships.
+  release, or before 1.0.0 a `0.N` minor release, removes or changes public API: during such a line, a
+  break that the release's plan names is listed as [Accepted breaks](#accepted-breaks) describes, and the
+  baseline stays at the last release of the previous line until the release ships.
 - japicmp rejects an element added to a Java annotation even when it has a default value; give the new
   setting another form, such as a new annotation.
 
@@ -162,7 +171,8 @@ The check does not cover:
 - JSpecify nullness, such as a `@Nullable` added to a return type or a type
   parameter bound widened from `Object` to `@Nullable Object`. japicmp does not see a type-use
   annotation, yet Kotlin and NullAway read them, and [VERSIONING.md](../VERSIONING.md) makes a widened
-  class type-parameter bound a major-only change. The tests in `core/src/nullnessTest/java` cover some
+  class type-parameter bound a change that only a major release, or before 1.0.0 a `0.N` minor release,
+  makes. The tests in `core/src/nullnessTest/java` cover some
   of them; review such changes by hand, with a Kotlin compile probe for what Kotlin callers see.
 - Behavior: seeded output, the recipe format (`rdg-recipe/v4`), and the `fnv1a64-splitmix64-v1`
   derivation stay with
@@ -172,10 +182,14 @@ After each release the baseline moves to it; see [Post-release](#post-release).
 
 ### Accepted breaks
 
-A major release is the only one that may break the public API, and only where its plan says so.
+A major release is the only one that may break the public API, and only where its plan says so. Before
+1.0.0, a `0.N` minor release counts as a major release here: [VERSIONING.md](../VERSIONING.md) lets 0.2.0
+break what 0.1.x offered, and the check holds it to the same list.
 While `developmentVersion` is a major `N.0.0-SNAPSHOT`, each module may have
-`<module>/api/accepted-breaks-N.0.txt`, such as `core/api/accepted-breaks-2.0.txt`. The baseline stays at
-the last release of the previous major line, and the check subtracts the breaks that the file lists:
+`<module>/api/accepted-breaks-N.0.txt`, such as `core/api/accepted-breaks-2.0.txt`, and while it is a
+`0.N.0-SNAPSHOT`, `<module>/api/accepted-breaks-0.N.txt`, such as `core/api/accepted-breaks-0.2.txt` (N is 1 or
+more in both). The baseline stays at the last release of the previous line, and the check subtracts the breaks
+that the file lists:
 
 - Each line names one break exactly as the check prints it, such as
   `io.github.frikit.rdg.generator.schema.Schema#loop(int): METHOD_REMOVED (breaks binary and source)`.
@@ -188,16 +202,16 @@ the last release of the previous major line, and the check subtracts the breaks 
   on an entry that no break matches any more, printing each one to delete; and on an entry listed
   twice. So the file always lists exactly the breaks that the module makes. The JPMS module-name and package-export lines are breaks
   like the others.
-- It fails on any `accepted-breaks-*.txt` while the development line is not a major `N.0.0-SNAPSHOT`,
-  and on one for another major line, so no minor or patch release ships a break. The line is read
-  from `developmentVersion`, not the build version, so the release build of `N.0.0`, which runs with
-  `-PreleaseVersion=N.0.0`, still accepts the listed breaks. An empty or absent file accepts nothing,
-  as outside a major line.
+- It fails on any `accepted-breaks-*.txt` while the development line is neither a major `N.0.0-SNAPSHOT`
+  nor a `0.N.0-SNAPSHOT`, and on one for another line, so no patch release, and from 1.0.0 on no minor
+  release, ships a break. The line is read from `developmentVersion`, not the build version, so the release
+  build of `N.0.0` or `0.N.0`, which runs with `-PreleaseVersion=N.0.0` or `0.N.0`, still accepts the listed
+  breaks. An empty or absent file accepts nothing, as on any other line.
 
 A pass names the accepted breaks:
 
 ```text
-random-data-generator-core: compatible with the 1.2.0 public API (0 additions; 1 accepted break in core/api/accepted-breaks-2.0.txt).
+random-data-generator-core: compatible with the 0.1.2 public API (0 additions; 1 accepted break in core/api/accepted-breaks-0.2.txt).
 ```
 
 To add an entry:
@@ -210,10 +224,10 @@ To add an entry:
    module, `build/reports/api-compatibility/<module>/report.xml` lists every new, modified, and
    removed element; review by hand what the check does not cover, as listed above.
 
-Review of the pull request approves each new entry as one that the major release's plan names, and
+Review of the pull request approves each new entry as one that the release's plan names, and
 the owner approves the merge. Reverting a break means deleting its entry too, or the check fails.
 
-When the major release ships, its close-out moves the baseline to `N.0.0` and deletes every
+When the release ships, its close-out moves the baseline to `N.0.0` or `0.N.0` and deletes every
 accepted-breaks file; see [Post-release](#post-release).
 
 ## Release rehearsal and recovery
@@ -289,11 +303,11 @@ rebuild them instead: a new build signs and describes other files than the ones 
   describes. It is the commit that tells users the version exists, so it comes after the checks
   above. With `USER_MANAGED` it also comes after the resumed run has created the tag and the GitHub
   release, because a resumed run refuses a `main` that has moved.
-- After a major release `N.0.0`, the same commit deletes every
-  `<module>/api/accepted-breaks-N.0.txt`: against the `N.0.0` baseline each entry would be
-  stale, and on the next development line the check rejects the files. When a commit opens a major line by
-  setting `developmentVersion` to `N.0.0-SNAPSHOT`, it may add an empty
-  `<module>/api/accepted-breaks-N.0.txt` with a header comment to each module.
+- After a major release `N.0.0`, or before 1.0.0 a `0.N.0` release, the same commit deletes every
+  `<module>/api/accepted-breaks-N.0.txt` or `<module>/api/accepted-breaks-0.N.txt`: against the new
+  baseline each entry would be stale, and on the next development line the check rejects the files. When a commit opens such a
+  line by setting `developmentVersion` to `N.0.0-SNAPSHOT` or `0.N.0-SNAPSHOT`, it may add an empty
+  accepted-breaks file of that line with a header comment to each module.
 - Confirm the GitHub Pages deployment includes that follow-up documentation
   commit before announcing the release broadly.
 
@@ -316,7 +330,7 @@ and names the sentence or the file that is still missing.
    | File | Before the first release | From the first release on |
    | --- | --- | --- |
    | `README.md` | No version is released yet; the first release will be `<version>`. | The latest released version is `<version>`. |
-   | `VERSIONING.md` | No stable release exists yet; the first will be `<version>`. | The latest stable release is `<version>`. |
+   | `VERSIONING.md` | No version is released yet; the first release will be `<version>`. | The latest release is `<version>`. |
    | `docs-site/getting-started.md` | The first version will be `<version>`. | The current version is `<version>`. |
    | `docs-site/index.md` | No version is released yet; the first will be `<version>` | The latest release is `<version>` |
 

@@ -8,28 +8,31 @@ alter it. The user-facing policy is [VERSIONING.md](../../VERSIONING.md); this g
 ## What is promised
 
 - **Seeded output.** Within a release, the same seed and configuration always give the same values.
-  Within a major line, minor and patch releases keep those values, except to fix output that breaks a
+  Within a release line (a major line from 1.0.0, a `0.N` line before it), later releases keep those values,
+  except to fix output that breaks a
   documented contract (a value that fails its own Bean Validation constraint, a string that does not
   match its declared format). Such a fix is listed under `Fixed` in the changelog with the values it
   affects. A new generator, option or setting leaves existing output unchanged unless the user opts in.
 - **Caller-sequence output.** The same promise covers a configuration with a caller-owned `Random`
   (`GeneratorConfig.Builder.random`) or a `randomFactory` whose sources repeat: the same caller sequence
   and configuration give the same values, `@Randomizer` members of generated objects included, in every
-  release of a major line. There is no seed to derive streams from. With a caller-owned `Random`, every
+  release of a release line. There is no seed to derive streams from. With a caller-owned `Random`, every
   member, and every generator built from the configuration, draws in turn from that one sequence: one more
   or one fewer draw, or a draw moved, changes every value drawn after it, later members and later objects
   included. A `randomFactory` gives each call of `createRandom()`, such as each generated object's members
   and each generator built from the configuration, a source of its own, so such a change moves the values
   drawn after it from the same source. Either is a change of output, under the same rules as a seeded one,
   and a contract fix lists those later values too.
-- **Recipes.** A release replays a `rdg-recipe/v4` recipe that an earlier release of its major line
+- **Recipes.** A release replays a `rdg-recipe/v4` recipe that an earlier release of its release line
   wrote. `GenerationRecipe` is the format; `GeneratorConfig.getGenerationRecipe()` writes it.
 - **String seeds and child streams.** `fnv1a64-splitmix64-v1`, the derivation of a seed from text, and the
   derivation of a child stream's seed from its parent's seed and name, which recipe version `v4` fixes, never
   change. Both are FNV-1a 64 followed by the SplitMix64 finalizer.
 - **Public API.** The public types and members of the packages `random-data-generator-core` exports. The
-  integration modules of the `-java`, `-kotlin` and `-scala` repositories define their own. A minor or patch release only adds; removals and incompatible changes wait for a
-  major release, after a deprecation in a minor release that names the replacement.
+  integration modules of the `-java`, `-kotlin` and `-scala` repositories define their own. A patch release,
+  and from 1.0.0 a minor release, only adds. Removals and incompatible changes wait, before 1.0.0, for a `0.N`
+  minor release, and from 1.0.0 for a major release, after a deprecation in a minor release that names the
+  replacement.
 
 Anything in `io.github.frikit.rdg.internal`, or otherwise not exported, can change freely.
 
@@ -102,11 +105,12 @@ Some values depend on the Java runtime rather than on random-data-generator: tim
   - Record the setting in the recipe so replay keeps it, as an **optional** key whose absence means
     the old behaviour, the way `GenerationRecipe` reads `object.ignore-errors` with `applyBoolean`.
     `GenerationRecipe.toGeneratorConfig()` rejects a recipe that misses a required setting, so a new
-    required key would stop every older recipe of the major line from replaying.
+    required key would stop every older recipe of the release line from replaying.
   - Pin both the off and the on values.
   - Tell the integration repositories (`-java`, `-kotlin`, `-scala`) about it, so each can expose it where its
     users configure the library, if the other settings of its kind are there.
-  - Turning it on by default is a change of output, so only a major release does it. Making it a
+  - Turning it on by default is a change of output, so only a major release does it, or before 1.0.0 a
+    `0.N` minor release. Making it a
     required recipe key is a change of the recipe format, which only a new recipe version may do.
 - **Data changes** to an existing dataset change output for that locale, so by the policy above they
   are a change of output. Ask before making one, unless it only fixes invalid entries.
@@ -158,14 +162,17 @@ everything:
 
 ### Removing or changing API
 
-1. In a minor release, deprecate it with `@Deprecated` and Javadoc that names the replacement, and list
-   the deprecation in the changelog.
-2. Remove it only in a major release. While `developmentVersion` is a major `N.0.0-SNAPSHOT`, every
-   break that the release plan names goes into `<module>/api/accepted-breaks-N.0.txt`, exactly as the
-   check prints it, in the same pull request. An unlisted break fails, and so does a listed break that
-   no longer occurs. The [release runbook](../release-runbook.md#accepted-breaks) describes the files and
-   how they are deleted after the release.
-3. List the removal under `### Removed` in the changelog, and update the migration guide for that major
+1. From 1.0.0, deprecate it first in a minor release with `@Deprecated` and Javadoc that names the
+   replacement, and list the deprecation in the changelog. Before 1.0.0 a `0.N` minor release may remove it
+   without a deprecation first.
+2. Remove it only in a major release, or before 1.0.0 in a `0.N` minor release. While `developmentVersion`
+   is a major `N.0.0-SNAPSHOT`, every break that the release plan names goes into
+   `<module>/api/accepted-breaks-N.0.txt`, and while it is a `0.N.0-SNAPSHOT`, into
+   `<module>/api/accepted-breaks-0.N.txt`, exactly as the check prints it, in the same pull request. An
+   unlisted break fails, and so does a listed break that no longer occurs. The
+   [release runbook](../release-runbook.md#accepted-breaks) describes the files and how they are deleted
+   after the release.
+3. List the removal under `### Removed` in the changelog, and update the migration guide for that
    release under `docs/migration/`.
 
 ## Changelog
