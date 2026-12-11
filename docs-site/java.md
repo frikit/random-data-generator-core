@@ -10,7 +10,8 @@ Java code uses `random-data-generator-core` directly: its Java API is the librar
 [random-data-generator-java](https://github.com/frikit/random-data-generator-java) repository adds the JUnit, Jackson
 and Spring Boot integrations.
 
-No version is released yet; the first of each module will be `0.1.0`. Every module runs on Java 17 or later.
+The latest release of core is `0.1.0`. The integration modules are not released yet; the first of each will be
+`0.1.0`. Every module runs on Java 17 or later.
 
 ## Core
 

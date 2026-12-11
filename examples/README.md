@@ -4,11 +4,11 @@ This folder contains test-based examples that consume `io.github.frikit:random-d
 including strong encapsulation from Java 21 named modules. The Kotlin, Scala and integration-module examples live in
 the language repositories (`random-data-generator-java`, `-kotlin` and `-scala`).
 
-Default example version: `0.1.0-SNAPSHOT`
+Default example version: `0.2.0-SNAPSHOT`
 
 Version strategy:
 
-- `0.1.0-SNAPSHOT` is the repo-local default for Maven-local verification.
+- `0.2.0-SNAPSHOT` is the repo-local default for Maven-local verification.
 - CI injects the version under test instead of editing example build files.
 - published-release checks should pass an explicit version with the existing property knobs rather than changing the embedded defaults.
 
