@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
 ### Added
 
 - `EnumGenerator(Class, GeneratorConfig)` and `Generators.ofEnum(Class)` / `Generators.ofEnum(Class, GeneratorConfig)`:
@@ -755,4 +757,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a method of the returned `java.sql.Date`, `Time` or `Timestamp` did not compile, with "package java.sql is
   declared in module java.sql, but module … does not read it", unless the consumer required `java.sql` itself.
 
-[Unreleased]: https://github.com/frikit/random-data-generator-core/commits/main
+[Unreleased]: https://github.com/frikit/random-data-generator-core/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/frikit/random-data-generator-core/releases/tag/v0.1.0
