@@ -8,7 +8,7 @@ permalink: /
 
 random-data-generator makes seeded, locale-aware random data for tests on the JVM: single values, populated objects
 and whole records. The same seed and configuration give the same values, so a failing test replays.
-No version is released yet; the first will be `0.1.0`, which the installation examples use.
+The latest release is `0.1.0`, which the installation examples use.
 
 ## The family
 
@@ -37,5 +37,4 @@ Every module runs on Java 17 or later. Each repository versions on its own; the 
 - [Guides]({{ '/guides/' | relative_url }})
 - [FAQ]({{ '/faq/' | relative_url }})
 - [Coming from kRandom]({{ '/from-krandom/' | relative_url }})
-- API reference (Javadoc): published on [javadoc.io](https://javadoc.io/doc/io.github.frikit/random-data-generator-core)
-  with the first release
+- API reference (Javadoc): [javadoc.io](https://javadoc.io/doc/io.github.frikit/random-data-generator-core)

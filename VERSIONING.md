@@ -20,8 +20,7 @@ From 1.0.0, it follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 So a release line is a major line from 1.0.0, such as 1.x, and a `0.N` line before it, such as 0.1.x: the later
 releases of a line keep its public API compatible and its seeded output the same, with the one exception that
-[Determinism](#determinism) describes. Before the first release the development line can still change in any
-commit. The language and framework repositories
+[Determinism](#determinism) describes. The language and framework repositories
 (`random-data-generator-java`, `-kotlin` and `-scala`) version their own modules and state which core versions
 they support.
 
@@ -48,8 +47,8 @@ its replacement, and the [changelog](CHANGELOG.md) lists it. Before 1.0.0 a mino
 deprecation first; the changelog lists the removal. Only the latest release is maintained, and fixes are not
 backported to earlier ones.
 
-No version is released yet; the first release will be `0.1.0`.
-The repository development line is `0.1.0-SNAPSHOT`.
+The latest release is `0.1.0`.
+The repository development line is `0.2.0-SNAPSHOT`.
 
 ## Determinism
 

@@ -12,7 +12,7 @@ Run it through `../../scripts/verify_examples_local.sh`, or after publishing the
 local:
 
 ```bash
-../../gradlew -PrdgVersion=0.1.0-SNAPSHOT verifyJpms
+../../gradlew -PrdgVersion=0.2.0-SNAPSHOT verifyJpms
 ```
 
 Add `-PrdgRepository=central` to resolve a released version from Maven Central only, without Maven local, as

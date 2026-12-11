@@ -36,13 +36,12 @@ from the kRandom 4.1.0 code under new coordinates and a new package, `io.github.
 
 ## Current status
 
-- No version is released yet; the first release will be `0.1.0`. Until then the API and seeded output may change;
-  current repository development line: `0.1.0-SNAPSHOT`.
+- The latest released version is `0.1.0`; current repository development line: `0.2.0-SNAPSHOT`.
 - Every published module runs on Java 17 or later; building the repository needs JDK 21 or later.
 - CI runs the tests on Java 17, Java 21 and Java 25, with separate GraalVM native-image and critical-path mutation
   jobs.
 - Local quality checks are standardized through `./scripts/pre_commit_check.sh`.
-- Will be published to Maven Central under `io.github.frikit`. See [`docs/release-runbook.md`](docs/release-runbook.md)
+- Published to Maven Central under `io.github.frikit`. See [`docs/release-runbook.md`](docs/release-runbook.md)
   for the release process.
 
 ## What the core covers
@@ -189,9 +188,6 @@ Module coordinates (group `io.github.frikit`):
 |:---|:---|
 | `io.github.frikit:random-data-generator-bom` | — (Maven/Gradle platform) |
 | `io.github.frikit:random-data-generator-core` | `io.github.frikit.rdg` (explicit descriptor) |
-
-The coordinates below are those of the coming first release; until it is on Maven Central, build from source or
-publish locally with `./gradlew publishToMavenLocal -PreleaseVersion=<version>`.
 
 ### Gradle (Kotlin DSL)
 
