@@ -15,7 +15,7 @@ DataFaker is the actively developed successor.
 
 ```kotlin
 dependencies {
-    implementation("io.github.frikit:random-data-generator-core:0.1.0")
+    implementation("io.github.frikit:random-data-generator-core:0.2.0")
 }
 ```
 

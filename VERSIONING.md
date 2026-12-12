@@ -47,8 +47,8 @@ its replacement, and the [changelog](CHANGELOG.md) lists it. Before 1.0.0 a mino
 deprecation first; the changelog lists the removal. Only the latest release is maintained, and fixes are not
 backported to earlier ones.
 
-The latest release is `0.1.0`.
-The repository development line is `0.2.0-SNAPSHOT`.
+The latest release is `0.2.0`.
+The repository development line is `0.3.0-SNAPSHOT`.
 
 ## Determinism
 

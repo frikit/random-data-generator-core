@@ -8,7 +8,7 @@ permalink: /
 
 random-data-generator makes seeded, locale-aware random data for tests on the JVM: single values, populated objects
 and whole records. The same seed and configuration give the same values, so a failing test replays.
-The latest release is `0.1.0`, which the installation examples use.
+The latest release is `0.2.0`, which the installation examples use.
 
 ## The family
 

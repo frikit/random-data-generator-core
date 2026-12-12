@@ -36,7 +36,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.frikit:random-data-generator-core:0.1.0")
+    implementation("io.github.frikit:random-data-generator-core:0.2.0")
     implementation("io.github.frikit:random-data-generator-jackson:$rdgJavaVersion")
 }
 ```
