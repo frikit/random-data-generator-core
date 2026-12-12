@@ -10,7 +10,7 @@ Kotlin code can call `random-data-generator-core` directly. The
 [random-data-generator-kotlin](https://github.com/frikit/random-data-generator-kotlin) repository adds a Kotlin DSL
 and Kotest extensions.
 
-No version is released yet; the first of each module will be `0.1.0`. Every module runs on Java 17 or later and is
+The latest release of the modules is `0.1.0`. Every module runs on Java 17 or later and is
 compiled for JVM target 17 and Kotlin 2.2, so a Kotlin 2.1 or later compiler reads it.
 
 ## Modules

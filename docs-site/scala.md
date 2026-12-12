@@ -11,7 +11,7 @@ Scala code can call `random-data-generator-core` directly. The
 which also lets object generation build case classes, and ScalaTest and MUnit integrations that give each test a seed
 and report it on failure.
 
-No version is released yet; the first of each module will be `0.1.0`. Every module is compiled with Scala 3.3, the LTS
+The latest release of the modules is `0.1.0`. Every module is compiled with Scala 3.3, the LTS
 line that newer Scala 3 compilers read, for Java 17, and runs on Java 17 or later.
 
 ## Modules
