@@ -20,7 +20,7 @@ schema export; Spring Boot / JUnit Jupiter / kotest.
 
 ```kotlin
 dependencies {
-    testImplementation("io.github.frikit:random-data-generator-core:0.1.0")
+    testImplementation("io.github.frikit:random-data-generator-core:0.2.0")
 }
 ```
 

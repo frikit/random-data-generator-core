@@ -13,7 +13,7 @@ Use `random-data-generator-core` for generation APIs. Add `random-data-generator
 `random-data-generator-kotest-extensions` for Kotest adapters, or `random-data-generator-kotlin-dsl` for Kotlin fixture rules.
 In Scala, use `random-data-generator-scala_3`, with `random-data-generator-scalatest_3` or `random-data-generator-munit_3`
 for tests. The integration modules come from their own repositories and version on their own; the
-`random-data-generator-bom:0.1.0` lists core until every repository of the family has released.
+`random-data-generator-bom:0.2.0` lists core until every repository of the family has released.
 
 ## How do I keep generated data stable between test runs?
 

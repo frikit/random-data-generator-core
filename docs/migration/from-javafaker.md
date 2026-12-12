@@ -23,7 +23,7 @@ or a local, provenance-declared data pack when those datasets are required.
 
 ```kotlin
 dependencies {
-    testImplementation("io.github.frikit:random-data-generator-core:0.1.0")
+    testImplementation("io.github.frikit:random-data-generator-core:0.2.0")
 }
 ```
 

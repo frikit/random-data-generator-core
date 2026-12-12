@@ -36,7 +36,7 @@ from the kRandom 4.1.0 code under new coordinates and a new package, `io.github.
 
 ## Current status
 
-- The latest released version is `0.1.0`; current repository development line: `0.2.0-SNAPSHOT`.
+- The latest released version is `0.2.0`; current repository development line: `0.3.0-SNAPSHOT`.
 - Every published module runs on Java 17 or later; building the repository needs JDK 21 or later.
 - CI runs the tests on Java 17, Java 21 and Java 25, with separate GraalVM native-image and critical-path mutation
   jobs.
@@ -193,7 +193,7 @@ Module coordinates (group `io.github.frikit`):
 
 ```kotlin
 dependencies {
-    implementation("io.github.frikit:random-data-generator-core:0.1.0")
+    implementation("io.github.frikit:random-data-generator-core:0.2.0")
 }
 ```
 
@@ -201,7 +201,7 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation 'io.github.frikit:random-data-generator-core:0.1.0'
+    implementation 'io.github.frikit:random-data-generator-core:0.2.0'
 }
 ```
 
@@ -209,7 +209,7 @@ dependencies {
 
 ```kotlin
 dependencies {
-    implementation(platform("io.github.frikit:random-data-generator-bom:0.1.0"))
+    implementation(platform("io.github.frikit:random-data-generator-bom:0.2.0"))
     implementation("io.github.frikit:random-data-generator-core")
 }
 ```
@@ -220,7 +220,7 @@ dependencies {
 <dependency>
   <groupId>io.github.frikit</groupId>
   <artifactId>random-data-generator-core</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
