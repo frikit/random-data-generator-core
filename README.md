@@ -242,7 +242,7 @@ Three more repositories hold showcases, small projects that use the library the 
 
 ## Versioning
 
-The first release is 0.1.0. Before 1.0.0, a minor release, such as 0.2.0, may remove or change public API
+The first release was 0.1.0. Before 1.0.0, a minor release, such as 0.2.0, may remove or change public API
 incompatibly and may change seeded output, and the changelog lists each such change; a patch release, such as
 0.1.1, only fixes bugs. From 1.0.0, random-data-generator follows Semantic Versioning: only a major release removes
 or breaks public API, and minor and patch releases keep seeded output the same unless a fix restores a documented
