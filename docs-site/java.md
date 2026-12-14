@@ -10,8 +10,7 @@ Java code uses `random-data-generator-core` directly: its Java API is the librar
 [random-data-generator-java](https://github.com/frikit/random-data-generator-java) repository adds the JUnit, Jackson
 and Spring Boot integrations.
 
-The latest release of core is `0.2.0`, and of the integration modules `0.1.0`. Every module runs on Java 17 or
-later.
+The latest release of core and of the integration modules is `0.2.0`. Every module runs on Java 17 or later.
 
 ## Core
 
@@ -35,12 +34,12 @@ methods, seeded or not), `GeneratorConfig` (seed, locale, clock and object setti
 | `random-data-generator-spring-boot-starter` | Auto-configuration of `GeneratorConfig`, `ProviderHub` and `RdgObjectFakerFactory` from `rdg.*` properties, and the `@RdgTest` slice | Spring Boot 4 |
 
 These modules version on their own; this page names their version, and the guides refer to it as
-`rdgJavaVersion`. Each brings `random-data-generator-core`; the 0.1.x line depends on core 0.1.x. The
+`rdgJavaVersion`. Each brings `random-data-generator-core`; the 0.2.x line depends on core 0.2.x. The
 `random-data-generator-bom` lists core only until every repository of the family has released, so declare each
 module's version.
 
 ```kotlin
-val rdgJavaVersion = "0.1.0"
+val rdgJavaVersion = "0.2.0"
 
 dependencies {
     testImplementation("io.github.frikit:random-data-generator-junit:$rdgJavaVersion")
@@ -53,7 +52,7 @@ dependencies {
 <dependency>
   <groupId>io.github.frikit</groupId>
   <artifactId>random-data-generator-junit</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <scope>test</scope>
 </dependency>
 ```

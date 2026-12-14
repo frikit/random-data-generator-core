@@ -164,7 +164,7 @@ Eight repositories under [github.com/frikit](https://github.com/frikit), checked
 Every repository that builds against another one uses a released version of it from Maven Central. When it needs a
 merged change that is not released yet, it pins that commit as a development build instead, which the install scripts
 build: `<X.Y.Z>-dev.<sha12>`, where `X.Y.Z` is the next release of the pinned repository (its development line without
-`-SNAPSHOT`), for example `0.2.0-dev.<sha12>`. A change that crosses repositories lands in this order:
+`-SNAPSHOT`), for example `0.3.0-dev.<sha12>`. A change that crosses repositories lands in this order:
 core first, then each repository moves its pin to the merged commit (java before kotlin), the benchmarks and
 `-examples` repositories last. The user guides of every module are on the [documentation site](https://frikit.github.io/random-data-generator-core/).
 
